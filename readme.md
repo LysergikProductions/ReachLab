@@ -2,7 +2,7 @@
 
 Drive a reach truck in a narrow aisle, place a pallet on a rack or unload a trailer with a Dockstocker. ReachLab is a 3D forklift simulator that runs offline in a desktop browser. The instruments show how steering, lift height and load position change the forces on the truck.
 
-[**Download ReachLab 2.6.5**](https://github.com/LysergikProductions/ReachLab/raw/refs/heads/main/ReachLab.html) · [Feature guide](features.md) · [Screenshots](screenshots/)
+[**Download ReachLab 2.6.5**](https://github.com/LysergikProductions/ReachLab/raw/refs/heads/main/ReachLab.html) · [Feature guide](features.md) · [Technical reference](REFERENCE.md) · [Screenshots](screenshots/)
 
 ![ReachWorks 7500 extending a pallet of cartons onto a rack in the warehouse](screenshots/reach-at-rack.jpg)
 
@@ -42,8 +42,21 @@ Select **Trailer** in Setup to start at Dock 02 with 24 pallets. Press **K** to 
 
 See [features.md](features.md) for more scenes, cameras, input options and instruments.
 
+## Build from source
+
+Node.js 24 and npm are needed to rebuild the simulator. Run these commands from the project root.
+
+```sh
+npm ci
+npm run build
+npm test
+node qa/spinner-sweep.mjs
+```
+
+The build produces **ReachLab.html** and separate 60, 120 and 240 TPS launchers. The main file uses 240 physics ticks per simulated second. [REFERENCE.md](REFERENCE.md) covers the model assumptions, source map, browser checks and static model exports.
+
 ## Scope and licence
 
 ReachLab is an independent simulation. Dimensions and responses include estimates. Use it to explore the model. It cannot establish safe working limits or replace operator training.
 
-ReachLab is distributed under the [GNU General Public License version 3 only](LICENSE). Renderer, font and recording notices are included in the HTML.
+ReachLab is distributed under the [GNU General Public License version 3 only](LICENSE). See [Third-party.txt](Third-party.txt) for the renderer, fonts and sound credits, and [audio/README.md](audio/README.md) for the recording sources.

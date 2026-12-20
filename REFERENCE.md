@@ -1,0 +1,211 @@
+# ReachLab 2.6.5 technical reference
+
+Open **ReachLab.html** in desktop Chrome or Edge. See the [feature guide](features.md) for a tour of the controls. The simulator starts in the empty ReachWorks 4250-C40TT Dockstocker, in Cab view with the forks at 170 mm. The 7500-R45TT reach truck is available in **Setup** with **O**. Both trucks, the warehouse, the audio and the controls run offline. The static model references remain at 2.6.4 for the 4250 and 2.6.2 for the 7500. Live video, instrument logic and camera controls run in the HTML.
+
+## Steering wheels and stops
+
+The reach truck defaults to **six full revolutions between steering stops**, or three from centre to either side. Select **7500** in Setup, start the run and hold **Shift + A** until the overlay says **LOCK**. Reverse with **Shift + D** and count six passes of the spinner up to the opposite lock. Press **6 → Console → Operator view** to watch the same motion on the 3D wheel. The yellow dot always shows axle angle.
+
+The operator counted six turns while steering slowly. The model uses that same gearing at all input speeds. The steering gauge spans −1.52 to +1.52 radians. The exact ratio is 6π / 1.52 radians of handwheel rotation per radian of steering. Each partial turn is proportional. A/D and USB keep their steering rates. Dragging the wheel directly applies the measured gearing, so one full revolution changes steering by about 29.03° until a stop. Keeping an input held after LOCK can spin the wheel further. Reversing immediately turns the axle back.
+
+The **4250 crank stops physically in both directions**. Holding a key or continuing to drag at full lock adds no extra rotation. The first movement in the opposite direction moves the crank and steers the truck immediately. This also applies to the 4250 in Trailer. The keyboard rates and the steering-based travel speed limits are unchanged.
+
+**Setup → Lock-to-lock turns** adjusts the 7500 separately from the 4250’s **Steering wheel ratio**. The 4250 keeps the previously saved ratio or starts at 3.25:1 in the interactive simulator. Each truck remembers its last applied setting where browser storage is available.
+
+The [spinner sweep](verification/7500-spinner-sweep.log) tracks the knob drawn on the canvas and a point measured on the 3D spinner cap. It unwraps their motion at each simulation tick and checks alignment, steering angle, direction and cumulative revolutions. It covers slow and normal steering plus direct wheel rotation at 60, 120 and 240 TPS.
+
+## Display and fork camera on both trucks
+
+Press **1** for the cab or **6 → Display** for a close-up. Use **O** to change trucks. With the camera in the top right, the compact layout keeps lift, load, battery, voltage, steering, speed and tilt visible. The speed triangle fills horizontally in white at the same rate in both directions. At half ground speed the white bar spans half the width. The full scale is the model’s unrestricted top speed, 12.874752 km/h for the 4250 and 12.9 km/h for the 7500. Both read 12.9 km/h to one decimal place. A lower active limit leaves this scale unchanged.
+
+| What the truck is doing | What appears on the left display |
+| --- | --- |
+| Stopped or moving below the cutoff with the inner mast down | Live fork preview. Tap the image or press **K** to fill the display. Repeat to return to the preview. |
+| Travelling at or above the cutoff in either direction with the inner mast down | Instruments only. Slowing restores the preview, even after manual enlargement. |
+| Inner rails moving out or extended, including changeover at 1.395 m on the 4250 and 2.083 m on the 7500 | Full-screen camera at any speed. This overrides manual selection until the inner rails return. |
+
+Use **Cab → FOV** or **Setup** to change **Hide preview at**. The 3.0 km/h default is an estimate based on the workplace description. The slider covers 1.0–6.0 km/h in increments of 0.1 km/h. **Separate fork monitor** restores the dedicated camera on the right and the full instrument layout on the left. On the 4250 this second display hangs from the right side of the overhead guard. In either dual-screen cab **K** cycles normal, large and off. The browser remembers these settings where local storage is available. In Mouse Y mode, use **K** so the mouse buttons remain available for fork movement.
+
+## Automatic cab view
+
+**Follow pallet edge or fork tips** starts as both fork undersides clear the normal eye line. Follow blends in over 255 mm. The operator gradually leans back as the forks rise, up to a nominal 68 mm at full lift. The view leaves space below the working edge for the display. Narrow fields of view give priority to the tips or edge.
+
+The camera favours a steady posture while lifting and makes finer corrections through gaps in the guard as motion slows. New visibility checks retain the current head and gaze velocity. The mast, guard and load can still block the view. Drag to look or lean manually. That pose holds until an operator lift or lower command moves the carriage, or **Home** resets the view. Disable Follow in **Cab → FOV** or **Setup** to stay in manual control.
+
+## 4250 steering speed limits
+
+The 4250 reads the actual rear wheel angle and the **Ground** value at the far left of the driving panel. Ground speed measures horizontal motion at the rear steering pivot. The drive-wheel tread speeds can differ greatly in a tight turn, even reversing on the inside wheel.
+
+| Wheel angle either way | Default ground speed cap |
+| --- | ---: |
+| Below 20° | 12.9 km/h |
+| From 20° to below 50° | 8.0 km/h |
+| 50° and above | 4.0 km/h |
+
+The two angles and reduced speeds are simulator estimates. Change them in **Setup → Steering speed limits**. Each crossing starts a one-second eased transition from the current limit, including when straightening or reversing a turn before the last transition ends. The lower of the height and steering limits applies in both travel directions. The drive and tyre model still determines actual acceleration and braking, so brief overshoot and small speed differences can occur. Turning off **Travel limits by height and steering** disables both limits for experiments. The 7500 retains its own travel controls.
+
+## Cab and joystick
+
+**On either truck**, press **6 → Joystick → Isolate** to look at the red finger switches. The same handle, pivots, materials and three detail levels are installed on both vehicles. The 4250 retains its angled mounting and sideways stance. On the 4250, **E** depresses the upper switch and **Q** depresses the lower one, even in paused inspection. Neither switch sends a hydraulic command. On the 7500, **E** extends and **Q** retracts the reach mechanism.
+
+**On the 7500**, choose **Console → Operator view** to look down at the curved grip, spinner, writing shelf, ignition, central panel and secondary grip. **Footwell** shows the left deadman pedal. Press **Space** while running to see the released pedal rise. Select **Data plate** for a head-on view. **Display** shows the live upper instrument cluster. The fork camera shares this screen by default.
+
+The [7500 cab notes](verification/7500-cab-references.md) distinguish the workplace footage from model-family photos and estimated positions. The [4250 cab notes](verification/4250-cab-references.md) cover the operator position, angled console and grip mounting. The exterior shells, wheels, forks, mast, carriage and driving physics retain the previous design.
+
+## Inspect the Dockstocker
+
+Press **6** or click **Inspect**. Select a view directly or press **6** again to move through all ten. Drag to orbit, right-drag to pan, scroll to zoom and double-click to reset the current view. **U** hides the instruments, **P** pauses the simulation and **Esc** returns to Orbit.
+
+| View | What to try |
+| --- | --- |
+| Truck | Turn the truck over to see the roller bed and rear steering yoke. Use **Covers off** to remove the cowl, battery gates and insulating cover. |
+| Steering | Steer with **A / D**. Watch the chain engage the sprocket and pull the rear wheel carrier around its vertical axis. |
+| Drives | Turn off **Isolate** to see the front wheel motors between the cowl and mast. Use **W / S** to rotate the wheels. |
+| Mast | Use **↑ / ↓** to follow the sheaves, guides, cylinders, four lift-chain paths and hose runs through the changeover. |
+| Tilt | Use **Z / X** to watch the two rams move between their pins. The readout gives the distance between the eyes of the left cylinder. |
+| Carriage | Use **← / →** to move the carrier through 204 mm of total travel. Turn on **Isolate** to see the guides and fork hooks. |
+| Joystick | Try travel, lift, shift, tilt and horn. Choose **Isolate** and press **E / Q** to move the red switches. |
+| Body | **Covers off** exposes the battery and upper drives. **Internals** isolates the traction pack, power electronics, hydraulic pump, reservoir and valve bank. |
+| Console | Compare the steering crank, control handle and elbow rest from above and from the driving position. |
+| Display | Tap the preview or press **K**. Lift through 1.395 m to see the camera take over. |
+
+The load and warehouse disappear from the inspection view but continue to affect the simulation. Pause before leaving a truck unattended. To study the loaded carriage, select a load in **Setup**, keep the standard forks and press **R**. Select **Carriage** and hover over a bar diagram for the estimated stress at that station. The pressure readout estimates static holding pressure in the active tilt chamber.
+
+## 4250 model assumptions
+
+- The published 889 mm free lift is the point where the backrest reaches the 2,108 mm closed mast height. The estimated hydraulic changeover is at 1,395 mm. The inner rails travel 3,380 mm, with the intermediate section travelling half that distance. At full lift, the fork surface is 4,775 mm high and the backrest reaches 5,994 mm.
+- The C40 blade is 38.1 mm thick before the taper. The separate 7500 blade is 44 mm. Each gauge feeds the visible mesh, contact shapes, bending stiffness and mass distribution. The hook area of the 4250 uses a reconstructed 44 mm shank.
+- The trunnion axis, cylinder pins, rail positions, mass centres and carriage velocity share a transform. Mast sway is a damped two-axis approximation. The steel channels remain rigid. Major collision surfaces use simplified shapes, with separate contacts along each blade.
+- The 4250 uses its own upper and lower fork bar geometry, 33 stress stations per bar and an estimate of the moment about the two tilt pivots. The underlying static solution and its limitations are in [the fork bar study](test/strain-study/4250.md).
+- The dimensions and hardware sources are in [the 4250 reference notes](verification/4250-references.md). The hidden equipment, mounts, chain routing, control positions, individual masses, stiffness and hydraulic details are estimates. The grip assembly is shared across both trucks. Rigid subassemblies are grouped for drawing. Individual motor windings, valve internals, seals and every fastener are outside the reconstruction.
+
+The tests measure consistency within this simulator. Sampled clearance checks cannot cover every combination of travel, tilt and deflection. The model cannot determine service settings, safe capacity or real machine clearances.
+
+## 4250 source map
+
+| Assembly | Main files in src |
+| --- | --- |
+| Complete truck and model switching | dockstocker.js, truck.js |
+| Chassis, electrical equipment and hydraulics | dockBody.js |
+| Twin drives, rear wheels and steering chain | dockGear.js |
+| Triplex, reeving, tilt and sideshift | dockMast.js, dockTilt.js, dockCarriage.js |
+| Guard, station and control handle | dockGuard.js, dockCab.js, dockHandle.js, handle.js, reachButtons.js, cab.js, tiller.js |
+| Motion, mass, sway and contacts | spec.js, inertia.js, mast.js, geometry.js, bearing.js |
+| Fork sections and stress | flex.js, forkmesh.js, dockStress.js, dockModes.js, dockBasis.js |
+| Steering speed governor | dockSpeed.js, physics.js, snapshot.js |
+| Instruments, fork feed and automatic lean | reachDisplay.js, cab.js, cabSight.js, sightSolver.js, sightWorker.js |
+| Inspection camera and controls | walkaround.js, view.js, main.js, template.html |
+
+## Keyboard steering response
+
+**A/D unwinds the steering 30% faster at full rate.** Turn right with D and then hold A to steer back toward centre. Keep holding A to turn left at the normal rate. The same rule applies on either side, in forward or reverse. Both rates decrease as drive-wheel rpm increases. The steering limit stays at ±1.52 rad (±87.1°). In Hold mode, changes in rpm leave the steering angle alone when neither key is pressed. The same model-specific gearing applies to manual steering, F centring, Y auto-centring and scripted turns.
+
+Press **V** for Wheel speeds. The teal curve shows the normal rate for turning further. The amber curve shows the rate toward centre. The two dots track average drive-wheel speed. The highlighted row identifies the active direction. The percentage compares the normal turning rate with its stationary value. Shift multiplies both rates by 0.35.
+
+### Response curve
+
+Let r be the simple moving average of absolute drive rpm. Every physics step adds one sample and removes the oldest. At 60, 120 or 240 TPS the window contains 60, 120 or 240 samples respectively. It always spans one simulated second. A fresh start or recovery fills the history with zeroes. For the 7500, the source is the left rear drive wheel. For the twin-drive 4250, each sample is the mean of the two front drive speeds in absolute rpm. Opposite directions therefore contribute equally. A locked wheel adds zeroes even if the truck slides.
+
+With A or D held for at least 550 ms, these rates are in radians per second.
+
+```
+Turn further     R(r) = 1.6 × [0.25 + 0.75 / (1 + (r / 100)²)]
+Toward centre    1.3 × R(r)
+```
+
+The scale of 100 rpm and the 25% asymptote are simulator tuning choices. Both curves are smooth at zero and have no speed thresholds.
+
+| One-second average | Turn further | Toward centre |
+| ---: | ---: | ---: |
+| 0 rpm | 91.7°/s | 119.2°/s |
+| 50 rpm | 77.9°/s | 101.3°/s |
+| 100 rpm | 57.3°/s | 74.5°/s |
+| 200 rpm | 36.7°/s | 47.7°/s |
+
+### Short taps and centre crossings
+
+The normal rate starts at 12% and follows the original 550 ms smoothstep ramp. The first 100 ms are identical in either direction. At rest a 50 ms tap moves the gauge by about 0.58° and a 100 ms tap by about 1.34°. An equal tap in the opposite direction can undo either correction in Hold mode.
+
+From 100 to 550 ms, a second smoothstep adds up to 30% of the normal full rate while the key moves the steering toward zero. The sign of the steering angle determines which direction counts as unwinding. Only the 7500 disc can continue past the steering stop. Both trucks use the same accelerated return curve as before.
+
+If the steering crosses centre during a physics step, the solver finds when the crossing occurs. The remaining part of that step uses the ordinary rate with the same key duration. Releasing the key or reversing direction starts a fresh ramp.
+
+The keyboard input queue in src/steeringKeys.js integrates the ramp over the active portion of each step. The wheel solver records its result after each step for use in the next command. The history and curve are implemented in src/steeringRate.js. The stability forecast advances a separate copy of the history. Run `node --test test/steeringKeys.test.js test/steeringRate.test.js test/unwind.test.js` for targeted checks.
+
+## Explore the 7500
+
+- Press **1** for Cab, **2** for Orbit, **3** for Overhead, **4** for Forks and **5** for Blades. The default Cab uses the original resting eye position and a 77° field of view. Steering starts with auto-centring off. Press **Y** to change it or **F** to centre.
+- Press **6** with the 7500 active to see the underside. Press it again to cycle through the baseleg, joystick, body, complete truck, console, footwell and display. The first three views offer **Isolate**. Use **Esc** to return to the warehouse in Orbit.
+- Drag to turn the inspection camera, right-drag to pan, scroll to zoom and double-click to reset the angle and framing. Press **U** for a clear view.
+- The warehouse and load are hidden during inspection. The simulation keeps running until you press **P** to pause. Use **A** and **D** with the simulation running to watch the drive unit, centre rocker, steering links and caster turn together.
+- In Joystick view, try **W/S** for travel, **↑/↓** for lift and lower, **E/Q** for reach, **Z/X** for tilt, **←/→** for side shift and **B** for the horn. These are live truck controls. **J** toggles mouse travel. The controls panel lists the other commands.
+
+## Build and test
+
+Use Node.js 24 and npm in this directory.
+
+```sh
+npm ci
+npm run build
+npm test
+node qa/steering.mjs
+node qa/spinner-sweep.mjs
+node qa/handle.mjs
+node qa/dock-clearance.mjs
+node qa/reach-clearance.mjs
+node qa/dock-ground-speed.mjs
+node qa/sight-motion.mjs
+node qa/sight-motion.mjs --down
+```
+
+The build writes offline HTML launchers for 60, 120 and 240 physics ticks per second. ReachLab.html and the distributed ReachLab-2.6.5.html are copies of the 240 TPS build. The audio and model data, fonts and renderer are packaged into each launcher.
+
+The browser check and both static exports also use Python Playwright and Chromium. Run the following from the source root. Set the CHROMIUM environment variable if you use a system browser for the check. Pass the same executable path as an optional argument to the export script.
+
+```sh
+python -m pip install playwright
+python -m playwright install chromium
+python qa/spinner-browser.py
+python qa/display-browser.py
+python qa/dock-display-browser.py
+python qa/sight-browser.py
+python qa/dock-browser.py
+python tools/dock-glb.py --truck 4250 > verification/4250-export.log
+python tools/dock-glb.py --truck 7500 > verification/7500-export.log
+blender --background --factory-startup --python-exit-code 1 --python qa/dock-blender.py -- 4250
+blender --background --factory-startup --python-exit-code 1 --python qa/dock-blender.py -- 7500
+```
+
+The two display checks drive each truck in both directions through the cutoff, lift through the changeover, try touch and keyboard controls and switch to the separate camera. The broader Dockstocker check opens the built HTML, cycles the inspection tools, applies a 1,100 kg load at maximum lift, tilt and sideshift, tests each camera, switches between trucks and opens the trailer scene. The export script writes ReachWorks-4250.glb or ReachWorks-7500.glb according to the truck selected. The Blender check compares imported mesh and face counts with the export manifest and verifies the truck root and dimensions. The exporter expands repeated links and omits floor shadows. Baked parts that move together share surfaces. Editing the source preserves control of the original component dimensions.
+
+The [ascent](verification/sight-motion.log) and [round trip](verification/sight-cycle.log) checks use the live hydraulic model, both truck meshes and the local sight solver. They sample an open aisle at 60 frames per second, 1280 × 800, 77° and normal zoom, with bare forks and a 1,100 kg pallet. The highest measured eye acceleration across the four ascents fell from 34.12 m/s² in the [2.6.3 baseline](verification/sight-baseline-2.6.3.log) to 0.84 m/s². The entire display glass projected inside the camera frame during all four ascents. Projection alone cannot detect occlusion. Separate ray checks count visible targets, and browser checks exercise the rendered cab with the HUD.
+
+See the [ground-speed measurements](verification/4250-ground-speed.log) for 48 runs at three physics rates. Each holds a fixed angle for 1.1 seconds before 3.6 seconds of drive. The verification folder includes the [2.6.5 suite](verification/tests.log) and [browser steering checks](verification/steering-browser.log) along with the 2.6.4 display checks and 4250 export reports. Earlier geometry and browser checks remain as references. The optional browser comparison uses an older F6 reference file. To run that comparison, install playwright-core with `npm install --no-save --package-lock=false playwright-core`, set CHROMIUM to a local browser executable and run `node qa/check.mjs`. The baseline directory holds inherited physics notes.
+
+## 7500 source map
+
+| Area | Source |
+| --- | --- |
+| Body panels, bumper, vent openings, badge artwork and undertray | src/coachwork.js |
+| Cab equipment, operator position and steering | src/cab.js, src/operator.js, src/reachCab.js, src/reachFloor.js, src/reachDisplay.js, src/tiller.js |
+| Mast, fork and reach geometry | src/truck.js, src/forkmesh.js, src/reachAssembly.js |
+| Baselegs, tandem load rollers and bogie housings | src/baselegs.js |
+| Linked rear steering and wheel assemblies | src/rearGear.js |
+| Handle motion, level of detail and packed surfaces | src/handle.js, src/handleData.js |
+| Inspection camera, lighting, input and user interface | src/walkaround.js, src/view.js, src/main.js, src/template.html |
+
+The joystick was packed with its six moving controls. The three mesh levels contain 219,380, 39,625 and 12,799 triangles respectively. The packed file is included. To repack the original ReachLab Joystick 01 GLB, install meshoptimizer 0.25.0 with `npm install --no-save --package-lock=false meshoptimizer@0.25.0` and run `node tools/pack-handle.mjs "path/to/original.glb"`. Compare handleData.new.js with src/handleData.js before replacing it. The packer uses the original model's node order and pivot hierarchy.
+
+## 7500 reference geometry and limits
+
+Two underside views guided the steering linkage, wheel carriers and sprung caster. The [7000 Series brochure](https://www.raymondcorp.com/-/media/raymond/literature/truck-literature/reach-trucks/raymond7000-series-reach-trucks-brochure.pdf?rev=64fe902058ed4c0eacc16698ae86f685) guided the exterior proportions. ReachWorks is the simulator's fictional marque. The model uses the existing simulation dimensions where available. The remaining panel shapes, pivot locations, fasteners and internal clearances are estimates.
+
+The existing wheel model supplies independent steering angles. Both curved drag links remain rigid. The centre rocker allows up to about 0.56 mm of fore-and-aft adjustment to follow those angles. The caster coils retain their modelled length. The suspension and vehicle dynamics still use the existing simulator model.
+
+The steering test checks link closure at 2,001 positions and samples the links against simplified tyre and pivot envelopes at 1,001 positions. The handle test exercises 41 inputs across all three detail levels. The separate GLB carries named groups and the full-detail handle in a fixed pose, without the simulator's runtime. For the Blender clearance check, export the 7500 from the source root, change into the verification folder and run the following command.
+
+```sh
+blender --background --factory-startup --python-exit-code 1 --python bvh.py -- ../ReachWorks-7500.glb
+```
+
+The 49 saved steering poses test the moving links, rocker, gearbox and caster against the undertray, floor, housings, battery enclosure, pedal and instrument panel. They only cover the listed surfaces and sampled poses. They do not establish manufacturing tolerances or validate a physical vehicle.

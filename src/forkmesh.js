@@ -1,0 +1,192 @@
+// Continuous forged profile. A section is swept down the shank, through
+// concentric heel radii and along the blade. Only the elastic stations move.
+import { sleeve, sleeveWidth, sleeveHeight } from './sleeves.js'
+import * as T from 'three'
+import { truck as spec, dockTruck, palletPocket } from './spec.js'
+import { heel, taper, width, thickness, radius, drop } from './flex.js'
+const L = spec.forkLength
+function profiles(extended = false, gauge=spec.blade) {
+  const rows = []
+  function section(u, y, du, dy, w, h, station = 0) {
+    const a = w * 0.5,
+      b = Math.min(0.0028, h * 0.19)
+    const outline = [
+      [-a + b, 0],
+      [a - b, 0],
+      [a, b],
+      [a, h - b],
+      [a - b, h],
+      [-a + b, h],
+      [-a, h - b],
+      [-a, b],
+    ]
+    rows.push({ station, points: outline.map(([x, t]) => [x, y + t * dy, -u - t * du]) })
+  }
+  section(0, 0.505, -1, 0, spec.forkWidth - 0.005, spec.blade)
+  section(0, 0.501, -1, 0, spec.forkWidth, spec.blade)
+  for (let i = 0; i <= 10; i++) {
+    const a = (i * Math.PI) / 20,
+      c = Math.cos(a),
+      s = Math.sin(a)
+    section(heel * (1 - c), heel * (1 - s), -c, -s, spec.forkWidth, spec.blade+(gauge-spec.blade)*s*s, i === 10 ? heel : 0)
+  }
+  if (extended) {
+    // The closed heel collar seats around the straight part of each blade.
+    // Changes in station spacing bound paint bands and metal wear strips.
+    const shell = (u, w = sleeveWidth(u), h = sleeveHeight(u)) => section(u, 0, 0, -1, w, h, u)
+    shell(0.027, spec.forkWidth, gauge)
+    shell(0.029)
+    shell(0.039)
+    shell(0.04)
+    shell(0.079)
+    shell(0.08)
+    shell(0.081)
+    shell(0.082)
+    for (let j = 1; j <= 26; ++j) shell(0.082 + ((sleeve.taper - 0.082) * j) / 26)
+    for (const u of [1.27, 1.29, 1.291, 1.316, 1.317, 1.353, 1.354, 1.379, 1.38, 1.415, 1.459, 1.461])
+      shell(u)
+    for (let j = 0; j <= 8; j++)
+      shell(sleeve.length - sleeve.radius + sleeve.radius * Math.sin((j * Math.PI) / 16))
+    return rows
+  }
+  const straight = []
+  for (let i = 1; i <= 18; i++) straight.push(heel + ((taper - heel) * i) / 18)
+  for (let i = 1; i <= 11; i++) straight.push(taper + ((L - taper - radius) * i) / 11)
+  // Rounded plan corners lead into a thin straight nose.
+  for (let j = 1; j <= 8; j++) straight.push(L - radius + radius * Math.sin((j * Math.PI) / 16))
+  for (const u of straight) section(u, 0, 0, -1, width(u), thickness(u,gauge), u)
+  return rows
+}
+const plain = profiles(),
+  extendedProfile = profiles(true),
+  dockPlain = profiles(false,dockTruck.blade),
+  dockExtended = profiles(true,dockTruck.blade)
+const rowsFor=(extended,dock)=>dock ? (extended?dockExtended:dockPlain) : (extended?extendedProfile:plain)
+// Lowest projection of the actual flexed fork surfaces along gravity.
+// The cab follows only when both fork undersides clear the driver's eye.
+export function forkMinimum(flex, axis) {
+  const rows = rowsFor(flex.extended,flex.dock)
+  const side = spec.forkOffset * axis.x
+  let lowest = Infinity
+  for (const { station, points } of rows) {
+    const shift = Math.min(-side - axis.y * drop(flex.left, station),
+      side - axis.y * drop(flex.right, station))
+    for (let k = 0; k < points.length; ++k) {
+      const p = points[k]
+      lowest = Math.min(lowest, shift + axis.x * p[0] + axis.y * p[1] + axis.z * p[2])
+    }
+  }
+  return lowest
+}
+function finish(u, side, steel) {
+  // Painted flanks and wear-polished top edges distinguish long sleeves.
+  if (u <= 0.028 || u >= 1.46) return steel
+  if (u < 0.04 || (u > 0.079 && u < 0.082) || (u > 1.29 && u < 1.317) || (u > 1.353 && u < 1.38))
+    return 0x252e35
+  if (side === 0) return 0xf0b347
+  if (side === 4) return 0x7b5923
+  return side % 2 ? 0xf4d185 : 0xe19420
+}
+export function forkGeometry(extended = false, dock = false) {
+  const rows = rowsFor(extended,dock)
+  const geo = new T.BufferGeometry(),
+    coords = [],
+    colours = [],
+    indices = [],
+    station = []
+  // Flat strips at the edge breaks and smooth transitions in the length
+  // direction keep the radius readable in the fork camera.
+  const vertex = (i, j, hex) => {
+    coords.push(...rows[i].points[j % 8])
+    const c = new T.Color(hex)
+    colours.push(c.r, c.g, c.b)
+    station.push(i)
+  }
+  for (let j = 0; j < 8; j++) {
+    for (let i = 0; i < rows.length; i++) {
+      const d = rows[i].station
+      const steel = j === 0 ? (d > 0 ? 0x82919c : 0x596570) : j === 4 ? 0x38424c : j % 2 ? 0xaebbc1 : 0x48535d
+      const tone = extended ? finish(d, j, steel) : steel
+      const a = station.length
+      vertex(i, j, tone)
+      vertex(i, j + 1, tone)
+      if (i) indices.push(a - 2, a - 1, a + 1, a - 2, a + 1, a)
+    }
+  }
+  for (const end of [0, rows.length - 1]) {
+    const a = station.length
+    for (let i = 0; i < 8; i++) vertex(end, i, end ? 0x9eacb5 : 0x556370)
+    for (let j = 1; j < 7; j++) indices.push(a, a + j + (end ? 0 : 1), a + j + (end ? 1 : 0))
+  }
+  geo.setIndex(indices)
+  geo.setAttribute('color', new T.Float32BufferAttribute(colours, 3))
+  const pos = new T.Float32BufferAttribute(coords, 3).setUsage(T.DynamicDrawUsage)
+  geo.setAttribute('position', pos)
+  geo.computeVertexNormals()
+  geo.computeBoundingSphere()
+  geo.boundingSphere.radius += 0.22
+  const bends = new Float64Array(rows.length)
+  let F = 0,
+    at = 0.6
+  geo.userData.bend = (b) => {
+    if (!b.profile && F === b.force && at === b.at && F !== null) return
+    F = b.profile ? null : b.force
+    at = b.at
+    for (let i = 0; i < rows.length; i++) bends[i] = drop(b, rows[i].station)
+    for (let k = 0; k < station.length; k++) pos.setY(k, coords[3 * k + 1] - bends[station[k]])
+    pos.needsUpdate = true
+    geo.computeVertexNormals()
+  }
+  return geo
+}
+export function forkMeshes(parent) {
+  const surface = new T.MeshStandardMaterial({ vertexColors: true, metalness: 0.32, roughness: 0.48 })
+  const tines = [-1, 1].map((side) => {
+    const m = new T.Mesh(forkGeometry(), surface)
+    m.position.x = side * spec.forkOffset
+    m.castShadow = m.receiveShadow = true
+    parent.add(m)
+    return { mesh: m, original: m.geometry, sleeve: null }
+  })
+  return (f) => {
+    for (let i = 0; i < tines.length; ++i) {
+      const t = tines[i]
+      const key = f.dock ? (f.extended ? 'dockSleeve' : 'dock') : (f.extended ? 'sleeve' : 'original')
+      const active = t[key] ??= forkGeometry(f.extended,f.dock)
+      t.mesh.geometry = active
+      active.userData.bend(i === 0 ? f.left : f.right)
+    }
+  }
+}
+
+// Inspection-only cutaway of the rigid deck and the three pocket supports.
+// Reuse its small set of meshes for every load. The full cartons and pallet
+// are still the only rendered load in every other camera.
+export function inspectionPallet(parent) {
+  const group = new T.Group()
+  group.visible = false
+  parent.add(group)
+  const shell = new T.MeshBasicMaterial({
+    color: 0xffbd66,
+    transparent: true,
+    opacity: 0.19,
+    depthWrite: false,
+  })
+  const lines = new T.LineBasicMaterial({
+    color: 0xffda9d,
+    transparent: true,
+    opacity: 0.74,
+    depthWrite: false,
+  })
+  function plank(w, h, x, y) {
+    const shape = new T.BoxGeometry(w, h, 1.2)
+    const item = new T.Mesh(shape, shell)
+    item.position.set(x, y, 0)
+    const edge = new T.LineSegments(new T.EdgesGeometry(shape), lines)
+    item.add(edge)
+    group.add(item)
+  }
+  plank(1, 0.15 - palletPocket, 0, (0.15 + palletPocket) / 2)
+  for (const x of [-0.445, 0, 0.445]) plank(0.11, palletPocket, x, palletPocket / 2)
+  return group
+}

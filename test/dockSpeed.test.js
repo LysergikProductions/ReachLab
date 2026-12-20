@@ -1,0 +1,148 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { Sim } from '../src/physics.js'
+import { DEG, def, dockTruck, TPS, setPhysicsRate } from '../src/spec.js'
+import { snapshot, restore } from '../src/snapshot.js'
+import { agrees, branch, point, Predictor, stepsAhead } from '../src/forecast.js'
+import { stepTurnLimit, governGroundSpeed } from '../src/dockSpeed.js'
+
+const dock = options => new Sim({truck:'4250', mass:0, spawn:'open', height:.17, assist:false, ...options})
+const run = (s,n,input={}) => {for(let i=0;i<n;i++) s.step(input); return s}
+const near = (x,y,tol=1e-8) => assert.ok(Math.abs(x-y)<tol, x+' vs '+y)
+const max = dockTruck.travelMax*3.6
+
+test('4250 • two symmetric thresholds, one second per cap transition at all tick rates',()=>{
+  const initial=TPS
+  try {
+    for(const hz of [60,120,240]) for (const side of [-1,1]) {
+      setPhysicsRate(hz)
+      const s=dock()
+      for(const [a,target] of [[19.99,max],[20,8],[49.99,8],[50,4],[87,4],[49.99,8],[19.99,max]]) {
+        const from = s.turnCap*3.6
+        s.steer=side*a*DEG
+        for(let i=1;i<=hz;++i) {
+          stepTurnLimit(s)
+          const t=i/hz
+          near(s.turnCap*3.6, from+(target-from)*t*t*(3-2*t))
+          assert.ok(s.turnCap>0 && s.turnCap<=dockTruck.travelMax)
+        }
+        near(s.turnCap*3.6,target)
+        near(s.turnTime,1)
+      }
+    }
+  } finally {setPhysicsRate(initial)}
+})
+
+test('4250 • crossing a second threshold or unwinding mid-ramp retargets from the current limit',()=>{
+  const s=dock()
+  for(const [deg,next] of [[24,8],[58,4],[42,8],[0,max]]) {
+    const before=s.turnCap*3.6
+    s.steer=deg*DEG
+    for(let i=0;i<TPS/2;i++)stepTurnLimit(s)
+    near(s.turnFrom*3.6,before)
+    near(s.turnTarget*3.6,next)
+    near(s.turnCap*3.6,(before+next)/2)
+  }
+  s.wheels[2].gap=s.wheels[3].gap=.08
+  const prior=s.turnCap
+  for(let i=0;i<TPS;i++)stepTurnLimit(s)
+  near(s.turnCap,prior)
+  s.wheels[2].gap=-.002
+  for(let i=0;i<TPS/2;i++)stepTurnLimit(s)
+  near(s.turnCap*3.6,max)
+})
+
+test('4250 • one second is measured in physics time, including while stationary',()=>{
+  const s=run(dock(),60)
+  s.discAngle=35*DEG*s.cfg.tillerRatio
+  run(s,TPS)
+  near(s.limit*3.6,max)
+  s.steer=22*DEG
+  run(s,TPS/2)
+  near(s.limit*3.6,(max+8)/2)
+  run(s,TPS/2)
+  near(s.limit*3.6,8)
+  s.steer=-65*DEG
+  run(s,TPS/2)
+  near(s.limit*3.6,6)
+  run(s,TPS/2)
+  near(s.limit*3.6,4)
+  assert.ok(s.recover())
+  near(s.steer,0)
+  near(s.turnCap*3.6,max)
+  near(s.limit*3.6,max)
+})
+
+test('4250 • Ground feedback is independent of tread slip, RPM and signed fore-aft speed',()=>{
+  const s=dock()
+  s.limit=s.turnCap=4/3.6
+  for(const side of [-1,1]){
+    const request=side*s.limit
+    s.wheels[0].tread=10
+    s.wheels[1].tread=-8
+    s.driveRpmSMA=400
+    s.speed=side*.02
+    s.groundSpeed=3.99/3.6
+    near(governGroundSpeed(s,request),request)
+    s.groundSpeed=4.6/3.6
+    assert.ok(Math.abs(governGroundSpeed(s,request)) < s.limit)
+    assert.equal(Math.sign(governGroundSpeed(s,request)),side)
+    near(governGroundSpeed(s,request*.5),request*.5)
+  }
+})
+
+test('4250 • full throttle follows the ground-speed cap even when the inside front drive reverses',()=>{
+  for(const drive of [-1,1]) for(const angle of [-87,-35,35,87]) {
+    const s=dock()
+    s.steer=angle*DEG
+    run(s,TPS+30)
+    run(s,TPS*3,{drive})
+    const expected=Math.abs(angle)>50?4:8
+    near(s.limit*3.6,expected)
+    near(s.groundSpeed*3.6,expected,.13)
+    assert.equal(Math.sign(s.speed),drive)
+    if(expected===4){
+      assert.ok(s.wheels[0].tread*s.wheels[1].tread<0)
+      assert.ok(Math.abs(s.speed)*3.6<.4)
+    }
+  }
+})
+
+test('4250 • configured caps combine with lift limits, fine control and the ungoverned test mode',()=>{
+  for (const [height,angle,target] of [[.2,10,max],[.2,15,6.3],[.2,45,3.4],[1,20,5.6],[1,56,3.4],[3,54,2.9]]) {
+    const s=dock({height,turnAngle1:15,turnSpeed1:6.3,turnAngle2:45,turnSpeed2:3.4})
+    s.steer=angle*DEG
+    run(s,TPS+12)
+    near(s.limit*3.6,target)
+    assert.ok(s.travelTarget({fine:true,drive:1},false)<=.55)
+    s.cfg.limits=false
+    s.step({})
+    near(s.limit*3.6,max)
+  }
+  const invalid=dock({turnAngle1:81,turnAngle2:45,turnSpeed1:2,turnSpeed2:4})
+  for(const k of ['turnAngle1','turnAngle2','turnSpeed1','turnSpeed2']) assert.equal(invalid.cfg[k],def[k])
+  const reach=new Sim({truck:'7500',mass:0,height:.17})
+  reach.steer=78*DEG
+  run(reach,TPS+12)
+  near(reach.limit*3.6,12.9)
+})
+
+test('4250 • local and worker forecasts preserve a partially completed ramp during a turn',()=>{
+  const s=dock()
+  s.steer=52*DEG
+  const u={drive:1}
+  run(s,TPS/4,u)
+  assert.ok(s.turnTime>0 && s.turnTime<1)
+  const old=point(s), copy=restore(structuredClone(snapshot(s))), b=branch(s)
+  assert.ok(agrees(old,b))
+  b.turnTime=1
+  assert.ok(!agrees(old,b))
+  const forecast=new Predictor().read(s,u)
+  run(s,stepsAhead,u)
+  run(copy,stepsAhead,u)
+  near(s.limit,copy.limit)
+  near(s.groundSpeed,copy.groundSpeed)
+  near(s.turnTime,.75)
+  near(s.turnTime,copy.turnTime)
+  near(forecast.line.margin,s.line.margin)
+})

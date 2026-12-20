@@ -1,0 +1,724 @@
+import { setDetail, panDetail, aimDetail, drawDetail, surfaceFinish, updateFinish } from './walkaround.js'
+import { floorHeight } from './dockSurface.js'
+import { CabTurn, forwardPitch, rearEye, rearPitch } from './cabTurn.js'
+import { mastExtension } from './mast.js'
+import { CabMonitor, homeEye, lean, forkCamera, placeInCab } from './cab.js'
+import { CabSight } from './cabSight.js'
+import * as T from 'three'
+import { V, pi } from './art.js'
+import { Depot } from './depot.js'
+import { Vehicle } from './truck.js'
+import { truck as spec, clamp, DEG } from './spec.js'
+import { face, forkRot } from './inertia.js'
+import { tipLocal, drop } from './flex.js'
+import { LoadMarker } from './loadMarker.js'
+const up = new V(0, 1, 0),
+  ahead = new V(0, 0, -1)
+export class View {
+  constructor(canvas, overlay, low = false) {
+    this.el = canvas
+    this.over = overlay
+    this.g = overlay.getContext('2d')
+    const ren = (this.ren = new T.WebGLRenderer({
+      canvas,
+      antialias: !low,
+      alpha: false,
+      powerPreference: 'high-performance',
+    }))
+    ren.shadowMap.enabled = !low
+    ren.shadowMap.type = T.PCFSoftShadowMap
+    const scene = (this.scene = new T.Scene())
+    scene.background = new T.Color(0xd3dfe9)
+    scene.fog = new T.FogExp2(0xd4dfeb, 0.014)
+    const hemi = new T.HemisphereLight(0xe6eeff, 0xbfc3bc, 1.95)
+    scene.add(hemi)
+    const sun = (this.sun = new T.DirectionalLight(0xfff5df, 2.46))
+    sun.castShadow = true
+    scene.add(sun, sun.target)
+    sun.shadow.mapSize.set(2048, 2048)
+    sun.shadow.normalBias = 0.011
+    sun.shadow.bias = -0.00017
+    Object.assign(sun.shadow.camera, { left: -10, right: 10, top: 10, bottom: -10, near: 1, far: 48 })
+    sun.shadow.camera.updateProjectionMatrix()
+    const fill = new T.DirectionalLight(0xe1edff, 0.86)
+    fill.position.set(-5, 4, 6)
+    scene.add(fill)
+    this.cam = new T.PerspectiveCamera(42, 1, 0.026, 95)
+    this.depot = new Depot(scene, low)
+    this.truck = new Vehicle(scene)
+    this.detail = -1
+    surfaceFinish(this)
+    this.mode = 'Cab'
+    this.mark = true
+    this.showCargoCog = true
+    this.loadMarker = new LoadMarker()
+    this.showLoad = false
+    this.cabTurn = new CabTurn()
+    this.sight = new CabSight()
+    this.wireTurnSettings()
+    this.wireFov()
+    this.wireCabOption('autoSight', () => {
+      this.sight.reset()
+      this.sight.status(this)
+    }, true)
+    this.wireCabOption('followForkTilt')
+    this.wireCabOption('showForkZero')
+    this.wireForkMonitor()
+    this.wireCabOption('autoLook', on => {
+      const cab = this.mode === 'Cab' ? this : this.cabPose
+      const facing = cab && Math.cos(cab.look) < 0 ? -1 : 1
+      this.cabTurn.reset(on ? this.current?.speed : 0, on ? facing : 1)
+    })
+    this.low = low
+    this.reset()
+    this.resize()
+    window.addEventListener('resize', () => this.resize())
+    this.monitor = new CabMonitor(this)
+    canvas.addEventListener('contextmenu', (e) => {
+      if (this.mode === 'Cab' || this.detail>=0) e.preventDefault()
+    })
+    canvas.addEventListener('pointerdown', (e) => {
+      if (this.mouseTravel || document.pointerLockElement === canvas) return
+      if (e.button !== 0 && !((this.mode === 'Cab' || this.detail>=0) && e.button === 2)) return
+      canvas.setPointerCapture(e.pointerId)
+      this.drag = e.button === 2 ? 'head' : 'look'
+      this.px = e.clientX
+      this.py = e.clientY
+      this.clickedMonitor = e.button === 0 && this.monitor.hit(this.px, this.py)
+      this.cargoClick = this.detail<0 && this.showCargoCog && (this.mode === 'Orbit' || this.mode === 'Overhead')
+    })
+    canvas.addEventListener('pointermove', (e) => {
+      if (this.mouseTravel || document.pointerLockElement === canvas) return
+      if (!this.drag) {
+        canvas.style.cursor = this.monitor.hit(e.clientX, e.clientY) ? 'pointer' : ''
+        return
+      }
+      const x = e.clientX - this.px,
+        y = e.clientY - this.py
+      // Ignore small finger movements while tapping the in-world camera.
+      if (this.clickedMonitor && x * x + y * y < 36) return
+      if (this.cargoClick && x * x + y * y < 9) return
+      this.cargoClick = false
+      this.px = e.clientX
+      this.py = e.clientY
+      if (x || y) this.clickedMonitor = false
+      this.dragBy(x, y, this.drag === 'head')
+    })
+    canvas.addEventListener('pointerup', (e) => {
+      if (this.mouseTravel) return
+      if (this.clickedMonitor && this.monitor.hit(e.clientX, e.clientY)) this.monitor.cycle(true)
+      if (
+        this.cargoClick &&
+        this.current &&
+        this.showCargoCog &&
+        this.drag === 'look' &&
+        e.button === 0 &&
+        Math.hypot(e.clientX - this.px, e.clientY - this.py) < 3
+      ) {
+        this.loadMarker.pick(this, e.clientX, e.clientY)
+      }
+      this.cargoClick = false
+      this.clickedMonitor = false
+    })
+    canvas.addEventListener('lostpointercapture', () => {
+      this.drag = false
+      this.clickedMonitor = false
+      this.cargoClick = false
+    })
+    canvas.addEventListener('dblclick', (e) => {
+      if (!this.mouseTravel && !this.monitor.hit(e.clientX, e.clientY)) {
+        this.loadMarker.pin = null
+        if (this.detail>=0) return setDetail(this,this.detail)
+        if (this.mode === 'Cab') {
+          this.cabTurn.cancel()
+          this.sight.reset()
+        }
+        this.reset()
+      }
+    })
+    canvas.addEventListener(
+      'wheel',
+      (e) => {
+        e.preventDefault()
+        if (this.mode === 'Cab') {
+          this.cabTurn.cancel()
+          if (e.altKey && this.autoSight && e.deltaY) this.sight.release()
+        }
+        if (this.mode === 'Cab' && e.altKey) {
+          lean(this.eye, 0, -e.deltaY * 0.00026, 0, 0)
+          this.showEye()
+          return
+        }
+        this.zoom = clamp(this.zoom * Math.exp(e.deltaY * 0.001), 0.28, 3.4)
+      },
+      { passive: false },
+    )
+  }
+  wireCabOption(name, changed, initial = false) {
+    const key = 'reachlab.' + name
+    const controls = [name, name + 'Quick'].map((id) => document.getElementById(id))
+    const apply = (enabled) => {
+      this[name] = enabled
+      changed?.(enabled)
+      for (const box of controls) box.checked = enabled
+      this.dirty = true
+    }
+    let enabled = initial
+    try {
+      const stored = localStorage.getItem(key)
+      if (stored !== null) enabled = stored === 'true'
+    } catch {}
+    apply(enabled)
+    for (const box of controls) {
+      box.onchange = () => {
+        apply(box.checked)
+        try {
+          localStorage.setItem(key, String(box.checked))
+        } catch {}
+      }
+    }
+  }
+  wireForkMonitor() {
+    const key = 'reachlab.forkPreviewLimit'
+    const sliders = ['forkPreviewLimit', 'forkPreviewLimitQuick'].map(id => document.getElementById(id))
+    const apply = (speed) => {
+      this.forkPreviewLimit = speed
+      const label = speed.toFixed(1) + ' km/h'
+      for (const field of sliders) {
+        field.value = speed
+        field.setAttribute('aria-valuetext', label)
+        document.getElementById(field.id + 'Value').textContent = label
+      }
+      this.monitor?.preferencesChanged?.()
+      this.dirty = true
+    }
+    const [first] = sliders
+    try {
+      const saved = Number(localStorage.getItem(key))
+      if (saved >= +first.min && saved <= +first.max) first.value = saved
+    } catch {}
+    apply(first.valueAsNumber)
+    for (const field of sliders) {
+      field.oninput = () => {
+        apply(field.valueAsNumber)
+        try {
+          localStorage.setItem(key, field.value)
+        } catch {}
+      }
+    }
+    this.wireCabOption('separateForkMonitor', separate => {
+      for (const field of sliders) field.disabled = separate
+      this.monitor?.preferencesChanged?.()
+    })
+  }
+  wireTurnSettings() {
+    const fields = ['turnForwardSpeed', 'turnReverseSpeed', 'turnCooldown'].map(id => document.getElementById(id))
+    const apply = () => {
+      this.cabTurn.configure(...fields.map(input => input.valueAsNumber))
+      for (const field of fields) {
+        document.getElementById(field.id + 'Value').textContent =
+          field.valueAsNumber.toFixed(1) + (field.id === 'turnCooldown' ? ' s' : ' km/h')
+      }
+    }
+    for (const field of fields) {
+      const key = 'reachlab.' + field.id
+      try {
+        const saved = localStorage.getItem(key)
+        if (saved !== null && +saved >= +field.min && +saved <= +field.max) field.value = saved
+      } catch {}
+      field.oninput = () => {
+        apply()
+        try {
+          localStorage.setItem(key, field.value)
+        } catch {}
+      }
+    }
+    apply()
+  }
+  wireFov() {
+    const el = (id) => document.getElementById(id)
+    const storageKey = 'reachlab.cabFov'
+    const change = (value, save = true) => {
+      const rear = this.mode === 'Cab' && this.look === Math.PI && this.tilt === rearPitch(this.cabFov)
+      this.cabFov = clamp(Math.round(value), 40, 105)
+      if (this.mode === 'Cab') this.zoom = 1
+      if (rear) this.tilt = rearPitch(this.cabFov)
+      if (this.cabTurn.motion) {
+        this.cabTurn.motion.zoom = 1
+        if (this.cabTurn.motion.direction < 0) this.cabTurn.motion.pitch = rearPitch(this.cabFov)
+      }
+      if (this.cabPose) this.cabPose.zoom = 1
+      for (const id of ['cabFov', 'fovQuick']) el(id).value = this.cabFov
+      for (const id of ['fovValue', 'fovQuickValue']) el(id).textContent = this.cabFov + '°'
+      this.dirty = true
+      if (save)
+        try {
+          localStorage.setItem(storageKey, String(this.cabFov))
+        } catch {}
+    }
+    let stored = 77
+    try {
+      stored = Number(localStorage.getItem(storageKey)) || 77
+    } catch {}
+    change(stored, false)
+    for (const id of ['cabFov', 'fovQuick']) el(id).oninput = (e) => change(+e.target.value)
+    for (const b of document.querySelectorAll('.resetFov')) b.onclick = () => change(77)
+    this.showFov = (open) => {
+      el('fovPanel').hidden = !open
+      if (open) {
+        el('forkMonitorQuick').hidden = false
+        this.sight.status(this)
+      }
+      el('fovButton').setAttribute('aria-expanded', String(open))
+    }
+    el('fovButton').onclick = () => this.showFov(el('fovPanel').hidden)
+    document.addEventListener('pointerdown', (e) => {
+      if (!e.target.closest('#fovButton,#fovPanel')) this.showFov(false)
+    })
+    document.addEventListener('keydown', (e) => {
+      if (['Escape', 'KeyJ', 'KeyO', 'KeyH'].includes(e.code)) this.showFov(false)
+    })
+  }
+  dragBy(x, y, head = false) {
+    if (this.mode === 'Cab' && (x || y)) {
+      this.cabTurn.cancel()
+      if (this.autoSight) this.sight?.release()
+    }
+    if (head && this.detail>=0) return panDetail(this,x,y)
+    if (head && this.mode === 'Cab') {
+      lean(this.eye, x * 0.0013, -y * 0.0013, this.tilt, this.look)
+      this.showEye()
+    } else if (this.mode === 'Cab' || this.mode === 'Forks') {
+      this.look -= x * 0.005
+      this.tilt = clamp(this.tilt - y * 0.005, -1.48, 1.554)
+    } else {
+      this.az -= x * 0.007
+      this.elv = clamp(this.elv + y * 0.005, this.detail>=0 ? -1.563 : 0.035, this.detail>=0 ? 1.563 : 1.53)
+    }
+  }
+  showEye() {
+    const note = document.getElementById('headPosition'),
+      d = this.eye.clone().sub(homeEye())
+    const mm = (n) => Math.round(Math.abs(n) * 1000)
+    note.textContent =
+      'Eye ' +
+      (this.current ? placeInCab(this.eye.clone(), this.current) : this.eye).y.toFixed(2) +
+      ' m   ·   ' +
+      mm(d.x) +
+      ' mm ' +
+      (d.x < 0 ? 'left' : 'right') +
+      '   ·   ' +
+      mm(d.z) +
+      ' mm ' +
+      (d.z < 0 ? 'forward' : 'back')
+    note.hidden = false
+    clearTimeout(this.timeout)
+    this.timeout = setTimeout(() => (note.hidden = true), 1350)
+    this.dirty = true
+  }
+  resetEye() {
+    this.cabTurn.cancel()
+    const above = this.sight.weight > 0
+    this.sight.reset()
+    if (this.autoSight) {
+      if (!above || Math.cos(this.look) < 0) {
+        this.look = 0
+        this.tilt = forwardPitch
+      } else this.look = Math.atan2(Math.sin(this.look), Math.cos(this.look))
+      this.cabTurn.reset()
+    }
+    this.eye = homeEye()
+    if (this.autoSight) {
+      this.dirty = true
+      document.getElementById('headPosition').hidden = true
+    } else this.showEye()
+  }
+  reset() {
+    this.dirty = true
+    document.getElementById('headPosition').hidden = true
+    this.az = this.mode === 'Overhead' ? 0 : 0.95
+    this.elv = this.mode === 'Overhead' ? 1.566 : 0.226
+    const rear = this.mode === 'Cab' && this.autoLook && this.cabTurn.direction < 0
+    this.eye = rear ? rearEye() : homeEye()
+    this.look = rear ? Math.PI : 0
+    this.tilt = rear ? rearPitch(this.cabFov) : this.mode === 'Cab' ? forwardPitch : -0.055
+    this.zoom = 1
+    if (this.mode === 'Blades') {
+      this.az = 2.16
+      this.elv = 0.215
+    }
+  }
+  setMode(n) {
+    this.cargoClick = false
+    if (this.mode === 'Cab' && n === 'Cab') this.cabTurn.cancel()
+    if (this.mode === 'Cab' && n !== 'Cab') {
+      this.cabPose = { eye: this.eye.clone(), look: this.look, tilt: this.tilt, zoom: this.zoom }
+    }
+    this.mode = n
+    // Hide measurement overlays immediately when returning to a live camera.
+    this.over.hidden = n === 'Cab' || n === 'Forks'
+    document.body.classList.toggle('bladeView', n === 'Blades')
+    document.body.classList.toggle('cabview', n === 'Cab')
+    this.showFov(false)
+    document.getElementById('fovButton').hidden = n !== 'Cab'
+    document.getElementById('discToggle').hidden = n !== 'Cab'
+    document.getElementById('monitor').hidden = n !== 'Cab'
+    document.getElementById('centreEye').hidden = n !== 'Cab'
+    this.el.style.cursor = ''
+    this.reset()
+    if (n === 'Cab' && this.cabPose) {
+      Object.assign(this, this.cabPose)
+      this.cabPose = null
+    }
+  }
+  resize() {
+    this.dirty = true
+    updateFinish(this)
+    this.depot.setGraphics(this.low)
+    this.w = Math.max(1, innerWidth)
+    this.h = Math.max(1, innerHeight)
+    // At the standard 7500 eye and FOV, the LCD starts 15% down the frame.
+    // Clear the camera toolbar on short windows without changing the eye,
+    // the actual viewing angle or the frame as the operator moves the head.
+    const toolbar = document.getElementById('cameras').getBoundingClientRect().bottom
+    this.lcdInset = clamp(toolbar + 4 - .15 * this.h, 0, 36)
+    this.dpr = Math.min(devicePixelRatio || 1, this.low ? 1 : 1.5)
+    this.ren.setPixelRatio(this.dpr * (this.low ? 0.79 : 1))
+    this.ren.setSize(this.w, this.h, false)
+    this.over.width = this.w * this.dpr
+    this.over.height = this.h * this.dpr
+    this.g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0)
+    this.ren.shadowMap.enabled = !this.low
+    this.scene.traverse((m) => {
+      if (m.material) m.material.needsUpdate = true
+    })
+  }
+  camera(s) {
+    if (this.current && this.current !== s) {
+      this.cabPose = null
+      if (this.mode === 'Cab') this.reset()
+    }
+    if (this.current !== s || !s.tip) this.stableYaw = s.yaw()
+    this.current = s
+    const cam = this.cam,
+      yaw = this.stableYaw,
+      cab = this.mode === 'Cab',
+      fork = this.mode === 'Forks',
+      top = this.mode === 'Overhead',
+      trailer = s.cfg.spawn === 'trailer'
+    // Keep the cab sight line fixed on the viewport when instruments open.
+    const inset = cab ? 0 : document.querySelector('#telemetry').getBoundingClientRect().width
+    const left = cab ? 0 : document.getElementById('inspector').getBoundingClientRect().width
+    const right = inset > 0 ? inset + 12 : 0
+    const bias = right - left
+    if(this.detail>=0 && this.mode==='Orbit') return aimDetail(this,s,bias,left,right)
+    const dock = s.cfg.truck === '4250'
+    const height = Math.max(dock ? Math.max(2.235, s.h + s.spec.extended - s.spec.lift) : 0, (s.spec || spec).collapsed + mastExtension(s))
+    let target
+    cam.up.set(0, 1, 0)
+    if (cab || fork) {
+      if (fork) forkCamera(s, cam, this.tilt, this.look)
+      else {
+        this.sight?.apply(this, s)
+        const d = new V(0, 0, -1).applyEuler(new T.Euler(this.tilt, this.look, 0, 'YXZ')).applyQuaternion(s.q)
+        cam.position.copy(s.world(placeInCab(this.eye.clone(), s)))
+        cam.up.copy(up).applyQuaternion(s.q)
+        target = cam.position.clone().add(d)
+      }
+      cam.fov = clamp((cab ? this.cabFov : 72) * this.zoom, 32, cab ? 110 : 103)
+    } else if (this.mode === 'Blades') {
+      const q = forkRot(s)
+      const world = s.q.clone().multiply(q)
+      const extra = (s.flex.length || spec.forkLength) - spec.forkLength
+      const gripper = s.cfg.attachment === 'clamp'
+      // Centre the longer shaft between heel and nose. On the drum
+      // gripper the load hangs below the forks and past their tips.
+      target = s.world(
+        new V(0, gripper ? -0.15 : 0.068, gripper ? -0.84 : -0.5 - extra / 2).applyQuaternion(q).add(face(s)),
+      )
+      cam.up.set(0, 1, 0).applyQuaternion(world)
+      cam.fov = 38
+      const dist =
+        (gripper ? 2.66 : 1.53 + extra) *
+        this.zoom *
+        Math.max(1, (1.46 * this.h) / Math.max(400, this.w - left - right))
+      const az = this.az,
+        el = this.elv
+      const delta = new V(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el))
+      cam.position.copy(target).addScaledVector(delta.applyQuaternion(world), dist)
+      cam.position.y = Math.max(0.07, cam.position.y)
+    } else {
+      // Keep the short truck's rear step clear of the speed readout on
+      // laptop displays. Fade this offset out as the mast extends.
+      const lowCab = dock && !top ? 0.136 * clamp(3.235 - height, 0, 1) : 0
+      const point = s.world(new V(0, height * 0.465 - lowCab, dock ? -1.275 : -0.996 - s.reach * 0.35))
+      if (s.tip) point.y = Math.max(0.67, point.y)
+      target = point
+      cam.fov = top ? 42 : 43
+      const a = this.az + yaw,
+        el = this.elv
+      let distance =
+        (top ? Math.max(10.8, height + 6.3) : Math.max(dock ? 5.98 : 7.43, height * 1.98)) * this.zoom
+      distance *= Math.max(1, (this.h / Math.max(330, this.w - right - left)) * (left ? 0.95 : 1.22))
+      const delta = new V(Math.sin(a) * Math.cos(el), Math.sin(el), Math.cos(a) * Math.cos(el))
+      if (!top) {
+        // Shorten the orbit arm before a wall or a rack crosses the view.
+        const atBay = trailer && Math.abs(target.z - 5) < 3.2 && target.x < -12
+        for (let i = 0; i < 100; i++) {
+          const d = (distance * i) / 100,
+            p = target.clone().addScaledVector(delta, d)
+          if (p.x > 17.03 || (p.x < -17.03 && !atBay) || Math.abs(p.z) > 20.6 || p.y > 11.65) {
+            distance = Math.max(1.05, d - 0.17)
+            break
+          }
+          if (
+            d > 0.94 &&
+            p.y < 7.49 &&
+            p.x > -10.5 &&
+            p.x < 13.55 &&
+            [-8, -12.7, -17.4].some((z) => Math.abs(z - p.z) < 0.81)
+          ) {
+            distance = Math.max(1.12, d - 0.14)
+            break
+          }
+        }
+      }
+      cam.position.copy(target).addScaledVector(delta, distance)
+      cam.position.y = Math.max(0.14, cam.position.y)
+    }
+    if (!fork) cam.lookAt(target)
+    const insetY = cab && !dock ? (this.lcdInset || 0) * Math.max(0, Math.cos(this.look)) : 0
+    cam.setViewOffset(this.w, this.h, bias * 0.5, cab ? -insetY : -2, this.w, this.h)
+    cam.updateMatrixWorld()
+    this.depot.wall.visible = !top
+    if (trailer) this.depot.trailer.frame(this.mode, cam.position, target, this.depot.gate.portal)
+  }
+  project(p) {
+    const pt = p.clone().project(this.cam)
+    if (pt.z < -1 || pt.z > 1) return null
+    return [((pt.x + 1) * this.w) / 2, ((1 - pt.y) * this.h) / 2]
+  }
+  bladeMarks(s, gauges) {
+    const g = this.g,
+      q = forkRot(s),
+      f = face(s)
+    const project = (v) => this.project(s.world(v.applyQuaternion(q).add(f)))
+    g.save()
+    const labels = []
+    for (const side of [-1, 1]) {
+      const tip = tipLocal(s, side)
+      const actual = project(tip.clone()),
+        nominal = project(tip.clone().setY(0)),
+        base = project(tip.clone().setY(0).setZ(-0.025))
+      if (!base || !nominal || !actual) continue
+      g.setLineDash([7, 5])
+      for (const [color, weight] of [
+        ['#101d26b0', 3],
+        ['#abffec', 1.5],
+      ]) {
+        g.beginPath()
+        g.moveTo(...base)
+        g.lineTo(...nominal)
+        g.lineWidth = weight
+        g.strokeStyle = color
+        g.stroke()
+      }
+      g.setLineDash([])
+      const reading = side < 0 ? gauges.flex.left : gauges.flex.right
+      labels.push({ actual, side, drop: reading.tip * 1000 })
+      const blade = side < 0 ? s.flex.left : s.flex.right
+      if (this.showLoad && (s.load || s.focusBox) && reading.force > 1) {
+        const pos = new V(side * spec.forkOffset, -drop(blade, reading.at), -reading.at)
+        const point = project(pos.clone()),
+          start = project(pos.clone().setY(pos.y + 0.08))
+        if (point && start) {
+          const [x, y] = point,
+            dx = start[0] - x,
+            dy = start[1] - y
+          g.save()
+          g.translate(x, y)
+          g.rotate(Math.atan2(dy, dx) + pi / 2)
+          const stem = 20 + 20 * Math.min(1, reading.force / 17000)
+          g.lineJoin = 'round'
+          g.lineWidth = 1.5
+          g.strokeStyle = '#4b3422'
+          g.fillStyle = '#ffca75'
+          g.beginPath()
+          g.moveTo(0, 0)
+          g.lineTo(-7, -11)
+          g.lineTo(-2.5, -11)
+          g.lineTo(-2.5, -stem)
+          g.lineTo(2.5, -stem)
+          g.lineTo(2.5, -11)
+          g.lineTo(7, -11)
+          g.closePath()
+          g.fill()
+          g.stroke()
+          g.restore()
+        }
+      }
+    }
+    labels.sort((a, b) => a.actual[1] - b.actual[1])
+    labels.forEach(({ actual: [x, y], side, drop }, i) => {
+      const direction = i === 0 ? -1 : 1
+      const value = (side < 0 ? 'L  ' : 'R  ') + drop.toFixed(1) + ' mm'
+      g.font = '500 12px Plex,monospace'
+      const w = g.measureText(value).width + 20
+      const cx = clamp(x + (x > this.w * 0.5 ? -34 : 34), w / 2 + 10, this.w - w / 2 - 10)
+      const cy = clamp(y + direction * 56, 105, this.h - 88)
+      g.beginPath()
+      g.moveTo(x, y)
+      g.lineTo(x, y + direction * 17)
+      g.lineTo(cx, cy)
+      g.lineWidth = 1.5
+      g.strokeStyle = '#162831'
+      g.stroke()
+      g.fillStyle = '#13232ef7'
+      g.beginPath()
+      g.roundRect(cx - w / 2, cy - 13, w, 26, 6)
+      g.fill()
+      g.fillStyle = '#9bfde5'
+      g.textAlign = 'center'
+      g.fillText(value, cx, cy + 4)
+      g.beginPath()
+      g.arc(x, y, 3.8, 0, 2 * pi)
+      g.fill()
+      g.stroke()
+    })
+    g.restore()
+  }
+  draw(s, gauges = s) {
+    const inspect = this.mode === 'Blades'
+    const partial = inspect && !s.load ? s.focusBox : null
+    const drum = (s.load || partial?.p)?.kind === 'drum'
+    this.depot.update(s, drum && this.showLoad ? null : partial)
+    // Choose the active glass before painting this frame's instrument layout.
+    this.monitor.place(s)
+    this.truck.update(s, gauges)
+    if (s.dock && !this.dockFinish) {
+      this.dockFinish=true
+      surfaceFinish(this)
+      updateFinish(this)
+    }
+    this.truck.load.visible = !!s.load && (!inspect || (drum && this.showLoad))
+    this.truck.pshadow.visible = !inspect && !!s.load
+    const cutaway = this.truck.inspection
+    cutaway.visible = inspect && this.showLoad && !drum && !!(s.load || partial)
+    if (partial && cutaway.visible) {
+      // A partly engaged pallet still has its own world pose, independent
+      // of the fork carriage that parents the reusable cutaway.
+      const { p, q } = partial
+      cutaway.parent.worldToLocal(cutaway.position.set(p.x, p.y, p.z))
+      cutaway.parent.getWorldQuaternion(cutaway.quaternion).invert().multiply(q)
+    }
+    this.camera(s)
+    if (this.mode === 'Cab' && !document.getElementById('fovPanel').hidden) this.sight.status(this)
+    const pos = this.sun.target.position
+    pos.set(Math.round(s.o.x * 20) / 20, 1.8, Math.round((s.o.z - 1) * 20) / 20)
+    this.sun.position.copy(pos).add(new V(8.2, 15, -4.7))
+    this.depot.visibility(null)
+    this.monitor.draw(s, true)
+    if(this.detail>=0 && this.mode==='Orbit') return drawDetail(this,s)
+    this.depot.visibility(this.cam)
+    this.ren.render(this.scene, this.cam)
+    const g = this.g
+    g.clearRect(0, 0, this.w, this.h)
+    if (this.mode === 'Blades') {
+      if (!document.body.classList.contains('clean')) this.bladeMarks(s, gauges)
+      return
+    }
+    if (this.mode === 'Cab' || this.mode === 'Forks') return
+    let componentBox
+    if (this.component && !document.body.classList.contains('clean')) {
+      const { pos, name } = this.component,
+        point = this.project(s.world(pos))
+      if (point) {
+        const [x, y] = point
+        g.save()
+        g.font = '600 12px Inter,Arial'
+        const w = g.measureText(name).width + 19
+        const dx = x > w + 65 ? -1 : 1
+        const cx = x + dx * (w / 2 + 43),
+          cy = y < 165 ? y + 45 : y - 40
+        componentBox = { left: cx - w / 2, top: cy - 12, right: cx + w / 2, bottom: cy + 12 }
+        g.lineWidth = 1.6
+        g.beginPath()
+        g.moveTo(x, y)
+        g.lineTo(x + dx * 36, cy)
+        g.lineTo(cx, cy)
+        g.strokeStyle = '#ffd787'
+        g.stroke()
+        g.fillStyle = '#322514f5'
+        g.beginPath()
+        g.roundRect(cx - w / 2, cy - 12, w, 24, 5)
+        g.fill()
+        g.beginPath()
+        g.arc(x, y, 6, 0, 2 * pi)
+        g.fill()
+        g.stroke()
+        g.fillStyle = '#ffd787'
+        g.textAlign = 'center'
+        g.fillText(name, cx, cy + 4)
+        g.beginPath()
+        g.arc(x, y, 2.5, 0, 2 * pi)
+        g.fill()
+        g.restore()
+      }
+    }
+    const dot = this.mark && this.project(s.displayCom)
+    const truckLabel = this.loadMarker.draw(this, s, dot, componentBox)
+    if (!dot) return
+    const foot = this.project(
+      new V(s.displayCom.x, floorHeight(s, s.displayCom.x, s.displayCom.z) + 0.012, s.displayCom.z),
+    )
+    const [x, y] = dot
+    g.save()
+    if (foot) {
+      g.beginPath()
+      g.moveTo(x, y)
+      g.lineTo(...foot)
+      g.setLineDash([5, 4])
+      g.lineWidth = 3.2
+      g.strokeStyle = '#092325b3'
+      g.stroke()
+      g.lineWidth = 1.35
+      g.strokeStyle = '#66fbed'
+      g.stroke()
+      g.setLineDash([])
+      g.beginPath()
+      g.ellipse(...foot, 8, 3.2, 0, 0, Math.PI * 2)
+      g.fillStyle = '#4ce6d693'
+      g.fill()
+      g.stroke()
+    }
+    const xx = truckLabel ? truckLabel.left : x + 46,
+      yy = truckLabel ? truckLabel.top + 11 : y - 38,
+      edge = clamp(x, xx, xx + 53)
+    g.strokeStyle = '#68fff1'
+    g.lineWidth = 1.5
+    g.beginPath()
+    g.moveTo(x, y)
+    g.lineTo(edge + 9 * Math.sign(x - edge), yy)
+    g.lineTo(xx + 26.5, yy)
+    g.stroke()
+    g.beginPath()
+    g.roundRect(xx, yy - 11, 53, 22, 4)
+    g.fillStyle = '#092229ef'
+    g.fill()
+    g.fillStyle = '#71ffec'
+    g.font = '700 12px Inter,Arial'
+    g.fillText('CoG', xx + 13, yy + 4)
+    for (const [r, c] of [
+      [11, '#062623ad'],
+      [9, '#52f4dd'],
+      [7, '#133439'],
+      [3.5, '#89fff0'],
+    ]) {
+      g.beginPath()
+      g.arc(x, y, r, 0, 2 * pi)
+      g.fillStyle = c
+      g.fill()
+    }
+    g.restore()
+  }
+}

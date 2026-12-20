@@ -1,0 +1,989 @@
+import { SteeringKeys } from './steeringKeys.js'
+import { ReachButtons } from './reachButtons.js'
+import { setDetail } from './walkaround.js'
+import { advanceFixed, maxElapsed } from './frameClock.js'
+import { wireComparison } from './compare.js'
+import { circuitConfig, settleStart } from './circuit.js'
+import { wireStrain } from './strain.js'
+import { wireUSB } from './usb.js'
+import { wirePerformance } from './performanceMeter.js'
+import { wireReceipt, showReceipt } from './receiving.js'
+import { LoadDisplay } from './loadDisplay.js'
+import { Travel } from './travel.js'
+import { wireDisc } from './tiller.js'
+import { driveIndex } from './wheels.js'
+import { wireAudio } from './sound.js'
+import { Inspector } from './inspector.js'
+import { View } from './view.js'
+import { Sim, levelTilt } from './physics.js'
+import { ForecastBridge } from './forecastBridge.js'
+import { assess } from './forecast.js'
+import { def, dockTruck, DT, TPS, setPhysicsRate } from './spec.js'
+import { inputsAt, phase, scriptLength } from './testdrive.js'
+import { icons, $, hud, ico, toast } from './hud.js'
+import { setup, savedTillerRatio, savedCoast, rememberCoast, coastSelector } from './settings.js'
+import { save, completePrediction, runSample as sample, accumulate, interval } from './telemetry.js'
+setPhysicsRate(typeof __INITIAL_TPS__ === 'number' ? __INITIAL_TPS__ : 240)
+let usb, comparison, displayStrain, applyReadouts, keyboardLift=0, pulseLeft=0
+let predictor = new ForecastBridge()
+let gauges = new LoadDisplay()
+let gripPending = false
+const steeringKeys = new SteeringKeys()
+const keys = new Set(),
+  reachButtons = new ReachButtons(keys),
+  cameraButtons = Array.from(document.querySelectorAll('#cameras [data-cam]')),
+  cams = cameraButtons.map(button => button.dataset.cam),
+  rates = [1, 0.5, 0.25, 0.1]
+const driveKeys = [
+  'KeyW',
+  'KeyS',
+  'KeyA',
+  'KeyD',
+  'ArrowUp',
+  'ArrowDown',
+  'ArrowLeft',
+  'ArrowRight',
+  'KeyQ',
+  'KeyE',
+  'KeyZ',
+  'KeyX',
+  'Space',
+  'KeyF',
+  'KeyL',
+]
+let windowStats = interval()
+let lastInput = {},
+  preview = null,
+  alertRed = false,
+  trailStart = 0,
+  predicting = true
+function forecast() {
+  return predicting ? predictor.read(sim, lastInput) : null
+}
+function resetForecast() {
+  predictor.reset()
+  lastInput = {}
+  alertRed = false
+  trailStart = sim.clock
+  preview = forecast()
+}
+let sim,
+  view,
+  inspector,
+  travel,
+  disc,
+  lastSteer = 0,
+  brakePending = false,
+  audio,
+  cfg,
+  paused = false,
+  scripted = false,
+  rate = 0,
+  previous = 0,
+  bank = 0,
+  tick = 0,
+  history = [],
+  summary = false,
+  showSetup,
+  showCoast,
+  manualLevel = false
+const modal = () => $('config').open || $('manual').open || $('compare').open || $('usbDialog').open
+function steerDirection() {
+  return keys.has('KeyA') ? (keys.has('KeyD') ? lastSteer : -1) : +keys.has('KeyD')
+}
+function fineSteering() {
+  return keys.has('ShiftLeft') || keys.has('ShiftRight')
+}
+function clearKeys() {
+  keys.clear()
+  reachButtons.reset()
+  steeringKeys.reset()
+  lastSteer = 0
+  if (sim) sim.steerHold = 0
+}
+function recordSteering(e) {
+  if (e.code !== 'KeyA' && e.code !== 'KeyD' && !e.code.startsWith('Shift')) return
+  // Match the fixed-step accumulator, including slow motion and paused stepping.
+  const elapsed = previous && !paused ? Math.max(0, (e.timeStamp - previous) / 1000) : 0
+  const ahead = paused ? 0 : Math.min(maxElapsed, bank + Math.min(maxElapsed,elapsed)*rates[rate])
+  steeringKeys.change(tick / TPS + ahead, steerDirection(), fineSteering())
+}
+function pause(value) {
+  gripPending = false
+  paused = value
+  if (paused) {
+    steeringKeys.reset(steerDirection(), fineSteering())
+    if (sim && Math.sign(sim.steerHold) !== steerDirection()) sim.steerHold = 0
+    usb?.hush()
+    pulseLeft=0
+    brakePending = false
+    travel?.off()
+    audio?.hush()
+    disc?.cancel()
+  }
+  document.body.classList.toggle('paused', paused)
+  $('pause').innerHTML = ico(paused ? 'play' : 'pause')
+  $('pause').title = paused ? 'Resume (P)' : 'Pause (P)'
+  $('pause').setAttribute('aria-label', paused ? 'Resume' : 'Pause')
+  $('step').hidden = !paused
+  previous = 0
+  bank = 0
+}
+function updateSteering() {
+  $('steerMode').setAttribute('aria-pressed', String(cfg.assist))
+  $('steerMode').title =
+    'Auto-centre ' + (cfg.assist ? 'on' : 'off') + ' · click or press Y to toggle · F centres'
+  $('assistLabel').textContent = cfg.assist ? 'Auto-centre' : 'Hold'
+}
+function refreshModel() {
+  showCoast(cfg.coast)
+  updateSteering()
+  const t = sim.spec
+  $('modelTitle').textContent = 'ReachWorks ' + t.name
+  $('modelSub').innerHTML = (sim.dock ? 'Dockstocker' : 'Single reach') + ' <span> / </span> 36 V'
+  $('reachMeter').hidden = sim.dock
+  $('reachAction').textContent = sim.dock ? 'Buttons' : 'Reach'
+  $('reachKeys').title = sim.dock ? 'Press the red finger switches · no reach mechanism' : 'Extend or retract the fork carriage'
+  $('driveLabel').textContent = sim.dock ? 'Drive L' : 'Drive wheel'
+  $('wheelView').title = (sim.dock ? 'Left front' : 'Left rear') + ' drive tread speed and signed rpm · V for all wheels and the A/D steering curve'
+  $('liftMeter').style.setProperty('--free-lift', (t.free / t.lift) * 100 + '%')
+  $('liftMeter').title = 'Free lift ends at ' + t.free.toFixed(3) + ' m · maximum lift ' + t.lift.toFixed(3) + ' m'
+  if(sim.dock) $('liftMeter').title+=' · estimated rail changeover at '+t.handoff.toFixed(3)+' m'
+  $('gripButton').hidden = cfg.attachment !== 'clamp'
+}
+function start(conf, camera = cams[0]) {
+  usb?.hush()
+  pulseLeft=0
+  travel?.off()
+  audio?.hush()
+  disc?.cancel()
+  cfg = conf
+  sim = new Sim(cfg)
+  view.cabTurn.reset()
+  refreshModel()
+  settleStart(sim)
+  gauges.reset(sim)
+  applyReadouts()
+  if (!!conf.low !== view.low) {
+    view.low = !!conf.low
+    view.resize()
+  }
+  resetForecast()
+  windowStats = interval()
+  history = [sample(sim, {}, preview)]
+  if (predictor.pending) {
+    const first = history[0]
+    predictor.record(sim, p => completePrediction(first,p))
+  }
+  tick = 0
+  clearKeys()
+  brakePending = false
+  manualLevel = false
+  scripted = cfg.spawn === 'turn'
+  $('restart').hidden = true
+  summary = false
+  $('toast').hidden = true
+  $('gripButton').hidden = cfg.attachment !== 'clamp'
+  view.cabPose = null
+  chooseCam(camera)
+  if (cfg.spawn === 'pick' && cfg.testSide) {
+    chooseCam('Blades')
+    view.showLoad = true
+    view.az = cfg.testSide === 'right' ? -2.07 : 2.07
+    view.elv = 0.26
+    view.zoom = 1.26
+  }
+  pause(false)
+}
+function orbitPreset() {
+  switch (cfg.spawn) {
+    case 'mixed':
+    case 'drum':
+      view.az = cfg.spawn === 'drum' ? 1.32 : 2.04
+      view.elv = 0.31
+      view.zoom = 0.95
+      break
+    case 'rack':
+      view.az = 0.71
+      break
+    case 'dock':
+      view.az = 0.7
+      break
+    case 'trailer':
+      view.az = cfg.lane === 'right' ? -0.33 : 0.33
+      view.elv = 0.30
+      view.zoom = 1.27
+      break
+    case 'drain':
+      view.elv = 0.47
+      break
+    case 'push':
+      view.az = 1.05
+      view.elv = 0.52
+      view.zoom = 1.17
+      break
+    case 'open':
+      if (!sim.dock) {
+        view.az = -1.055
+        view.elv = 0.178
+        view.zoom = 0.942
+      }
+      break
+    case 'pick':
+      view.az = 1.3
+      view.elv = 0.29
+      break
+  }
+}
+// Inspecting a blade should leave a carefully aligned cab sight line intact.
+let returnView
+function switchBlades() {
+  if (view.mode !== 'Blades') return chooseCam('Blades')
+  chooseCam(returnView.mode)
+  // setMode restores the independent cab pose, including any FOV edits.
+  if (returnView.mode !== 'Cab') Object.assign(view, returnView)
+  view.dirty = true
+}
+function chooseCam(mode) {
+  view.inspectDock=sim.dock
+  setDetail(view,-1,mode==='Orbit')
+  if (mode === 'Blades' && view.mode !== 'Blades') {
+    const { mode: previous, az, elv, look, tilt, zoom, eye } = view
+    returnView = { mode: previous, az, elv, look, tilt, zoom, eye: eye.clone() }
+  }
+  $('bendView').setAttribute('aria-pressed', String(mode === 'Blades'))
+  $('bladeTools').hidden = mode !== 'Blades'
+  disc?.cancel()
+  view.setMode(mode)
+  if (mode === 'Orbit') orbitPreset()
+  for (const b of cameraButtons) {
+    const active = b.dataset.cam === mode
+    b.classList.toggle('active', active)
+    b.setAttribute('aria-pressed', String(active))
+  }
+}
+function help() {
+  releaseControls()
+  $('manual').showModal()
+  $('manual').querySelector('.body').scrollTop = 0
+}
+function controls() {
+  const k = (key) => +keys.has(key)
+  const h=usb.input
+  const tilt = h?.tilt || (k('KeyZ') - k('KeyX'))
+  const lift = h?.lift ?? travel.lift(k('ArrowUp'), k('ArrowDown'))
+  if (h || (travel.buttons & 3) || (k('ArrowUp') && k('ArrowDown'))) pulseLeft=0
+  const pulse = pulseLeft>0 ? keyboardLift : 0
+  if (pulseLeft) pulseLeft--
+  if (tilt) manualLevel = false
+  const requestTilt = manualLevel ? levelTilt(sim) : tilt
+  if (!requestTilt) manualLevel = false
+  return steeringKeys.sample({
+    drive: h?.drive ?? (travel.on ? travel.command : k('KeyW') - k('KeyS')),
+    usb:!!h,
+    mouse: travel.on,
+    joystick: h?.drive ?? (travel.on ? travel.pos : null),
+    steer: h?.steer,
+    encoder: disc.take(),
+    brake: !!h?.brake || brakePending || k('Space'),
+    fine: k('ShiftLeft') || k('ShiftRight'),
+    lift: lift || pulse,
+    extend: reachButtons.command(sim, h),
+    side: h?.side || k('ArrowRight') - k('ArrowLeft'),
+    center: h?.steer === 0 || k('KeyF'),
+    tilt: requestTilt,
+    level: manualLevel,
+  }, tick / TPS, DT)
+}
+function finish(title) {
+  summary = true
+  $('endTitle').textContent = title
+  $('endMsg').textContent =
+    (sim.firstLift === null
+      ? 'No sustained wheel lift.'
+      : 'First wheel lift at ' + sim.firstLift.toFixed(2) + ' s.') +
+    (sim.tip ? ' Crossed 22° at ' + sim.cutoffAt.toFixed(2) + ' s.' : ' Truck stayed upright.') +
+    ' Peak lean ' +
+    sim.peak.toFixed(1) +
+    '°.'
+  $('restart').hidden = false
+}
+function step(forced) {
+  const u = forced ?? (scripted ? inputsAt(tick / TPS) : controls())
+  const beforeLift = sim.h
+  const brakeTap = !scripted && brakePending && !keys.has('Space') && !usb.input?.brake
+  brakePending = false
+  if (gripPending) {
+    sim.step({ ...u, grip: true })
+    gripPending = false
+    predictor.reset()
+  } else sim.step(u)
+  sim.operatorInput = u
+  if (!scripted && !forced && view.autoSight && u.lift && view.sight.manual)
+    view.sight.operatorLift(sim, u.lift, beforeLift)
+  if (view.autoLook && !sim.tip) view.cabTurn.observe(sim.speed)
+  gauges.tick(sim)
+  // Record the held command after consuming one-shot inputs exactly once.
+  lastInput = u.keyParts ? { ...u, keyParts: null } : u
+  if (u.encoder && !disc.held) lastInput = { ...lastInput, encoder: null }
+  if (brakeTap) lastInput = { ...lastInput, brake: false }
+  if (!forced && !scripted && !usb.input && u.lift && !(travel.buttons & 3) && !keys.has('ArrowUp') && !keys.has('ArrowDown')) {
+    lastInput = { ...lastInput, liftTicks: Math.max(pulseLeft,travel.remaining) }
+  }
+  if (predicting) predictor.track(sim, lastInput)
+  accumulate(windowStats, sim)
+  tick++
+  if (tick % (TPS/20) === 0) {
+    const row = sample(sim, u, forecast(), windowStats)
+    history.push(row)
+    if (predictor.pending) predictor.record(sim, p => completePrediction(row,p))
+    windowStats = interval()
+    if (history.length > 12000) history.shift()
+  }
+  if (sim.tip && sim.clock > sim.cutoffAt + 2.45 && !summary && !scripted)
+    finish(sim.fallen ? 'Overturn' : 'High lean · controls off')
+  if (scripted && tick >= scriptLength / DT) {
+    scripted = false
+    pause(true)
+    finish(sim.fallen ? 'Turn test · overturn' : sim.tip ? 'Turn test · high lean' : 'Turn test complete')
+  }
+}
+let lastVisual = '', framesDrawn = 0, samplePerformance
+function draw() {
+  reachButtons.display(sim, usb.input)
+  // Skip identical 3D frames while stopped or paused. UI and telemetry
+  // still track the fixed-step solver independently of graphics speed.
+  const key =
+    [
+      sim.mastDX||0, sim.mastDZ||0,
+      sim.operatorInput?.lift||0, sim.operatorInput?.extend||0, sim.operatorInput?.side||0, sim.operatorInput?.tilt||0, sim.operatorInput?.joystick ?? 0,
+      +!!sim.deadmanTime, +$('horn').classList.contains('active'),
+      sim.o.x,
+      sim.o.y,
+      sim.o.z,
+      sim.dockBed?.y ?? 0, sim.dockBed?.frontY ?? 0,
+      ...sim.q.toArray(),
+      sim.h,
+      sim.slack,
+      sim.liftFlow,
+      sim.stageProgress,
+      sim.shift,
+      sim.reach,
+      sim.tilt,
+      sim.steer,
+      sim.discAngle,
+      sim.load?.depth || 0,
+      sim.load?.cargoY || 0,
+      sim.load?.lateral || 0,
+      sim.load?.slopeX || 0,
+      sim.load?.slopeZ || 0,
+      sim.jaws?.left ?? 0,
+      sim.jaws?.right ?? 0,
+      sim.jaws?.z ?? 0,
+      Math.round(gauges.netKg),
+      Math.round(gauges.h * 100),
+      ...(view.mode === 'Blades' ? [
+        gauges.flex.left.tip, gauges.flex.right.tip,
+        gauges.flex.left.force, gauges.flex.right.force,
+        gauges.flex.left.at, gauges.flex.right.at,
+      ] : []),
+      Math.round(sim.pack.volts * 10),
+      Math.round(sim.pack.charge),
+      +sim.powerLoss, +!!sim.operatorInput?.powerLoss, +!!sim.pack.depleted,
+      sim.groundSpeed, sim.speed,
+      sim.flex.left.tip,
+      sim.flex.right.tip,
+      sim.flex.left.at,
+      sim.flex.right.at,
+      sim.handle,
+      sim.wheels[driveIndex(sim)].spin,
+      sim.dock ? sim.wheels[1].spin : 0,
+      view.depot.docks?.fading ? Math.floor(sim.clock * 8) : 0,
+      +sim.dock, +sim.cfg.snow,
+      view.az,
+      view.elv,
+      view.zoom,
+      view.look,
+      view.tilt,
+    ]
+      .map((x) => x.toFixed(5))
+      .join('|') +
+    [
+      view.mode,
+      view.mark,
+      view.showCargoCog,
+      sim.revision,
+      sim.motion,
+      sim.focusBox?.p.id,
+      view.w,
+      view.h,
+      view.low,
+      document.body.classList.contains('clean'),
+    ].join('|')
+  showReceipt(sim, toast)
+  travel.draw(sim)
+  inspector.update(sim, gauges)
+  if (displayStrain(sim, gauges)) view.dirty = true
+  if (lastVisual !== key || view.current !== sim || view.dirty) {
+    lastVisual = key
+    view.dirty = false
+    view.draw(sim, gauges)
+    framesDrawn++
+  }
+  preview = forecast()
+  const pending = predicting && predictor.pending
+  if ($('forecast').classList.contains('computing') !== pending)
+    $('forecast').classList.toggle('computing', pending)
+  const warning = assess(sim, preview)
+  alertRed = warning.level === 'red' && $('warnings').checked
+  hud(sim, history, preview, warning, trailStart, gauges)
+  const blades = view.mode === 'Blades'
+  if (blades) {
+    const inspected = sim.load || sim.focusBox
+    $('seeLoad').disabled = !inspected
+    $('forkForces').hidden = !inspected || !view.showLoad
+    if (view.showLoad && inspected) {
+      for (const [id, b] of [
+        ['forceL', gauges.flex.left],
+        ['forceR', gauges.flex.right],
+      ]) {
+        const value = (b.force * 0.001).toFixed(1)
+        if ($(id).textContent !== value) $(id).textContent = value
+      }
+    }
+    $('seeLoad').setAttribute('aria-pressed', String(!!inspected && view.showLoad))
+    const noun = sim.flex.clamp ? 'drum' : 'pallet'
+    const name = (!inspected ? 'No ' : view.showLoad ? 'Hide ' : 'Show ') + noun
+    if ($('loadToggleLabel').textContent !== name) $('loadToggleLabel').textContent = name
+  }
+  const msg = scripted
+    ? 'Turn test   /   ' + phase(sim.clock) + '   ·   ' + Math.min(10, sim.clock).toFixed(1) + ' / 10 s'
+    : !cfg.limits
+      ? sim.dock ? 'Test mode   ·   Height and steering limits off' : 'Test mode   ·   Height and reach limits off'
+      : ''
+  const str = paused ? 'Paused   ·   P to resume' + (msg ? '    /    ' + msg : '') : msg
+  $('runNotice').hidden = !str || !$('restart').hidden
+  $('runNotice').textContent = str
+}
+function advance() {
+  if (!paused) pause(true)
+  for (let i = 0; i < TPS/30; i++) step()
+  gauges.publish(sim)
+  draw()
+}
+function error(e) {
+  console.error(e)
+  $('boot').hidden = true
+  const message = String(e?.message || e)
+  const graphics = /webgl|graphics context/i.test(message)
+  $('error').textContent =
+    (graphics ? '3D graphics unavailable' : 'ReachLab stopped') +
+    '\n\n' +
+    message +
+    '\n\n' +
+    (window.self !== window.top ? 'Download the HTML and open it directly in Chrome or Edge. ' : '') +
+    (graphics
+      ? 'This simulator needs WebGL 2. Check graphics acceleration and restart the browser.'
+      : 'If this repeats, share this message with the simulator version (2.6.5).')
+  $('error').hidden = false
+}
+function frame(now) {
+  try {
+    if(comparison.active) {
+      comparison.frame(now)
+      requestAnimationFrame(frame)
+      return
+    }
+    const dialogOpen = modal()
+    usb.poll(!paused && !dialogOpen && !document.hidden && !sim.tip)
+    if (!dialogOpen) {
+      const elapsed = previous ? Math.min(maxElapsed, (now - previous) / 1000) : 0
+      if (!paused) {
+        bank = advanceFixed(bank + elapsed*rates[rate], () => { step(); return !paused })
+      }
+      if (sim.tip) view.cabTurn.cancel()
+      const turned = !sim.tip && view.cabTurn.advance(view, elapsed)
+      if (turned) $('headPosition').hidden = true
+      view.sight.tick(view, sim, elapsed, turned, !!(travel.buttons & 4))
+      draw()
+    }
+    if (modal() && view.mode === 'Cab' && view.dirty) draw()
+    audio.update(sim, alertRed)
+    // Count only completed live steps and actual 3D draws. A cab monitor,
+    // prediction or HUD update is never a second frame.
+    samplePerformance(now, framesDrawn, tick, rates[rate], !paused && !dialogOpen && !document.hidden, !previous)
+    previous = now
+    if (!$('boot').hidden) $('boot').hidden = true
+    requestAnimationFrame(frame)
+  } catch (e) {
+    error(e)
+  }
+}
+function releaseControls(){
+  usb?.hush()
+  travel.off()
+  audio.hush()
+  disc.cancel()
+  clearKeys()
+  pulseLeft=0
+  brakePending=gripPending=false
+}
+function benchmarkAPI(){
+  let saved
+  return {
+    view,
+    release:releaseControls,
+    disablePrediction:()=>predictor.disable(),
+    state:()=>sim,
+    change(hz){
+      predictor.disable()
+      setPhysicsRate(hz)
+      predictor=new ForecastBridge()
+      predictor.setSync($('syncForecast').checked)
+      start({...cfg})
+      toast('Physics · '+hz+' TPS')
+    },
+    save(){
+      predictor.disable()
+      const {mode,az,elv,zoom,tilt,look,cabPose}=view
+      saved={sim,cfg,history,windowStats,scripted,paused,rate,manualLevel,summary,tick,gauges,
+        predicting,hz:TPS,returnView,trailStart,lastInput,
+        restart:$('restart').hidden,pose:{mode,az,elv,zoom,tilt,look,cabPose,eye:view.eye.clone()},
+        turn:{...view.cabTurn}}
+      predicting=false
+      gauges=new LoadDisplay()
+      rate=0
+      $('rate').textContent='1×'
+      $('performanceMeter').hidden=true
+    },
+    prepare(hz){
+      setPhysicsRate(hz)
+      start({...circuitConfig(),low:view.low}, 'Orbit')
+      view.az=1.98
+      view.elv=.29
+      view.zoom=.96
+      view.dirty=true
+    },
+    render(){
+      const before=framesDrawn
+      draw()
+      return framesDrawn-before
+    },
+    step,
+    restore(){
+      setPhysicsRate(saved.hz)
+      ;({sim,cfg,history,windowStats,scripted,rate,manualLevel,summary,tick,gauges,
+          predicting,returnView,trailStart,lastInput}=saved)
+      pause(saved.paused)
+      refreshModel()
+      applyReadouts()
+      $('rate').textContent=rates[rate]+'×'
+      $('performanceMeter').hidden=!$('showPerformance').checked
+      $('restart').hidden=saved.restart
+      chooseCam(saved.pose.mode)
+      returnView=saved.returnView
+      Object.assign(view,saved.pose)
+      Object.assign(view.cabTurn,saved.turn)
+      view.current=sim
+      view.dirty=true
+      predictor=new ForecastBridge()
+      predictor.setSync($('syncForecast').checked)
+      saved=null
+      draw()
+    },
+  }
+}
+function wire() {
+  icons()
+  wireReceipt()
+  samplePerformance = wirePerformance($)
+  const period = $('loadSamples'), fast = $('loadEveryFrame')
+  try {
+    const saved = localStorage.getItem('reachlab.loadSamples')
+    if (Array.from(period.options).some(o => o.value === saved)) period.value = saved
+    fast.checked = localStorage.getItem('reachlab.loadEveryFrame') === 'true'
+  } catch {}
+  applyReadouts = () => {
+    for (const option of period.options) {
+      if (+option.value === 1) continue
+      const n = Math.round(+option.value * TPS / 240)
+      option.textContent = 'SMA ' + n + ' · ' + Math.round(1000 * n / TPS) + ' ms'
+    }
+    gauges.configure(Math.max(1,Math.round(+period.value * TPS / 240)), fast.checked, sim)
+    $('averageLabel').textContent = gauges.window === 1 ? 'Raw' : 'SMA ' + gauges.window
+    $('loadForce').title = (gauges.window === 1 ? 'Latest force sample' :
+      'Mean vertical force over the last ' + gauges.window + ' ticks') +
+      '. Divide by 9.80665 m/s² for kg. H → Readouts to adjust.'
+    view.dirty = true
+  }
+  period.onchange = fast.onchange = () => {
+    applyReadouts()
+    try {
+      localStorage.setItem('reachlab.loadSamples', period.value)
+      localStorage.setItem('reachlab.loadEveryFrame', String(fast.checked))
+    } catch {}
+  }
+  applyReadouts()
+  for (const id of ['trail', 'warnings', 'warningSound']) {
+    try {
+      $(id).checked = localStorage.getItem('reachlab.' + id) !== 'off'
+    } catch {}
+    $(id).onchange = () => {
+      try {
+        localStorage.setItem('reachlab.' + id, $(id).checked ? 'on' : 'off')
+      } catch {}
+    }
+  }
+  try {
+    predicting = localStorage.getItem('reachlab.forecast') !== 'off'
+    $('syncForecast').checked = localStorage.getItem('reachlab.syncForecast') === 'on'
+  } catch {}
+  predictor.setSync($('syncForecast').checked)
+  $('syncForecast').onchange = () => {
+    predictor.setSync($('syncForecast').checked)
+    try { localStorage.setItem('reachlab.syncForecast',predictor.sync?'on':'off') } catch {}
+  }
+  const toggle = $('forecast')
+  const paint = () => {
+    toggle.setAttribute('aria-pressed', String(predicting))
+    toggle.title = predicting
+      ? 'Edge margin in 0.50 s with current controls · Click to hide prediction'
+      : 'Show the half-second prediction'
+    $('forecastLabel').textContent = predicting ? 'Edge at +0.50 s' : 'Prediction off'
+  }
+  toggle.onclick = () => {
+    predicting = !predicting
+    predictor.disable()
+    paint()
+    try {
+      localStorage.setItem('reachlab.forecast', predicting ? 'on' : 'off')
+    } catch {}
+    draw()
+  }
+  paint()
+  inspector = new Inspector(view)
+  displayStrain=wireStrain()
+  audio = wireAudio(() => !paused && !modal() && !comparison?.active && !document.hidden, view)
+  showSetup = setup(start)
+  showCoast = coastSelector('liveCoast', (value) => {
+    cfg.coast = sim.cfg.coast = value
+    rememberCoast(value)
+  })
+  travel = new Travel(
+    view,
+    keys,
+    () => !modal() && !paused && !sim.tip,
+    () => {
+      usb?.off()
+      if (scripted) scripted = false
+      disc?.cancel()
+      keys.delete('KeyW')
+      keys.delete('KeyS')
+    },
+  )
+  disc = wireDisc(
+    () => !modal() && !paused && view.mode === 'Cab',
+    () => {
+      if (scripted) {
+        scripted = false
+        toast('Manual control')
+      }
+    },
+  )
+  usb=wireUSB({keys,toast,pause,modal,beforeOpen:releaseControls,
+    takeover:()=>{scripted=false},horn:on=>audio.usbHorn(on)})
+  comparison=wireComparison(benchmarkAPI())
+  $('discToggle').onclick = () => {
+    disc.cancel()
+    $('disc').hidden = !$('disc').hidden
+    $('discToggle').classList.toggle('on', !$('disc').hidden)
+    $('discToggle').setAttribute('aria-pressed', String(!$('disc').hidden))
+  }
+  $('monitor').onclick = () => {
+    if (view.monitor.canOperate()) view.monitor.cycle()
+  }
+  $('centreEye').onclick = () => {
+    if (view.mode === 'Cab') view.resetEye()
+  }
+  $('steerMode').onclick = () => {
+    sim.cfg.assist = cfg.assist = !cfg.assist
+    updateSteering()
+    toast(cfg.assist ? 'Steering · Auto-centre on' : 'Steering · Hold angle  /  F to centre')
+  }
+  $('pause').onclick = () => pause(!paused)
+  $('step').onclick = advance
+  $('reset').onclick = $('retry').onclick = () => start(cfg)
+  $('recover').onclick = () => {
+    if (!sim.recover()) {
+      toast('No clear position available')
+      return
+    }
+    releaseControls()
+    scripted = manualLevel = brakePending = summary = false
+    $('restart').hidden = true
+    previous = bank = 0
+    view.cabTurn.reset()
+    view.sight.reset()
+    if (view.autoLook || view.autoSight) {
+      view.cabPose = null
+      if (view.mode === 'Cab') view.reset()
+    }
+    view.dirty = true
+    gauges.reset(sim)
+    resetForecast()
+    toast('Truck recovered · Pallets and history kept')
+    draw()
+  }
+  $('closeEnd').onclick = () => ($('restart').hidden = true)
+  $('rate').onclick = () => {
+    rate = (rate + 1) % rates.length
+    $('rate').textContent = rates[rate] + '×'
+  }
+  $('bendView').onclick = switchBlades
+  $('seeLoad').onclick = () => {
+    view.showLoad = !view.showLoad
+    view.dirty = true
+  }
+  $('setup').onclick = () => {
+    releaseControls()
+    showSetup(cfg)
+  }
+  $('help').onclick = $('keys').onclick = help
+  $('mark').onclick = () => {
+    $('mark').classList.toggle('on', (view.mark = !view.mark))
+  }
+  try {
+    view.showCargoCog = localStorage.getItem('reachlab.cargoCog') !== 'off'
+  } catch {}
+  $('cargoCog').classList.toggle('on', view.showCargoCog)
+  $('cargoCog').setAttribute('aria-pressed', String(view.showCargoCog))
+  $('cargoCog').onclick = () => {
+    view.showCargoCog = !view.showCargoCog
+    try {
+      localStorage.setItem('reachlab.cargoCog', view.showCargoCog ? 'on' : 'off')
+    } catch {}
+    $('cargoCog').classList.toggle('on', view.showCargoCog)
+    $('cargoCog').setAttribute('aria-pressed', String(view.showCargoCog))
+    view.dirty = true
+    toast(view.showCargoCog ? 'Load CoG · Click a load to pin' : 'Load CoG hidden')
+  }
+  $('gripButton').onclick = () => {
+    if (paused || modal() || sim.tip || !sim.flex.clamp) return
+    if (keys.has('Space') || sim.powerLoss) return toast('Gripper control unavailable')
+    gripPending = true
+  }
+  $('numbers').onclick = () => {
+    const enabled = $('readingsTable').hidden
+    $('numbers').setAttribute('aria-pressed', String(enabled))
+    $('map').hidden = enabled
+    $('readingsTable').hidden = !enabled
+    $('balance').classList.toggle('tableMode', enabled)
+    $('numbers').title = enabled ? 'Show wheel diagram (I)' : 'Detailed measurements (I)'
+  }
+  $('download').onclick = $('downloadEnd').onclick = () => save(history, cfg)
+  $('full').onclick = async () => {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen()
+      else await document.documentElement.requestFullscreen()
+    } catch {
+      toast('Use F11 for fullscreen.')
+    }
+  }
+  for (const el of document.querySelectorAll('.exit')) el.onclick = () => el.closest('dialog').close()
+  $('inspectModel').onclick=()=>{
+    if(view.mode!=='Orbit')chooseCam('Orbit')
+    setDetail(view,view.detail>=0?-1:0)
+  }
+  for(const el of document.querySelectorAll('[data-detail]')) el.onclick=()=>setDetail(view,+el.dataset.detail)
+  for (const el of cameraButtons) el.onclick = () => chooseCam(el.dataset.cam)
+  for (const el of document.querySelectorAll('[data-page]'))
+    el.onclick = () => {
+      document.querySelectorAll('[data-page]').forEach((b) => b.classList.toggle('active', b === el))
+      document.querySelectorAll('.page').forEach((p) => (p.hidden = p.id !== el.dataset.page))
+    }
+  for (const el of document.querySelectorAll('dialog')) {
+    el.addEventListener('close', () => {
+      previous = 0
+      clearKeys()
+      document.activeElement?.blur()
+    })
+    el.addEventListener('click', (e) => {
+      if (e.target === el) {
+        const r = el.getBoundingClientRect()
+        if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) el.close()
+      }
+    })
+  }
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('button') && !modal()) document.activeElement?.blur()
+  })
+  window.addEventListener('keydown', (e) => {
+    if (!modal() && view.mode === 'Cab' && (e.key === 'Alt' || e.code === 'AltLeft')) e.preventDefault()
+    if (
+      modal() ||
+      e.ctrlKey ||
+      e.metaKey ||
+      (e.altKey &&
+        ![
+          'ArrowUp',
+          'ArrowDown',
+          'ArrowLeft',
+          'ArrowRight',
+          'KeyA',
+          'KeyD',
+          'KeyW',
+          'KeyS',
+          'Space',
+          'KeyQ',
+          'KeyE',
+          'KeyZ',
+          'KeyX',
+        ].includes(e.code))
+    )
+      return
+    // The numeric keypad also reports Delete with Num Lock off.
+    const k = e.key === 'Delete' ? 'Delete' : e.code
+    if (k === 'End' && view.mode === 'Cab') {
+      e.preventDefault()
+      if (!e.repeat && !sim.tip) view.cabTurn.flip(view)
+      return
+    }
+    if (k === 'F3') {
+      e.preventDefault()
+      if (!e.repeat) $('showPerformance').click()
+      return
+    }
+    if (k === 'Backspace' || k === 'Delete') {
+      e.preventDefault()
+      if (!e.repeat) $('reset').click()
+      return
+    }
+    if (k === 'Space') {
+      // A brief tap can arrive entirely between two rendered frames.
+      brakePending = !paused
+      travel.tare(travel.y)
+      travel.draw(sim)
+    }
+    if(usb.input && ['KeyW','KeyS','ArrowUp','ArrowDown'].includes(k)){
+      e.preventDefault()
+      return
+    }
+    if(!e.repeat && (k==='ArrowUp'||k==='ArrowDown')){
+      keyboardLift=k==='ArrowUp'?1:-1
+      pulseLeft=TPS/15
+    }
+    if (k === 'KeyW' || k === 'KeyS') {
+      // Only a fresh keydown in keyboard mode may take the travel handle.
+      // Ignore repeats even if J or Esc released capture with W/S still down.
+      e.preventDefault()
+      if (travel.on || e.repeat) return
+    }
+    if (k === 'Escape' && travel.on && !e.repeat) travel.off()
+    if (driveKeys.includes(k) || k.startsWith('Shift')) {
+      e.preventDefault()
+      if (reachButtons.press(sim, k, e.repeat)) return
+      if (scripted && !k.startsWith('Shift')) {
+        scripted = false
+        toast('Manual control')
+      }
+      if (!e.repeat && (k === 'KeyD' || k === 'KeyA')) lastSteer = k === 'KeyD' ? 1 : -1
+      keys.add(k)
+      if (!e.repeat) recordSteering(e)
+      if (k === 'KeyF') sim.centring = true
+      if (k === 'KeyL') manualLevel = true
+    }
+    if (e.repeat) return
+    if (k === 'Digit6' || k === 'Numpad6') {
+      if (view.mode !== 'Orbit') chooseCam('Orbit')
+      setDetail(view,(view.detail+1)%(sim.dock?10:8))
+    }
+    if (k==='Escape' && view.detail>=0) setDetail(view,-1)
+    if (k === 'Digit5' || k === 'Numpad5') switchBlades()
+    if (k === 'KeyC') chooseCam(cams[(cams.indexOf(view.mode) + 1) % cams.length])
+    if (/^(Digit|Numpad)[1-4]$/.test(k)) chooseCam(cams[Number(k.at(-1)) - 1])
+    if (k === 'KeyU') document.body.classList.toggle('clean')
+    const bind = {
+      F6:'clockButton',
+      F9:'usbToggle',
+      KeyR:'strainToggle',
+      KeyP: 'pause',
+      KeyY: 'steerMode',
+      KeyK: 'monitor',
+      KeyN: 'discToggle',
+      Home: 'centreEye',
+      Period: 'step',
+      F8: 'recover',
+      KeyG: e.shiftKey ? 'cargoCog' : 'mark',
+      Enter: sim.flex.clamp ? 'gripButton' : '',
+      NumpadEnter: sim.flex.clamp ? 'gripButton' : '',
+      KeyO: 'setup',
+      KeyI: e.shiftKey ? 'massView' : 'numbers',
+      KeyM: 'mute',
+      KeyV: e.shiftKey ? 'batteryTab' : 'wheelView',
+      KeyJ: 'mouseDrive',
+      Escape: 'dismissInspect',
+      KeyH: 'help',
+      KeyT: 'rate',
+    }
+    if (bind[k]) {
+      e.preventDefault()
+      $(bind[k]).click()
+    }
+  })
+  window.addEventListener('keyup', (e) => {
+    if (keys.delete(e.code)) recordSteering(e)
+  })
+  window.addEventListener('blur', () => {
+    clearKeys()
+    if(comparison?.active) comparison.abort()
+    if (!modal() && sim) pause(true)
+  })
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) pause(true)
+  })
+}
+// A preview can start in a small or hidden frame. Pick graphics quality
+// before constructing any of the large textures or initial drawing buffers.
+const startLow =
+  window.self !== window.top || location.hash === '#low' || /-Low\.html$/i.test(location.pathname)
+$('bootStep').textContent = startLow ? 'Loading warehouse · Low graphics' : 'Loading warehouse…'
+setTimeout(() => {
+  try {
+    const scene = $('scene')
+    view = new View(scene, $('marks'), startLow)
+    scene.addEventListener('webglcontextlost', () => {
+      pause(true)
+      $('error').textContent =
+        'The graphics context was lost. The simulator is paused while the browser restores it. If this persists, reopen the downloaded file in Low graphics.'
+      $('error').hidden = false
+    })
+    scene.addEventListener('webglcontextrestored', () => {
+      view.dirty = true
+      $('error').hidden = true
+      $('error').textContent = ''
+      toast('Graphics restored · P to resume')
+    })
+    wire()
+    document.fonts.ready.then(() => (view.dirty = true))
+    start({
+      ...def,
+      spawn: 'open',
+      low: startLow,
+      kind: 'cartons',
+      truck:'4250',
+      battery:dockTruck.battery,
+      carriage:dockTruck.carriage,
+      mass: 0,
+      extension: 0,
+      height: 0.17,
+      deadman: 'immediate',
+      coast: savedCoast(),
+      tillerRatio: savedTillerRatio('4250'),
+    })
+    $('bootStep').textContent = 'Drawing the first frame…'
+    document.body.dataset.ready = 'yes'
+    requestAnimationFrame(frame)
+  } catch (e) {
+    error(e)
+  }
+}, 35)

@@ -1,0 +1,5 @@
+decode: 382.96ms
+camera [ 0, 1.45, 0.2 ] LOD 0
+camera [ -0.035, 1.912, 0.136 ] LOD 1
+camera [ 2, 2, 2 ] LOD 2
+Handle checks passed

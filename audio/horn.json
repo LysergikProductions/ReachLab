@@ -1,0 +1,17 @@
+{
+  "id": 164627,
+  "who": "deleted_user_2104797",
+  "name": "Car_horn_long.wav",
+  "url": "https://freesound.org/people/deleted_user_2104797/sounds/164627/",
+  "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "sampleRate": 24000,
+  "loopStartFrame": 7060,
+  "loopEndFrame": 21192,
+  "loopStart": 0.2941666666666667,
+  "loopEnd": 0.883,
+  "releaseOnset": 1.064,
+  "duration": 1.254,
+  "peak": 0.9300000000000002,
+  "rms": 0.3975239148288095,
+  "crossCorr": 0.997082792818071
+}

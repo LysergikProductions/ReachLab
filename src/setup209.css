@@ -1,0 +1,116 @@
+/* Vehicle and surface controls live above the scene presets. */
+#truckChoice {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+#truckChoice button {
+  justify-content: flex-start;
+  text-align: left;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 7px 14px 7px 10px;
+  gap: 12px;
+  height: 68px;
+  background: #0e151c;
+}
+#truckChoice button:hover {
+  background: #202b35;
+  border-color: #71828f;
+}
+#truckChoice [aria-pressed="true"] {
+  background: #173036;
+  border-color: var(--teal);
+  color: var(--teal);
+}
+#truckChoice svg {
+  width: 72px;
+  height: 50px;
+}
+#truckChoice strong {
+  font-size: 14px;
+  font-weight: 650;
+}
+#truckChoice small {
+  display: block;
+  margin-top: 4px;
+  color: #b5c5d2;
+  font-size: 11px;
+  font-weight: 500;
+}
+.truckStats {
+  margin-left: auto;
+  text-align: right;
+  font-family: var(--mono);
+}
+#dockOptions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  margin: 9px 0 12px;
+}
+#dockOptions label, .bedSwitch label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+  font-weight: 560;
+}
+#snow, #dockJoints, #suspension {
+  margin: 0;
+  width: 15px;
+  height: 15px;
+  cursor: pointer;
+}
+#dockNote {
+  font-size: 12px;
+  color: var(--muted);
+}
+#dockStart {
+  margin-left: auto;
+  border: 1px solid var(--line);
+  color: var(--teal);
+  font-size: 12px;
+  height: 30px;
+}
+#dockStart:disabled {
+  border-color: transparent;
+  cursor: default;
+  background: transparent;
+  transform: none;
+}
+#dockStart:disabled [aria-hidden] {
+  display: none;
+}
+#advanced .fixedPart {
+  color: #d5dee5;
+  font-size: 12px;
+  padding: 8px 0;
+  margin: 7px 0 2px;
+}
+@media (max-width: 760px) {
+  #dockNote {
+    order: 1;
+    width: 100%;
+  }
+}
+@media (max-width: 680px) {
+  #truckChoice button {
+    gap: 8px;
+    padding: 6px 10px;
+    height: 60px;
+  }
+  #truckChoice svg {
+    width: 56px;
+    height: 40px;
+  }
+  .truckStats {
+    display: none;
+  }
+}
+@media (max-width: 470px) {
+  #truckChoice svg {
+    display: none;
+  }
+}

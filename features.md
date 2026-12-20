@@ -1,6 +1,6 @@
 # ReachLab feature guide
 
-[Start driving](readme.md) · [Full-size screenshots](screenshots/)
+[Start driving](readme.md) · [Technical reference](REFERENCE.md) · [Full-size screenshots](screenshots/)
 
 ## Pick a starting scene
 
@@ -72,7 +72,7 @@ Vary pallet mass, load centre, lateral offset and height. Compare both fork tips
 | P / period | Pause and advance one thirtieth of a simulated second |
 | T | Cycle through normal speed and three slow-motion rates |
 
-The stability display projects the support margin half a second ahead. A run can be saved as CSV in Help. Open Help and select Model for assumptions and limitations.
+The stability display projects the support margin half a second ahead. A run can be saved as CSV in Help. See the [model notes](REFERENCE.md) for what is calculated, which values are estimated and how to repeat the tests.
 
 ## Choose your controls
 

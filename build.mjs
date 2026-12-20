@@ -1,0 +1,68 @@
+import { compactPcm } from './audio/compact.mjs'
+import { creditHTML, creditText } from './audio/pack.mjs'
+import { build } from 'esbuild'
+import { readFileSync as read, writeFileSync as write } from 'node:fs'
+const sightCode = (await build({
+  entryPoints: ['src/sightWorker.js'], bundle: true, format: 'iife',
+  platform: 'browser', target: ['chrome100','edge100'], minify: true,
+  legalComments: 'inline', write: false,
+})).outputFiles[0].text
+const workerCode = (await build({
+  entryPoints: ['src/forecastWorker.js'], bundle: true, format: 'iife',
+  platform: 'browser', target: ['chrome100','edge100'], minify: true,
+  legalComments: 'inline', write: false,
+})).outputFiles[0].text
+const bundle = (
+  await build({
+    entryPoints: ['src/main.js'],
+    bundle: true,
+    format: 'iife',
+    platform: 'browser',
+    target: ['chrome100', 'edge100'],
+    minify: true,
+    plugins: [compactPcm],
+    define: { __SIGHT_CODE__: JSON.stringify(sightCode), __FORECAST_CODE__: JSON.stringify(workerCode), __INITIAL_TPS__: 'RL_INITIAL_TPS' },
+    legalComments: 'inline',
+    write: false,
+  })
+).outputFiles[0].text
+let html = read('src/template.html', 'utf8'),
+  css = read('src/style.css', 'utf8') + '\n' + read('src/support.css', 'utf8') + '\n' + read('src/setup209.css', 'utf8') + '\n' + read('src/trailer.css', 'utf8') + '\n' + read('src/cargoProgress.css', 'utf8')
+css += ['compare','usb','strain'].map(k=>read('src/'+k+'.css','utf8')).join('\n')
+html = html.replace('<!--ACCESSORIES-->',()=>['compare','usb'].map(k=>read('src/'+k+'.html','utf8')).join('\n'))
+const fonts = [
+  ['Inter', '@fontsource-variable/inter', 'wght', '100 900'],
+  ['Plex', '@fontsource/ibm-plex-mono', '500', 500],
+  ['Barlow', '@fontsource/barlow-condensed', '600', 600],
+  ['Barlow', '@fontsource/barlow-condensed', '700', 700],
+]
+const licence = read('LICENSE', 'utf8').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+let credits = creditText
+for (const [name, pkg, f, w] of fonts) {
+  const file = 'node_modules/' + pkg + '/files/' + pkg.split('/')[1] + '-latin-' + f + '-normal.woff2'
+  css +=
+    '@font-face{font-family:' +
+    name +
+    ';font-weight:' +
+    w +
+    ';src:url(data:font/woff2;base64,' +
+    read(file).toString('base64') +
+    ') format("woff2")}'
+}
+for (const pkg of new Set(['three', ...fonts.map((f) => f[1])]))
+  credits += pkg + '\n' + read('node_modules/' + pkg + '/LICENSE', 'utf8') + '\n'
+if (!bundle.includes('RL_INITIAL_TPS')) throw new Error('Rate placeholder missing')
+for(const hz of [60,120,240]) {
+ const game=html
+    .replace('<!--REACHLAB_LICENSE-->', () => licence)
+    .replace('<!--SOUND_SOURCES-->', () => creditHTML)
+    .replace('/*CSS*/', () => css)
+    .replace('/*BUNDLE*/', () => bundle.replaceAll('RL_INITIAL_TPS', String(hz)).replaceAll('</script', '<\\/script')) +
+    '\n<!--\n' +
+    credits.replaceAll('--', '—') +
+    '\n-->'
+ const content=game.replace('<title>Reach Lab 2.6.5','<title>Reach Lab 2.6.5 · '+hz+' TPS')
+ write('ReachLab-2.6.5-'+hz+'TPS.html',content)
+ if(hz===240)write('ReachLab.html',content)
+}
+write('Third-party.txt', credits)

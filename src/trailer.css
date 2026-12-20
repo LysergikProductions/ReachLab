@@ -1,0 +1,264 @@
+/* The manifest replaces the ordinary load editor in the Trailer scenario. */
+#scenes {
+  grid-template-columns: 1.29fr 1.3fr .95fr 1fr .8fr .8fr .8fr 1.23fr .8fr 1.16fr 1.16fr;
+}
+#scenes [data-loc="trailer"] {
+  gap: 5px;
+  color: var(--teal);
+  background: #163033;
+}
+#scenes [data-loc="trailer"]:hover,
+#scenes [data-loc="trailer"].active {
+  border-color: #6ee2d7ac;
+  background: #214443;
+  color: #a2fff1;
+}
+#saltManifest {
+  display: grid;
+  grid-template-columns: 1.12fr 1fr;
+  padding: 15px 18px 13px;
+  border-radius: 10px;
+  background: #0e151c;
+  border: 1px solid #34414c;
+  font-size: 12px;
+  gap: 16px 24px;
+}
+#saltManifest h3 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+.bedSetup {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: 1.12fr 1fr;
+  align-items: center;
+  gap: 24px;
+  padding-bottom: 11px;
+  border-bottom: 1px solid var(--line);
+}
+#bedInputs .inputline { margin-top: 0 }
+#bedInputs label { color: #ecf2f8; font-size: 13px; font-weight: 600 }
+#bedInputs input[type=range] { margin: 8px 0 3px }
+.bedScale {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  color: var(--muted);
+  font-size: 11px;
+}
+.bedScale span:last-child { text-align: right }
+#bedLevel { height: 20px; color: var(--teal); font-size: 11px }
+#bedLevel:disabled { cursor: default; background: transparent; color: var(--muted) }
+.bedSwitch {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 3px 0;
+}
+#bedSummary { color: var(--teal); font: 500 11px var(--mono) }
+.bedProfile { width: 100%; height: 48px }
+.dispatchDock { display: grid; gap: 1px; justify-items: start; min-width: 67px }
+.doorCaption { color: #aebfce; font-size: 10px; line-height: 1.1 }
+#doorHeight { font: 500 10px var(--mono); color: var(--gold) }
+#dispatch #dispatchPanel { max-height: calc(100dvh - var(--bar) - var(--foot) - 24px); overflow-y: auto }
+.bedMonitor {
+  border-block: 1px solid #33424e;
+  margin: 5px 0 10px;
+  padding: 10px 0;
+}
+#dispatchPanel .bedMonitor p:first-child { margin-bottom: 2px; font-size: 12px }
+.bedValues {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  color: #b6c4d2;
+  font-size: 11px;
+}
+.bedValues span:nth-child(n+3) { text-align: right }
+.bedValues b { display: block; margin-top: 3px; color: #ebf3fa; font: 500 12px var(--mono) }
+.bedValues #bedDoors { color: var(--gold) }
+.bedValues #bedTruck { color: var(--teal) }
+/* On smaller laptops fit the live height under the count, leaving room
+   for the pause controls and performance meter. */
+@media (min-width: 1000px) and (max-width: 1300px) {
+  #dispatch #dispatchButton { display: grid; align-content: center; grid-template-rows: 15px 12px; row-gap: 0 }
+  #dispatchButton svg { grid-row: 1 / 3 }
+  #dispatchButton #dispatchStatus { display: none }
+  .dispatchDock { display: contents }
+  .doorCaption { grid-column: 2; grid-row: 2; min-width: 64px }
+}
+@media (max-width: 999px) {
+  .dispatchDock { display: contents }
+  .doorCaption { display: none }
+}
+.saltHead, .saltStart, .saltPlan, .saltDefaults, .saltLine {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+#saltManifest .saltHead h3 {
+  font-size: 16px;
+}
+.saltHead span {
+  font-size: 11px;
+  color: #b2c3d1;
+}
+.saltStart strong {
+  color: #c5d2df;
+  font-weight: 500;
+}
+#saltLane {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(58px,1fr));
+  padding: 3px;
+  border: 1px solid var(--line);
+}
+#saltLane button {
+  height: 24px;
+  font-size: 11px;
+}
+#saltLane button[aria-pressed="true"] {
+  color: #a5fff2;
+  background: #204744;
+}
+.saltPlan {
+  flex-wrap: wrap;
+  gap: 7px;
+  margin: 12px 0 10px;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.saltPlan span:last-child {
+  color: #d7e1ea;
+  font: 500 11.5px var(--mono);
+}
+.saltGrid {
+  width: calc(100% - 19px);
+  margin-left: 19px;
+  padding: 5px 6px 5px 8px;
+  display: grid;
+  gap: 4px;
+  background: #19242e;
+  border: 2px solid #6c8194;
+  border-left: 2px dashed #8299ad88;
+  border-radius: 0 6px 6px 0;
+}
+.saltGrid div {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(12,minmax(0,1fr));
+  gap: 3px;
+}
+.saltGrid i {
+  aspect-ratio: 1.2;
+  min-height: 11px;
+  border-radius: 3px;
+  background: linear-gradient(#485e73,#394d60);
+  border: 1px solid #748a9c;
+  box-shadow: 0 1px 0 #2771bc;
+}
+.saltGrid[data-lane="left"] [data-row="left"],
+.saltGrid[data-lane="right"] [data-row="right"] {
+  color: var(--teal);
+}
+.saltGrid div:before {
+  content: '';
+  position: absolute;
+  top: calc(50% - 5px);
+  left: -27px;
+  width: 16px;
+  height: 10px;
+  background: #536370;
+  clip-path: polygon(0 42%,62% 42%,62% 0,100% 50%,62% 100%,62% 60%,0 60%);
+}
+.saltGrid[data-lane="left"] [data-row="left"]:before,
+.saltGrid[data-lane="right"] [data-row="right"]:before {
+  background: currentColor;
+}
+.saltGrid[data-lane="left"] [data-row="left"] i:first-child,
+.saltGrid[data-lane="right"] [data-row="right"] i:first-child {
+  border-color: currentColor;
+  background: #54dac8;
+  box-shadow: 0 0 9px #73fae943;
+}
+.saltMass {
+  padding-left: 24px;
+  border-left: 1px solid var(--line);
+  display: grid;
+  align-content: space-between;
+  gap: 7px;
+}
+.saltLine {
+  gap: 9px;
+  color: #c0ccda;
+}
+.saltLine b, .saltTotals b {
+  font: 500 12px var(--mono);
+  color: #eef2f6;
+}
+.saltTotals {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  color: var(--muted);
+  font-size: 11.5px;
+}
+.saltTotals div:last-child { text-align: right }
+.saltTotals b {
+  display: block;
+  margin-top: 4px;
+  color: var(--teal);
+  font-size: 15px;
+}
+.saltTotals #saltGross { color: var(--gold) }
+.saltAdjust {
+  grid-column: 1 / -1;
+  border-top: 1px solid var(--line);
+  padding-top: 9px;
+}
+#saltInputs {
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: 24px;
+}
+#saltInputs input[type="number"] { width: 66px }
+#saltInputs input[type="range"] { margin: 8px 0 0 }
+#saltReset {
+  height: 23px;
+  padding: 0 4px;
+  color: var(--teal);
+  font-weight: 500;
+  font-size: 11px;
+}
+#saltReset:disabled {
+  background: transparent;
+  color: #98a7b5;
+  cursor: default;
+  transform: none;
+}
+@media (max-width: 840px) {
+  .bedSetup { gap: 14px }
+  #scenes { grid-template-columns: repeat(6,minmax(0,1fr)) }
+  #scenes [data-loc="trailer"] { grid-column: span 2 }
+  #saltInputs { gap: 12px }
+  #saltManifest { gap: 14px; padding: 12px }
+  .saltMass { padding-left: 14px }
+}
+@media (max-width: 720px) {
+  .bedSetup { grid-template-columns: 1fr; gap: 8px }
+  #scenes { grid-template-columns: repeat(4,minmax(0,1fr)) }
+  #saltManifest, #saltInputs { grid-template-columns: 1fr }
+  .saltMass { border: 0; padding: 0 }
+  #saltInputs { gap: 2px }
+}
+@media (max-width: 465px) {
+  #scenes { grid-template-columns: repeat(3,minmax(0,1fr)) }
+  #scenes button { font-size: 11px }
+  #saltManifest { font-size: 11px }
+  .saltTotals b { font-size: 13px }
+  .saltGrid div { gap: 2px }
+}
