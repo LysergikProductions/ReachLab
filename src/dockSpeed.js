@@ -2,6 +2,9 @@
 // are radians and m/s. The two breakpoints and reduced limits are estimates.
 import { def, DEG, DT } from './spec.js'
 
+// Time in simulated seconds. Keep elapsed time in seconds across tick rates.
+const rampSeconds = 1.5
+
 export function configureTurnBands(c) {
   const {turnAngle1:a, turnAngle2:b, turnSpeed1:v, turnSpeed2:w} = c
   if (![a,b].every(Number.isFinite) || !(1 <= a && a < b && b <= 87)) {
@@ -16,7 +19,7 @@ export function configureTurnBands(c) {
 
 export function resetTurnLimit(s) {
   s.turnFrom = s.turnTarget = s.turnCap = s.spec.travelMax
-  s.turnTime = 1
+  s.turnTime = rampSeconds
   return s.turnCap
 }
 
@@ -37,9 +40,10 @@ export function stepTurnLimit(s) {
     s.turnTarget = next
     s.turnTime = 0
   }
-  if (s.turnTime < 1) {
+  if (s.turnTime < rampSeconds) {
     const time = s.turnTime + DT
-    const t = s.turnTime = time >= 1 - 1e-10 ? 1 : time
+    s.turnTime = time >= rampSeconds - 1e-10 ? rampSeconds : time
+    const t = s.turnTime / rampSeconds
     const eased = t * t * (3 - 2 * t)
     s.turnCap = t === 1 ? next : s.turnFrom + (next - s.turnFrom) * eased
   }

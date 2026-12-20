@@ -59,6 +59,7 @@ function panAt(s, c) {
 }
 
 function material(c) {
+  if(c.steel)return 'steel'
   return c.pair || c.kind === 'load' ? 'wood' : c.steel ? 'steel' : 'body'
 }
 

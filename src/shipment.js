@@ -65,6 +65,7 @@ export function receipt(s) {
     else if (b.o.x + b.a <= van.mouth + 0.001) state[i]='inside'
     else if (b.o.x - b.a >= -13 && b.e[1].y > 0.97 && !s.awake.has(b)) state[i]='received'
   }
+  for(const lot of s.parkedLots || []) state[lot-1]='lifting'
   if (s.load?.kind === 'salt') state[s.load.lot-1]='lifting'
   const count = status => state.reduce((n,v)=>n+Number(v===status),0)
   const received=count('received')

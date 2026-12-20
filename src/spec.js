@@ -102,7 +102,7 @@ export const def = {
   tilt: 0,
   limits: true,
   // Estimated 4250 steering bands. Angles in degrees, Ground speeds in km/h.
-  turnAngle1: 20, turnSpeed1: 8, turnAngle2: 50, turnSpeed2: 4,
+  turnAngle1: 18, turnSpeed1: 8, turnAngle2: 50, turnSpeed2: 4,
   mu: 0.68,
   palletMu: 0.4,
   forkMu: 0.3,
@@ -156,12 +156,18 @@ export const railTravel = t => t.railTravel ?? (t.extended - t.collapsed)
 export const stretch = (h, t = truck) =>
   (Math.max(0, h - stageHeight(t)) * railTravel(t)) / (t.lift - stageHeight(t))
 export const bayWidth = 2.9,
-  rackRows = [-8, -12.7, -17.4],
+  aisleCentres = Array.from({length:15}, (_,i) => -10.35 + 6*i),
+  rackRows = aisleCentres.flatMap(z => [z - 2.35, z + 2.35]),
+  rackRuns = [[15.95, 42.05], [47.85, 73.95]],
   levels = [0, 1.72, 3.44, 5.16, 6.88]
 export const drain = { x: 8, z: 5, r: 3.3, grate: 0.34 }
 export const blockSize = [1, 0.15, 1.2]
 export const palletPocket = 0.127
-export const warehouse = { w: 18, d: 21 }
+// The reference point is still on the receiving floor. Dock 02 and
+// the original trailer, drain and floor exercises retain their coordinates.
+export const warehouse = Object.freeze({ west: -18, east: 82, north: -18, south: 83 })
+export const door = Object.freeze({width: 2.55, height: 2.84, post: 1.69})
+export const stalls = [3.25, 5.75, 8.25, 10.75].map(x=>({x,z:15.2}))
 export function ground(x, z, slope = 3) {
   const dx = x - drain.x, dz = z - drain.z
   if (Math.abs(dx) >= drain.r || Math.abs(dz) >= drain.r) return 0
@@ -187,54 +193,67 @@ export const positions = {
   drum: [-0.68, 8, 0],
   pick: [-0.68, 5, 0],
   push: [-0.68, 7, 0],
-  rack: [-0.68, -5.62, 0],
+  rack: [19.62, -10.32, 0],
+  pushback: [-11.55, 54, Math.PI / 2],
   drain: [6.9, 10.8, 0],
   dock: [-10, 5, Math.PI / 2],
   trailer: [-11.2, 5, Math.PI / 2],
-  aisle: [6, -10.35, Math.PI / 2],
+  aisle: [26.1, -10.35, Math.PI / 2],
 }
 export function makeDepot() {
   const solid = [],
     pallets = [],
     uprights = [],
     shelves = [],
-    docks = [-2, 5, 12]
+    docks = Array.from({length:12}, (_,i) => -2 + 7*i)
   const add = (kind, x, y, z, w, h, d) => solid.push({ kind, x, y, z, w, h, d })
-  for (let i of [-1, 1]) {
-    add('wall', i * 18.15, 5.7, 0, 0.3, 11.4, 42)
-    add('wall', 0, 5.7, i * 21.15, 36, 11.4, 0.3)
-  }
-  for (let z of docks) add('door', -17.54, 2.01, z, 0.69, 4.02, 3.7)
-  for (let z of docks) for (let side of [-1, 1]) add('post', -17.23, 0.53, z + side * 1.92, 0.22, 1.06, 0.22)
-  for (let j = 0; j < rackRows.length; j++) {
-    const z = rackRows[j]
-    for (let i = -4; i <= 4; i++) {
-      const x = (i + 0.5) * bayWidth
-      uprights.push({ x, z })
-      add('frame', x, 3.69, z, 0.096, 7.38, 1.19)
+  const {west,east,north,south}=warehouse
+  const cx=(west+east)/2, cz=(north+south)/2
+  for (const x of [west-.15,east+.15])
+    add('wall',x,6.15,cz,.3,12.3,south-north)
+  for (const z of [north-.15,south+.15])
+    add('wall',cx,6.15,z,east-west,12.3,.3)
+  for (const z of docks) {
+    add('door', -17.54, door.height/2, z, .69, door.height, door.width)
+    for (const side of [-1, 1]) {
+      add('post', -17.23, .53, z + side * door.post, .22, 1.06, .22)
+      add('jamb',-17.64,1.55,z+side*(door.width/2+.105),.72,3.10,.21)
     }
-    for (let i = -3; i <= 4; i++) {
-      const x = i * bayWidth
-      for (let k = 0; k < levels.length; k++) {
-        const y = levels[k]
-        if (k) {
-          shelves.push({ x, y, z })
-          add('shelf', x, y - 0.063, z, 2.82, 0.126, 1.1)
-        }
-        for (let side of [-1, 1]) {
-          const id = (i + 5) * 17 + j * 35 + k * 31 + (side + 1) * 12
-          if ((i === 0 && j === 0 && side < 0) || id % 10 < 3 || (!k && j === 0 && Math.abs(i) < 2)) continue
-          pallets.push({
-            x: x + side * 0.68,
-            z,
-            y,
-            id,
-            mass: 500 + (id % 14) * 75,
-            depth: 0.6,
-            cargoY: 0.6,
-            lateral: 0,
-            yaw: 0,
-          })
+    add('lintel',-17.64,3.24,z,.72,.8,door.width)
+  }
+  add('charger rack', 7, 1.1, 16.55, 10, 2.2, .9)
+  add('charger sign', 7, 5.55, 16.55, 10, 1.5, .9)
+  // Clear width 3.51 m between the two frame faces. Leave the 5.8 m
+  // cross aisle clear, including the ground-level pallet positions.
+  let seed=20701
+  const random=()=> (seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296
+  for (let j=0; j<rackRows.length; ++j) {
+    const z=rackRows[j]
+    for (const [start] of rackRuns) {
+      for (let i=0; i<=9; i++) {
+        const x=start+i*bayWidth
+        uprights.push({x,z})
+        add('frame',x,3.69,z,.096,7.38,1.19)
+        if (i===0 || i===9) add('end guard',x+(i===0?-.1:.1),.3,z,.14,.56,1.36)
+      }
+      for (let i=0; i<9; i++) {
+        const x=start+(i+.5)*bayWidth
+        const block=random()
+        for (const y of levels) {
+          if (y) {
+            shelves.push({x,y,z})
+            add('shelf',x,y-.063,z,2.82,.126,1.1)
+          }
+          for (const side of [-1,1]) {
+            // Leave the initial rack exercise and aisle mouths available.
+            // Heavier concentrations in selected bays give mixed stock
+            // without turning every one of 5,400 spaces into a live body.
+            if (j===0 && i<3 && start<40) continue
+            if (random() > (block<.15 ? .40 : .045) * (y ? 1 : .61)) continue
+            const id=10+Math.floor(random()*970)
+            pallets.push({x:x+side*.68,z,y,id,mass:500+(id%14)*75,depth:.6,
+              cargoY:.6,lateral:0,yaw: j%2 ? Math.PI : 0})
+          }
         }
       }
     }

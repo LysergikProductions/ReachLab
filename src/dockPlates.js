@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { batch, box, cyl, group, rng, texture } from './art.js'
-import { depot, clamp } from './spec.js'
+import { depot, clamp, warehouse } from './spec.js'
 import { van } from './shipment.js'
 import { joint, floorHeight, deckProfile, bedShare } from './dockSurface.js'
 
@@ -11,13 +11,13 @@ const lipU = 70 / 896
 // Preserve the global concrete UVs. The steel curb sits inside the cutout,
 // so neither the ramp nor the lip ever has a concrete plane underneath.
 export function dockTiles(tile) {
-  const tiles = [tile(cut + frame, 4, -21, 21)]
-  let start = -21
+  const tiles = [tile(cut + frame, 4, warehouse.north, warehouse.south)]
+  let start = warehouse.north
   for (const z of depot.docks) {
     tiles.push(tile(van.mouth, cut + frame, start, z - edge - frame))
     start = z + edge + frame
   }
-  tiles.push(tile(van.mouth, cut + frame, start, 21))
+  tiles.push(tile(van.mouth, cut + frame, start, warehouse.south))
   return tiles
 }
 
@@ -26,9 +26,9 @@ function pits(scene) {
   const shutter = group(scene)
   // Concrete apron face, recessed at the open bay. Rubber bumpers are
   // bolted to this wall, so they never pitch with the trailer.
-  box(g, 0x646e75, van.mouth + 0.15, -1.16, 0, 0.30, 0.94, 42)
+  box(g, 0x646e75, van.mouth + 0.15, -1.16, (warehouse.north + warehouse.south) / 2, 0.30, 0.94, warehouse.south - warehouse.north)
   for (const side of [-1, 1]) {
-    const a = van.centre + side * (edge + frame), b = 21 * side
+    const a = van.centre + side * (edge + frame), b = side < 0 ? warehouse.north : warehouse.south
     box(g, 0x717b82, van.mouth + 0.15, -0.346, (a + b) / 2, 0.30, 0.689, Math.abs(b - a))
     const z = van.centre + side * 1.563
     box(g, 0x35404a, van.mouth - 0.023, -0.249, z, 0.046, 0.51, 0.36)

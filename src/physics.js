@@ -1,3 +1,4 @@
+import {initPush, truckCart, pushContacts, advancePush} from './pushback.js'
 import { configureTurnBands, resetTurnLimit, stepTurnLimit, governGroundSpeed } from './dockSpeed.js'
 import { resetDriveRpm, sampleDriveRpm, steeringRate, baseRate } from './steeringRate.js'
 import { keyboardStep, rampSeconds } from './steeringKeys.js'
@@ -50,6 +51,7 @@ import {
   legOverlap,
   hullsClearOfFloor,
   broad,
+  manifold,
   intrudes,
   overlap,
   floorPoints, floorCeiling,
@@ -199,6 +201,7 @@ export class Sim {
     this.carrying = false
     this.hAccel = 0
     this.stock = depot.pallets.map((p, i) => palletBox(rackFreight(p, i)))
+    initPush(this)
     if (trailer) {
       this.fixed = trailerWorld(this.dockBed)
       for (const p of saltFreight(cfg)) this.stock.push(palletBox(p))
@@ -673,6 +676,9 @@ export class Sim {
           )
             continue
         }
+        // Movable steel exchanges impulse with the attachment. A rigid
+        // hydraulic stop applies only to the fixed structure behind it.
+        if (b.cart!=null) continue
         const depth = intrudes(a, b)
         const tol = b.p && (this.act.reach || this.act.shift) ? 0.003 : 0.0012
         if (depth > tol) {
@@ -981,7 +987,7 @@ export class Sim {
     this.limit = this.dock ? stepTurnLimit(this) : (payloadKg(this) + this.toolKg > 680 ? 12.1 : 12.9) / 3.6
     const governed = this.cfg.limits && (this.reach > 0.03 || this.h > 0.6)
     if (governed) this.limit = Math.min(this.limit, (this.h > this.spec.collapsed ? 2.9 : 5.6) / 3.6)
-    // Height governs launch slew. The steering cap has its own one-second ramp.
+    // Height governs launch slew. The steering cap has its own ramp in stepTurnLimit.
     const demand = this.travelTarget(u, governed)
     const pathTarget = this.dock && u.drive && !u.fine && !u.brake && demand * u.drive > 0 &&
       Math.sign(u.drive) * this.speed >= -stoppedSpeed ? governGroundSpeed(this, demand) : demand
@@ -1019,9 +1025,14 @@ export class Sim {
       // samples at 60 TPS. Solve the closing gap before penetration can
       // create a large separation impulse against a trapped pallet.
       const advance = a.kind === 'load' && !this.jaws && things.some(b => !b.p) ? DT * this.groundSpeed : 0
+      // Only sweep towards the dock beam faces. No vertical inflation of
+      // the beam opening, even at the highest approach speed at 60 TPS.
+      const beamTravel = a.kind === 'mast' || a.kind === 'carriage' || a.kind === 'guard'
+        ? Math.min(.1, DT * (this.groundSpeed + .08 + this.omega.length() * (a.o.distanceTo(this.com) + a.b))) : 0
       for (const b of things) {
-        if (Math.abs(a.o.x-b.o.x) > a.a+b.a+advance || Math.abs(a.o.z-b.o.z) > a.c+b.c+advance ||
-            Math.abs(a.o.y-b.o.y) > a.b+b.b+sweep) continue
+        const beam = beamTravel && b.kind === 'pushback beam'
+        if (Math.abs(a.o.x-b.o.x) > a.a+b.a+(beam ? beamTravel : advance) || Math.abs(a.o.z-b.o.z) > a.c+b.c+advance ||
+            Math.abs(a.o.y-b.o.y) > a.b+b.b+(beam ? 0 : sweep)) continue
         pairs.push(b)
       }
       const held = a.kind === 'load' && this.flex.clamp && !this.tip
@@ -1090,9 +1101,14 @@ export class Sim {
         // under an independent top drum. Allow separation in the other direction.
         const drumTop = this.jaws && a.kind === 'load' && b.p?.kind === 'drum' && b.o.y > a.o.y + a.b - 0.006
         const runner = a.kind === 'leg' && b.p && b.o.y > a.o.y + a.b
-        const padding = advance && b.p && b.p.kind !== 'drum' ? advance : runner ? Math.max(0.003, DT * 0.8) :
+        const beam = beamTravel && b.kind === 'pushback beam'
+        const padding = beam ? beamTravel : advance && b.p && b.p.kind !== 'drum' ? advance : runner ? Math.max(0.003, DT * 0.8) :
           drumTop || held || (underside && (b.kind === 'shelf' || (b.p && a.o.y > b.o.y + b.b - 0.006))) ? 0.003 : 0
         if (Math.abs(a.o.y - b.o.y) > a.b + b.b + padding) continue
+        if (b.cart!=null) {
+          truckCart(this,a,b,dv,contacts,spin)
+          continue
+        }
         if (b.p) {
           const start = contacts.length
           const touched = truckStock(this, a, b, dv, contacts, padding, spin)
@@ -1110,32 +1126,42 @@ export class Sim {
           if (!hit) continue
           const under = underside && hit.n.y > 0.6
           const support = held && hit.n.y > 0.6
-          if (hit.depth <= 0 && !under && !support) continue
-          let v = spin ? dv.clone().add(cross(hinge, hit.point.clone().sub(a.o))) : dv
-          if (b.sprung) {
-            const bed = this.dockBed
-            v = v.clone()
-            v.y -= bed.vy + bed.slopeV * (hit.point.x - van.mouth)
-            if (b.kind !== 'header') v.x += bed.slopeV * (hit.point.y - bed.y)
+          const beamFace = beam && Math.abs(hit.n.x) > .9
+          if (hit.depth <= 0 && !beamFace && (beam || (!under && !support))) continue
+          // Clip the tall mast to the narrow beam face. A point halfway
+          // along the mast gives the wrong lever arm as the truck pitches.
+          for (const hp of beamFace ? manifold(a,b,hit,padding) : [hit]) {
+            let v = spin ? dv.clone().add(cross(hinge, hp.point.clone().sub(a.o))) : dv
+            if (b.sprung) {
+              const bed = this.dockBed
+              v = v.clone()
+              v.y -= bed.vy + bed.slopeV * (hp.point.x - van.mouth)
+              if (b.kind !== 'header') v.x += bed.slopeV * (hp.point.y - bed.y)
+            }
+            const c = this.impact(hp.point, hp.n, hp.depth, v, 0.29)
+            // The attachment displacement is already in the hull pose.
+            // Allow all remaining travel up to the beam within this tick.
+            if (beamFace && hp.depth <= 0) c.normal.goal = hp.depth / DT
+            if (b.sprung) { c.bedX = hp.point.x; c.bedZ = hp.point.z }
+            c.kind = a.kind
+            c.side = a.forkSide
+            c.steel = b.kind === 'pushback beam' || b.kind === 'frame' || b.kind === 'shelf' || b.kind === 'post' || b.kind === 'door'
+            if (under || support) {
+              if (support) c.gripSeat = true
+              else c.under = true
+              c.normal.goal = seatGoal(hp.depth, v.dot(hp.n))
+            }
+            contacts.push(c)
           }
-          const c = this.impact(hit.point, hit.n, hit.depth, v, 0.29)
-          if (b.sprung) { c.bedX = hit.point.x; c.bedZ = hit.point.z }
-          c.kind = a.kind
-          c.side = a.forkSide
-          c.steel = b.kind === 'frame' || b.kind === 'shelf' || b.kind === 'post' || b.kind === 'door'
-          if (under || support) {
-            if (support) c.gripSeat = true
-            else c.under = true
-            c.normal.goal = seatGoal(hit.depth, v.dot(hit.n))
-          }
-          contacts.push(c)
           if (hit.depth <= 0) continue
         }
         const tag =
           {
+            'pushback beam':'Pushback beam', 'pallet stop':'Pallet stop', 'rear stop':'Rear stop',
+            upright:'Upright', brace:'Brace', guard:'Guard',
             stock: b.p?.kind === 'drum' ? 'Drum' : 'Pallet',
             wall: 'Wall',
-            door: 'Dock',
+            door: 'Dock', jamb:'Dock', lintel:'Dock', 'charger rack':'Charger', 'charger sign':'Charger', 'parked truck':'Parked truck', 'end guard':'Guard',
             shelf: 'Beam',
             post: 'Bollard',
             frame: 'Upright',
@@ -1150,6 +1176,7 @@ export class Sim {
       }
     }
     const beams = supports(this, things, boxes, rel, contacts)
+    const rolling=pushContacts(this,contacts)
     if (this.awake.size) stockContacts(this, contacts)
     const guide = guideRows(this, contacts, beforeLift)
     if (contacts.length > firstHull) incoming(this, contacts, firstHull, rel)
@@ -1161,7 +1188,7 @@ export class Sim {
       Math.abs(this.speed) > 0.6 && contacts.some(c => c.stock && !c.beam)
     const passes = rapidImpact ? 65 : guide?.pressure ? 40 :
       this.awake.size ? Math.min(45, 21 + 4 * this.awake.size) : 13
-    this.solveContacts(contacts, passes)
+    this.solveContacts(contacts, rolling?Math.max(passes,92):passes)
     for (const a of contacts)
       if (a.w) {
         const r = a.longitudinal
@@ -1230,6 +1257,7 @@ export class Sim {
         positionVan(this.fixed, this.dockBed)
       }
     } else advanceStock(this, contacts)
+    if(rolling)advancePush(this,contacts)
     stepPack(this)
     this.com.addScaledVector(this.v, DT)
     const rate = this.omega.length()

@@ -98,6 +98,7 @@ export class Travel extends Lever {
     }
     document.addEventListener('pointerlockchange', () => {
       if (document.pointerLockElement === this.canvas) {
+        if (this.view.walker) return
         if (!this.on) {
           document.exitPointerLock()
           return
@@ -198,7 +199,7 @@ export class Travel extends Lever {
   freeCursor() {
     if (this.on && !this.captured) toast('Mouse Y active · Space sets neutral · J exits')
   }
-  off() {
+  off(keepLook=false) {
     this.on = this.view.mouseTravel = false
     this.tare(null)
     this.cancelButtons()
@@ -208,7 +209,7 @@ export class Travel extends Lever {
     $('travelKeys').hidden = false
     $('leverKeys').hidden = true
     $('mouseDrive').setAttribute('aria-pressed', 'false')
-    if (document.pointerLockElement === this.canvas) document.exitPointerLock()
+    if (!keepLook && document.pointerLockElement === this.canvas) document.exitPointerLock()
   }
   get command() {
     return this.on ? mouseDemand(this.pos) : 0

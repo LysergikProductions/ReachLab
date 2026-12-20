@@ -9,7 +9,9 @@ function run(s,n,u) {
   for (let i=0;i<n;i++) s.step(u)
 }
 test('A spinning drive wheel limits pallet push on snow and allows backing out', () => {
-  const s = new Sim({ spawn: 'dock', height: 0.22, snow: true })
+  // Keep the 7500 mast clear of the new overhead beam while both
+  // pallets transmit traction force to the closed door.
+  const s = new Sim({ truck:'7500', spawn:'dock', height:.22, snow:true, extension:.026 })
   const b = palletBox({ id:1220,x:-16.594,y:0,z:5,yaw:Math.PI/2,mass:650,depth:0.6,lateral:0,cargoY:0.6 })
   s.stock.push(b)
   run(s,1440,{drive:1})
@@ -62,9 +64,12 @@ test('Identical low-speed brake requests on snowy and cleared plates produce dif
   for(const truck of ['4250','7500']){
     const stop=(snow)=>{
       const s=new Sim({truck,spawn:'dock',mass:0,snow,deadman:'immediate'})
-      while(s.o.x > -13.3 && s.clock < 12) s.step({drive:0.28})
+      // The reach has 0.625 m of leveler travel after its drive tyre
+      // enters the plate. Stop short of the front beam on both surfaces.
+      const target = truck === '7500' ? .6 : 1
+      while(s.o.x > -13.115 && s.clock < 12) s.step({drive:.28 * target})
       const v=s.groundSpeed, x=s.o.x, t=s.clock
-      assert.ok(Math.abs(v-1)<0.002 && s.wheels.every(w=>w.onPlate))
+      assert.ok(Math.abs(v-target)<0.002 && s.wheels.every(w=>w.onPlate))
       while(s.groundSpeed>0.01 && s.clock-t<4) {
         s.step({brake:true})
         for(const w of s.wheels) if(w.powered) assert.equal(w.rpm,0)
@@ -75,6 +80,6 @@ test('Identical low-speed brake requests on snowy and cleared plates produce dif
     }
     const dry=stop(false), snow=stop(true)
     assert.ok(snow>dry*2)
-    console.log(truck,'at 3.6 km/h, immediate brake, empty, metres on clear and snowy plates',dry,snow)
+    console.log(truck,'at',truck === '7500' ? .6 : 1,'m/s, immediate brake, empty, metres on clear and snowy plates',dry,snow)
   }
 })

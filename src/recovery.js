@@ -36,8 +36,8 @@ export function clearPose(s, restPose) {
   const { x, z } = s.o,
     yaw = s.yaw()
   const within = (x,z,border) => {
-    if (x > warehouse.w-border || Math.abs(z)>warehouse.d-border) return false
-    if (x >= -warehouse.w+border) return true
+    if (x > warehouse.east-border || z>warehouse.south-border || z<warehouse.north+border) return false
+    if (x >= warehouse.west+border) return true
     return s.cfg.spawn==='trailer' && x >= van.mouth-van.length+border &&
       Math.abs(z-van.centre)<van.inside/2-border
   }
@@ -56,7 +56,7 @@ export function clearPose(s, restPose) {
     }
     const things = nearby(probe)
     for (const b of truckBoxes(probe)) {
-      if (!within(b.o.x,b.o.z,0.08) || (s.cfg.spawn!=='trailer' && (Math.abs(b.o.x) + b.a > warehouse.w - 0.08 || Math.abs(b.o.z) + b.c > warehouse.d - 0.08)))
+      if (!within(b.o.x,b.o.z,0.08) || (s.cfg.spawn!=='trailer' && (b.o.x + b.a > warehouse.east - 0.08 || b.o.x - b.a < warehouse.west + 0.08 || b.o.z + b.c > warehouse.south - 0.08 || b.o.z - b.c < warehouse.north + 0.08)))
         return false
       if (Math.hypot(b.o.x - drain.x, b.o.z - drain.z) < drain.r + Math.hypot(b.a, b.c)) return false
       if (b.o.y - b.b < floorHeight(s, b.o.x, b.o.z)) return false

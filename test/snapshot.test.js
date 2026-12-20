@@ -86,7 +86,11 @@ test('Unchanged rack pockets compress independently of inventory order, customiz
   s.stock.splice(2, 1)
   s.stock[1].p.mass += 70
   const data = snapshot(s)
-  assert.equal(typeof data.stock[0], 'number')
+  // The inclined over-door pallet needs a full pose. Unmodified aisle
+  // stock still compresses to its slot ID even after the list is reversed.
+  assert.ok(s.stock[0].p.uid.startsWith('dock-'))
+  assert.equal(typeof data.stock[0], 'object')
+  assert.ok(data.stock.slice(2).every(item=>typeof item === 'number'))
   assert.equal(typeof data.stock[1], 'object')
   const b = restore(structuredClone(data))
   assert.deepEqual(s.stock.map(box => box.p), b.stock.map(box => box.p))

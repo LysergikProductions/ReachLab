@@ -1,0 +1,410 @@
+// A parked machine keeps its actual Sim pose and carried load. Use one
+// merged exterior per parked pose, retaining the solver's fork profiles,
+// flex, sleeves, attachment and head transforms. The nearest machine on
+// foot borrows the high-detail live Vehicle, including the real controls.
+import * as T from 'three'
+import { batch, box, cyl, decal, group, pi, radial, releaseBatch, rod, roundBox, sign, texture } from './art.js'
+import { bakeTrim } from './trim.js'
+import { logo } from './coachwork.js'
+import { dockPivot, face, forkRot, tiltPivot } from './inertia.js'
+import { mastExtension } from './mast.js'
+import { linkage, forkFinish } from './reachAssembly.js'
+import { makeGripper } from './gripper.js'
+import { forkMeshes } from './forkmesh.js'
+import { pocketBase } from './flex.js'
+import { floorHeight } from './dockSurface.js'
+import { cargo, updateTankArt } from './depot.js'
+
+const red=0xcb1528, burgundy=0x911223, ink=0x171c21, steel=0x333a42,
+  dark=0x22282e, trim=0x49515a, wear=0x909da7, amber=0xffb425, both=[-1,1]
+
+// Slim raised hub surrounded by a polyurethane band and retaining bolts.
+function tyre(g,x,y,z,r,w,colour) {
+  cyl(g,colour,x,y,z,r,w,'x')
+  const side=Math.sign(x)
+  cyl(g,ink,x,y,z,r*.74,w+.002,'x')
+  cyl(g,trim,x,y,z,r*.41,w+.005,'x')
+  for(let j=0;j<8;j++){
+    const a=pi*j/4
+    box(g,wear,x+side*(w*.5+.003),y+Math.cos(a)*r*.56,z+Math.sin(a)*r*.56,.006,.019,.019)
+  }
+}
+
+function reachBody(g,s) {
+  roundBox(g,dark,0,.246,-.18,1.08,.19,1.025,.075)
+  roundBox(g,red,0,.70,-.394,1.066,.83,.556,.032)
+  roundBox(g,trim,0,1.097,-.392,1.01,.174,.498,.06)
+  box(g,ink,0,.314,.099,.58,.042,.433)
+  for(let i=-5;i<=5;i++)box(g,trim,.042*i,.336,.105,.014,.004,.391)
+  box(g,ink,-.082,.35,.087,.206,.023,.215)
+  for(let i=0;i<5;i++)box(g,dark,-.082,.363,.01+i*.038,.161,.003,.012)
+  box(g,dark,0,.827,-.12,.623,.33,.14)
+  for(let i=0;i<5;i++)box(g,burgundy,0,.575+i*.021,-.087,.291,.012,.018)
+  box(g,steel,0,.773,-.119,.64,.54,.071)
+  for(const k of both){
+    const x=k*.39
+    roundBox(g,red,x,.723,.089,.285,.768,.463,.116)
+    roundBox(g,steel,k*.362,1.112,.042,.344,.142,.522,.069)
+    box(g,burgundy,k*.534,.643,-.383,.004,.492,.351)
+    box(g,red,k*.537,.641,-.383,.004,.485,.342)
+    for(let i=0;i<5;i++)box(g,ink,k*.533,.982-i*.029,.012,.004,.013,.107)
+    box(g,dark,k*.284,.632,.105,.066,.639,.353)
+    box(g,steel,k*.30,.484,.226,.025,.226,.071)
+    for(let i=0;i<5;i++){
+      box(g,ink,k*.394,.551+i*.026,.323,.08,.012,.005)
+      box(g,ink,k*.464,.551+i*.026,.302,.062,.012,.005).rotation.y=k*.53
+    }
+    const rear=group(g,k*.347,0,0)
+    rear.rotation.y=s.wheels[k<0 ? 3 : 2].steer
+    cyl(rear,k<0?0xad2829:0x937867,0,.155,0,.155,.116,'x')
+    cyl(rear,trim,0,.155,0,.107,.121,'x')
+    const a=k*s.spec.front
+    box(g,steel,k*.504,.148,-.69,.168,.197,.26)
+    box(g,steel,a,.084,-1.137,.12,.085,.653)
+    rod(g,steel,[k*.503,.15,-.666],[a,.084,-.939],.115)
+    for(const side of both){
+      box(g,steel,a+side*.052,.062,-1.576,.018,.086,.284)
+      cyl(g,0xba5f46,a,.062,-1.578+side*.0665,.0635,.084,'x')
+      cyl(g,ink,a,.062,-1.578+side*.0665,.022,.127,'x')
+    }
+    box(g,dark,k*.417,2.252,-.749,.08,.207,.328)
+    box(g,0xfff4d8,k*.437,2.192,-.742,.055,.04,.009)
+    box(g,dark,k*.396,1.45,-.608,.024,.601,.042)
+    box(g,ink,k*.334,1.43,-.602,.107,.377,.04)
+    box(g,wear,k*.334,1.43,-.578,.09,.301,.004)
+    // Arched guard with narrow longitudinal ribs and six clear slots.
+    for(const r of [.097,.232,.367,.481]){
+      for(const j of [-1,1]){
+        const outer=r>.4
+        const part=box(g,outer?dark:steel,r*k,outer ? 2.294 : 2.327,-.202+j*.263,outer ? .082 : .016,outer ? .112 : .042,.529)
+        part.rotation.x=j*.085
+      }
+    }
+  }
+  // Raised protective cheek and red welt around the angled control grip.
+  roundBox(g,ink,.439,1.236,.021,.127,.231,.365,.053)
+  roundBox(g,dark,.354,1.184,.159,.279,.132,.112,.044)
+  box(g,red,.443,1.162,.218,.139,.015,.008)
+  rod(g,red,[.503,1.189,.169],[.503,1.306,-.058],.012)
+  box(g,ink,0,2.282,.312,1.04,.091,.052)
+  box(g,dark,0,2.296,-.701,1.001,.065,.056)
+  cyl(g,ink,.448,2.39,.173,.066,.068)
+  cyl(g,0xff9f13,.448,2.458,.173,.055,.091)
+  cyl(g,dark,.448,2.51,.173,.056,.009)
+}
+
+function dockBody(g,s) {
+  roundBox(g,dark,0,.173,-.46,1.055,.207,1.305,.07)
+  box(g,ink,.173,.277,-.07,.414,.026,.499)
+  roundBox(g,red,0,.706,-.797,1.053,.737,.954,.042)
+  roundBox(g,steel,0,1.077,-.579,1.019,.144,.553,.05)
+  box(g,dark,0,.283,-.783,1.051,.23,.685)
+  roundBox(g,trim,-.272,.658,-.086,.456,.757,.528,.076)
+  box(g,dark,-.048,.649,-.076,.019,.734,.465)
+  box(g,ink,.248,.287,-.052,.207,.022,.261)
+  for(let i=0;i<5;i++)box(g,dark,.248,.3,-.14+.044*i,.182,.006,.017)
+  box(g,dark,.395,.916,-.074,.054,.524,.437)
+  box(g,dark,.201,.592,-.321,.359,.594,.011)
+  box(g,red,-.286,.763,.175,.302,.721,.032)
+  for(let i=0;i<5;i++)box(g,burgundy,-.306,.952+.032*i,.192,.175,.014,.005)
+  for(const k of both){
+    const x=k*.452
+    roundBox(g,red,x,.78,-.103,.151,.781,.586,.066)
+    box(g,dark,x,.324,-.107,.148,.155,.565)
+    box(g,dark,k*.523,.658,-.645,.01,.527,.47)
+    box(g,trim,k*.528,.841,-.645,.01,.088,.47)
+    box(g,0xf3f0df,k*.531,.676,-.645,.007,.09,.267)
+    box(g,red,k*.535,.653,-.645,.003,.03,.247)
+    box(g,amber,k*.53,.34,-.645,.006,.019,.287)
+    for(let i=0;i<4;i++)box(g,burgundy,k*.527,.215+i*.032,-1.04,.008,.013,.117)
+    box(g,amber,k*.527,.436,-.949,.01,.13,.026)
+    tyre(g,k*s.spec.front,.206,-s.spec.wheelbase,.206,.177,0xa29e99)
+  }
+  for(let j=0;j<8;j++)box(g,ink,0,.5+.029*j,-1.275,.52,.012,.008)
+  const rear=group(g)
+  rear.rotation.y=s.steer
+  for(const k of both)cyl(rear,0x776c64,k*.07,.137,0,.137,.089,'x')
+  // The 4250 guard is cantilevered from the left posts only.
+  rod(g,dark,[-.449,1.127,-.80],[-.449,2.164,-.392],.076)
+  box(g,dark,-.449,1.62,.099,.072,1.09,.068)
+  for(const x of [-.45,0,.481]){
+    const w=x<0 ? .088 : x>0 ? .026 : .018
+    box(g,ink,x,2.182,-.104,w,.086,.574)
+    box(g,ink,x,2.151,-.623,w,.079,.489).rotation.x=-.144
+  }
+  for(let i=0;i<9;i++){
+    const z=-.841+i*.125
+    box(g,dark,0,2.193-Math.max(0,-z-.39)*.144,z,.96,.066,i%8 ? .014 : .045)
+  }
+  box(g,ink,-.331,2.087,.107,.073,.111,.072)
+  box(g,0x253fba,-.331,2.086,.146,.048,.071,.009)
+}
+
+function operatorBay(g,dock) {
+  const z=dock ? -.265 : -.153, adjust=dock ? -.079 : 0
+  cyl(g,ink,-.306,1.187+adjust,z+.195,.105,.043)
+  cyl(g,trim,-.306,1.211+adjust,z+.195,.074,.01)
+  cyl(g,ink,-.351,1.238+adjust,z+.24,.024,.047)
+  roundBox(g,ink,.303,1.157,z,.265,.179,.312,.058)
+  rod(g,dark,[.274,1.192,z],[.226,1.338,z-.059],.039)
+  roundBox(g,ink,.225,1.345,z-.063,.065,.137,.099,.022).rotation.x=-.38
+  box(g,red,.195,1.381,z-.053,.021,.038,.04)
+  box(g,trim,0,1.187,z-.297,.247,.103,.203).rotation.x=-.21
+  cyl(g,red,.11,1.241,z-.28,.024,.039)
+  const x=dock ? -.339 : -.278, y=dock ? 1.816 : 2.019, mz=dock ? -.495 : -.517
+  rod(g,dark,[dock ? -.45 : -.366,y,dock ? -.527 : -.702],[x,y,mz],.026)
+  roundBox(g,dark,x,y,mz,.228,.151,.048,.014)
+  box(g,0x0f1e23,x,y,mz+.025,.196,.116,.003)
+}
+
+function mast(g,s,head) {
+  const dock=s.dock, extra=mastExtension(s), h=s.spec.collapsed
+  const pivot=dock?dockPivot:new T.Vector3(0,0,-.745)
+  const tilt=group(g,...pivot.toArray()), rails=group(tilt,...pivot.clone().negate().toArray())
+  if(dock)tilt.quaternion.copy(head.quaternion)
+  else {
+    const arm=Math.max(.8,s.h+.37)
+    tilt.rotation.set(Math.atan2(s.mastDZ||0,arm),0,-Math.atan2(s.mastDX||0,arm))
+  }
+  for(let i=0;i<3;i++){
+    const y=extra*.5*i
+    const x=(dock?[.303,.245,.19]:[.365,.302,.246])[i]
+    const z=dock?(-1.465-.014*i):-.745
+    const top=h+y, mid=top-h*.5+.032
+    for(const k of both){
+      box(rails,dark,k*x,mid,z,.035,h-.064,.102)
+      for(const d of both){
+        box(rails,steel,k*x,mid,z+d*.05,.055,h-.064,.013)
+        box(rails,wear,k*(x-.019),mid,z+d*.058,.007,h-.066,.003)
+      }
+      if(!i&&dock)box(rails,red,k*.334,1.501,z,.006,.90,.092)
+      if(i===2){
+        box(rails,trim,k*(x-.035),mid,z-.04,.018,h-.181,.018)
+        cyl(rails,ink,k*(x-.035),top-.129,z,.052,.037,'x')
+        cyl(rails,wear,k*(x-.035),top-.129,z,.021,.041,'x')
+      }
+    }
+    box(rails,dark,0,top-(dock ? .038 : .207-.082*i),z+.046,2*x+.052,.074,.038)
+  }
+  for(const k of both){
+    const x=(dock ? .126 : .307)*k, z=dock ? -1.449 : -.747
+    cyl(rails,ink,x,h*.393,z,.029,h*.733)
+    cyl(rails,wear,x,h*.759+extra*.25,z,.019,h*.319+extra*.5)
+    if(dock)rod(rails,steel,[.272*k,s.h+.43,-1.46],[.272*k,s.h+.43,-1.62],.079)
+  }
+  if(!dock){
+    const pin=tiltPivot(s), p=linkage(s.reach,s.tilt)
+    const y=pin.y+.171, rear=pin.z+.089+s.reach, front=rear-.001*p.span
+    for(const k of both){
+      for(const j of [0,1]){
+        const x=k*(j ? .224 : .186)
+        const arm=rod(g,j?trim:steel,[x,y,j?front:rear],[x,y-.001*p.drop,j?rear:front],.085)
+        arm.scale.x=.024
+        cyl(g,wear,x,y-.0005*p.drop,(front+rear)/2,.029,.03,'x')
+      }
+      box(g,steel,.289*k,y-.362,rear+.085,.064,.78,.174)
+      box(g,dark,.259*k,y-.36,front-.065,.047,.738,.133)
+    }
+  }
+  const high=dock ? 1.219 : .892, low=dock ? .589 : .634, w=dock ? .899 : .876
+  for(const k of both){
+    box(head,ink,k*(w-.034)/2,high*.51,.043,.034,high*.98,.042)
+    box(head,amber,k*(w-.034)/2,high-.184,.02,.018,.078,.005)
+    box(head,dock?trim:red,k*.271,.45,.055,.085,.127,.067)
+  }
+  for(const y of [.122,.461])box(head,steel,0,y,.065,w-.055,.069,.045)
+  for(const y of [low,high-.019])box(head,ink,0,y,.042,w,.034,.042)
+  for(let j=-3;j<=3;j++)box(head,dark,j*.105,(low+high)*.5,.043,.014,high-low-.028,.023)
+}
+
+function livery(root,s) {
+  releaseBatch(root)
+  const d=s.dock
+  const type=sign(d?'4250':'7500','#1c232a','#f7f5ed',3,'900')
+  for(const k of both){
+    const angle=k*pi/2
+    if(d){
+      decal(root,type,k*.528,.787,-1.104,.251,.082,angle)
+      decal(root,logo(),k*.531,.831,-.025,.528,.061,angle).rotateZ(pi/2)
+      const pivot=group(root,...dockPivot.toArray())
+      pivot.quaternion.copy(forkRot(s))
+      decal(pivot,logo(),k*.338,1.261,.005,.745,.085,angle).rotateZ(pi/2)
+    }else{
+      decal(root,type,k*.541,.907,-.423,.178,.056,angle)
+      decal(root,logo(),k*.54,.665,-.151,.433,.049,angle).rotateZ(pi/2)
+      decal(root,logo(),k*.523,2.304,-.202,.51,.058,angle)
+    }
+  }
+  batch(root,false)
+}
+
+function plateArt(ctx,id,s) {
+  const percent=Math.round(s.pack.charge)
+  const tint=percent>50?'#7ff2be':percent>25?'#ffca66':'#ff8263'
+  ctx.fillStyle='#131d25'
+  ctx.fillRect(0,0,640,160)
+  ctx.fillStyle=s.dock?'#f8c161':'#9ae6f9'
+  ctx.fillRect(7,7,281,146)
+  ctx.fillStyle='#101921'
+  ctx.textAlign='center'
+  ctx.font='900 105px Arial'
+  ctx.fillText(id,148,119,252)
+  ctx.fillStyle=tint
+  ctx.font='bold 78px Arial'
+  ctx.fillText(percent+'%',462,83)
+  ctx.fillStyle='#455464'
+  ctx.fillRect(317,107,290,28)
+  ctx.fillStyle=tint
+  ctx.fillRect(317,107,2.9*percent,28)
+}
+
+// Unit tags are fitted to the guard and power unit so they are visible
+// from either flank and the step. A fourth faces the forks.
+function identification(root) {
+  const panel=texture(640,160,()=>{})
+  const surface=new T.MeshBasicMaterial({map:panel})
+  return (id,s)=>{
+    plateArt(panel.image.getContext('2d'),id,s)
+    panel.needsUpdate=true
+    releaseBatch(root)
+    const d=s.dock, y=d ? 2.18 : 2.281
+    const mount=group(root)
+    for(const k of both) {
+      const x=(d ? .53 : .54)*k, z=d ? -.645 : -.382
+      box(mount,ink,x,1.015,z,.01,.102,.404)
+      decal(root,surface,x+.006*k,1.015,z,.395,.099,k*pi/2)
+    }
+    box(mount,ink,0,y,d ? .187 : .344,.466,.122,.016)
+    decal(root,surface,0,y,d ? .196 : .353,.457,.114)
+    const head=group(root)
+    head.position.copy(face(s))
+    head.quaternion.copy(forkRot(s))
+    // The unit display sits within the frame, behind the bearing surface.
+    if(!s.load){
+      const height=d ? 1.143 : .82
+      box(head,ink,0,height,.018,.45,.108,.026)
+      decal(head,surface,0,height,.004,.432,.108,pi)
+    }
+    batch(root,false)
+  }
+}
+
+class Standby {
+  constructor(parent) {
+    this.node=group(parent)
+    this.root=group(this.node)
+    this.tag=identification(group(this.root))
+    this.body=group(this.root)
+    this.frame=group(this.body)
+    this.livery=group(this.body)
+    this.head=group(this.body)
+    this.bend=forkMeshes(this.head)
+    this.paint=forkFinish(this.head.children.slice())
+    this.grip=makeGripper(this.head)
+    this.load=group(this.head)
+    this.shade=decal(this.node,radial(),0,0,0,2.05,2.92,0,-pi/2)
+    this.under=decal(this.node,this.shade.material.clone(),0,0,0,1.96,2.08,0,-pi/2)
+  }
+  park({id,sim:s}){
+    this.sim=s
+    this.root.name=id+' · '+s.spec.name
+    this.root.position.copy(s.o)
+    this.root.quaternion.copy(s.q)
+    this.tag(id,s)
+    livery(this.livery,s)
+    // All paint and steel below are baked to one owned, disposable mesh.
+    for(const m of this.frame.children){
+      if(m.isMesh){m.geometry.dispose();m.material.dispose()}
+    }
+    const frame=this.frame
+    frame.clear()
+    if(s.dock)dockBody(frame,s)
+    else reachBody(frame,s)
+    operatorBay(frame,s.dock)
+    this.head.position.copy(face(s))
+    this.head.quaternion.copy(forkRot(s))
+    const pose=group(frame)
+    pose.position.copy(this.head.position)
+    pose.quaternion.copy(this.head.quaternion)
+    mast(frame,s,pose)
+    bakeTrim(frame)
+    this.bend(s.flex)
+    this.paint(s.dock)
+    this.grip(s)
+    releaseBatch(this.load)
+    this.load.visible=!!s.load
+    if(s.load){
+      cargo(this.load,{...s.load,x:0,y:0,z:0,yaw:0},true)
+      batch(this.load)
+      if(s.load.kind==='ibc') updateTankArt(this.load,s.load)
+      this.load.position.copy(pocketBase(s.flex))
+      this.load.quaternion.copy(s.flex.deck)
+    }
+    const blob=(m,p,a)=>{
+      m.position.set(p.x,floorHeight(s,p.x,p.z)+.009,p.z)
+      m.rotation.y=s.yaw()
+      m.material.opacity=a
+    }
+    blob(this.shade,s.world(new T.Vector3(0,0,s.dock ? -.672 : -.48)),s.tip ? 0 : .76)
+    if(s.load)blob(this.under,s.world(this.load.position.clone().applyQuaternion(this.head.quaternion).add(face(s))),Math.max(0,.62-s.h*.29))
+  }
+}
+
+export class ParkedArt {
+  constructor(scene,vehicle=null) {
+    this.root=group(scene)
+    this.root.name='Parked fleet'
+    this.vehicle=vehicle
+    this.bays=[]
+    this.forward=new T.Vector3()
+  }
+  update(units,active,eye,camera=null) {
+    // The machine next to the walker gets the live controls and hardware.
+    // Keep the current selection at the midpoint between two cabs.
+    let closest=null, best=3.9
+    if(!active&&this.vehicle){
+      if(camera)camera.getWorldDirection(this.forward)
+      const f=this.forward
+      for(const unit of units){
+        const s=unit.sim
+        // Rank the cab midpoint. Prefer a visible machine over one that
+        // is slightly closer but behind the operator in the next stall.
+        const depth=s.dock ? .69 : .48, yaw=s.yaw()
+        const dx=s.o.x-eye.x-Math.sin(yaw)*depth, dz=s.o.z-eye.z-Math.cos(yaw)*depth
+        const d=Math.hypot(dx,dz)
+        const bias=camera?1.36*(1-(dx*f.x+dz*f.z)/Math.max(.01,d)):0
+        const distance=d+bias-(this.close===unit ? .22:0)
+        if(distance<best){best=distance;closest=unit}
+      }
+    }
+    for(let i=0;i<units.length;i++){
+      const unit=units[i]
+      const slot=this.bays[i]??=new Standby(this.root)
+      slot.node.visible=unit!==active
+      if(!slot.node.visible){
+        slot.sim=null
+        continue
+      }
+      if(slot.sim!==unit.sim)slot.park(unit)
+      slot.body.visible=slot.shade.visible=unit!==closest
+      slot.under.visible=unit!==closest&&!!unit.sim.load
+    }
+    for(let i=units.length;i<this.bays.length;i++)this.bays[i].node.visible=false
+    const truck=this.vehicle
+    if(!truck)return
+    if(!active){
+      truck.g.visible=truck.shadow.visible=!!closest
+      truck.pshadow.visible=!!closest?.sim.load
+      if(closest&&closest!==this.close){
+        truck.deck.preview=truck.deck.videoFillsScreen=false
+        truck.update(closest.sim)
+        truck.inspection.visible=false
+        truck.load.visible=!!closest.sim.load
+      }
+    }else{
+      // View.draw already chose pshadow, load and inspection visibility.
+      truck.g.visible=truck.shadow.visible=true
+    }
+    this.close=closest
+  }
+}

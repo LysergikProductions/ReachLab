@@ -1,19 +1,37 @@
-# ReachLab
+# ReachLab 2.7.1
 
 Drive a reach truck in a narrow aisle, place a pallet on a rack or unload a trailer with a Dockstocker. ReachLab is a 3D forklift simulator that runs offline in a desktop browser. The instruments show how steering, lift height and load position change the forces on the truck.
 
-[**Download ReachLab 2.6.5**](https://github.com/LysergikProductions/ReachLab/raw/refs/heads/main/ReachLab.html) · [Feature guide](features.md) · [Technical reference](REFERENCE.md) · [Screenshots](screenshots/)
+[**Download ReachLab 2.7.1**](https://github.com/LysergikProductions/ReachLab/raw/refs/heads/main/ReachLab.html) · [Feature guide](features.md) · [Technical reference](REFERENCE.md) · [Cab and vehicle screenshots from 2.6](screenshots/)
 
-![ReachWorks 7500 extending a pallet of cartons onto a rack in the warehouse](screenshots/reach-at-rack.jpg)
+## Try the two-deep lanes
+
+Press **O → Pushback → Start run**. The 7500 starts opposite Dock 09 with a 1,100 kg pallet. A 900 kg pallet is already on the centre cart. Press **F4** to see the lane from the side and **2** for an outside view. Watch the four wheel contacts as the cart climbs the rails. Set the front pallet on the fixed rails, then retrieve it and watch the rear load roll back.
+
+All twelve doors have three levels of three lanes. The lowered 4250 fits under the first beam. The 7500 hits it even with its mast fully retracted. The [feature guide](features.md#load-a-pushback-lane) walks through placement and retrieval.
+
+## From the trailer to the top beam
+
+1. In **O → Trailer → Start run**, take the 4250 into the trailer at Dock 02. Bring a pallet onto the receiving floor. Lower it fully and back the forks clear.
+2. Park near the green battery bays by Dock 03. Hold **Space** until stopped and press **Tab** to step out.
+3. Walk to the rear step of **R-02** or **R-03**. Press **Tab** when the boarding prompt appears. The truck opens in Cab view.
+4. Return to your pallet in the 7500 and choose an empty rack position. **F2** shows the 15 aisles, cross aisle and parked fleet.
+
+The trailer, stock, truck positions and batteries stay in the same run. Applying a new Setup or restarting resets the warehouse. The earlier 2.6 truck screenshots below illustrate the vehicle controls. The building and fleet have changed.
 
 ## Start driving
 
-1. Save [ReachLab.html](ReachLab.html) to your computer. If you see source code, use **Download raw file** on the GitHub file page.
+1. Save [ReachLab.html](ReachLab.html) to your computer. The versioned standalone file works the same way.
 2. Open the saved HTML in Chrome or Edge with WebGL 2 enabled. The models, warehouse, audio and fonts are included.
 3. The **4250 Dockstocker** starts with bare forks. Press **O** for Setup to choose the **7500 reach truck**, a load and a starting scene. Select **Start run**.
 
 | Action | Controls |
 | --- | --- |
+| Step out or board at the rear cab step | Tab |
+| Walk in first person or quicken the pace | W A S D · hold Shift for brisk walking |
+| Look around on foot | Mouse · drag or use arrow keys · Esc releases the pointer |
+| Show the floor plan and fleet batteries | F2 |
+| Show the nearest pushback lane from the side | F4 |
 | Travel forks first or power unit first | W / S |
 | Steer or centre the steering | A / D · F to centre |
 | Brake by releasing the simulated deadman pedal | Space |
@@ -25,7 +43,7 @@ Drive a reach truck in a narrow aisle, place a pallet on a rack or unload a trai
 | Pause or step forward | P · period |
 | Open help or restart the run | H · Backspace |
 
-## Two trucks, two steering systems
+## Two truck models and their steering systems
 
 | 7500 single reach | 4250 Dockstocker |
 | --- | --- |

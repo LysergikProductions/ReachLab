@@ -1,6 +1,41 @@
 # ReachLab feature guide
 
-[Start driving](readme.md) · [Technical reference](REFERENCE.md) · [Full-size screenshots](screenshots/)
+[Start driving](readme.md) · [Technical reference](REFERENCE.md) · [Vehicle screenshots from 2.6](screenshots/)
+
+## Work across the warehouse
+
+Every run begins in the chosen truck. Twelve numbered doors face a wide receiving floor. Aisles **A through O** run 58 m from end to end, with a 5.8 m cross aisle halfway along. Each side has 18 bays with two pallet positions across. Four beam heights plus the floor give 5,400 nominal positions. The top beams are 6.88 m above the floor.
+
+In **Trailer**, Dock 02 has a loaded dry van and the other doors stay closed. Stage freight on the slab with the 4250, change cabs and put it away with the 7500. Opening a fresh run in Setup clears the previous run.
+
+### Change cabs
+
+Hold **Space** to stop. Press **Tab** to step off. If the cab step is blocked, move the truck clear. Lower any loose, partly supported freight first. **W A S D** walks at 1.45 m/s. Holding **Shift** increases that to 2.25 m/s. Move the mouse to look, or use drag or the arrow keys. **Esc** releases the mouse. On foot the view stays in first person.
+
+Walk to the rear step of another truck. Its ID, model and battery readings appear when the step is within reach. Press **Tab** to board. **F2** shows the warehouse and the distance to each truck. White marks your position. Amber units are Dockstockers and teal units are reach trucks.
+
+| Unit | Model | Default charge | Battery health |
+| --- | --- | ---: | ---: |
+| D-01 or R-01 | Starting truck | Setup | Setup |
+| R-02 | 7500 | 91% | 96% |
+| R-03 | 7500 | 44% | 71% |
+| D-04 | 4250 | 69% | 85% |
+| D-05 | 4250 | 24% | 59% |
+
+The four spares start at the battery bays near Dock 03. A spare value close to your configured starting value is reduced by three percentage points so the gauges stay distinct. Battery health affects usable capacity and voltage under load. The chargers are scenery. Parked trucks retain their remaining charge. Mechanical wear is outside this version.
+
+## Load a pushback lane
+
+Open **O → Pushback → Start run** for the 7500 at **09-1-C**. The lane label gives the door, level and left, centre or right position seen from receiving. **F4** toggles a side view of the closest lane at fork height. **2** shows the whole truck and **4** puts the camera at the forks.
+
+1. **Follow the first load.** The 900 kg pallet sits on a cart with a small centre lip at the aisle end. Move your 1,100 kg pallet forward to push the first load uphill. In this preset, the forks start extended with 1.6° of upward tilt.
+2. **Watch Travel.** In the default keyboard setup, hold **Shift + W** and brake with **Space** at about 790 mm. Let the cart coast and settle. Use progressively shorter taps of **Shift + W** until travel settles near 1,200 mm. The cart has 1,208 mm of travel. Striking the rear stop can move the load relative to the cart.
+3. **Seat the second pallet.** Use **Shift + ↓** to lower to about 3.45 m on the lift display. The front pallet rests on the two fixed rails. Its aisle edge must clear both short stops. Check the load reading before retracting with **Q**. Back clear with **Shift + S**.
+4. **Retrieve the front pallet.** Extend with **E**, re-enter the pockets and lift just clear of both stops. In this exercise the indicated lift height is about 3.59 m. Back away slowly. Watch the rear pallet follow on its original cart until the buffers catch it.
+
+For an empty lane, place the first pallet directly on the cart. The centre lip retains its lower edge. To practise retrieval alone, set the carried mass to zero in the Pushback setup and adjust the fork height to the pallet pockets.
+
+**F4** shows how many rollers carry weight. One end may lift while the other stays on the rails. The two retaining tabs can fail independently. A detached cart can hit the rack, land on the forks or fall to the floor, where it remains an obstacle. Changing trucks preserves its state. **Backspace** restores the starting scene.
 
 ## Pick a starting scene
 
@@ -11,6 +46,7 @@ Press **O** to open Setup. The scene sets the initial position, load and task. R
 | Open floor | Start empty or select a pallet mass. Compare coasting, braking and reversing direction. |
 | Pickup | Line up with a floor pallet. Change insertion depth to see which part of the load the forks support. |
 | Rack | Start above a beam with the 7500. Lower the pallet, watch the scale unload and retract with Q. |
+| Pushback | Put away a second pallet on the fixed rails and retrieve it to let the rear load return. |
 | Aisle | Check steering clearance from the cab, then switch to Overhead to see the path of the rear end. |
 | Trailer | Use the 4250 at Dock 02. Remove pallets and observe bed height and pitch as cargo leaves the trailer. |
 | Dock | Toggle snow on the dock plates. Compare individual tread speeds and wetness with ground speed. |
@@ -29,7 +65,7 @@ Press **O** to open Setup. The scene sets the initial position, load and task. R
 
 **Count the turns.** In Cab, hold **Shift + A** until LOCK appears. Reverse to **Shift + D** and count the spinner passes. The 7500 uses the six-turn count observed at slow speed for all steering rates. The yellow dot tracks the wheel angle. The reach truck’s lock-to-lock turns and the Dockstocker’s steering ratio are saved separately.
 
-**Try a tight turn.** Watch **Ground** at the far left of the driving panel. With travel limits enabled, the 4250 changes the cap to 8 km/h from 20° and 4 km/h from 50°, in either direction. Each change takes one simulated second. These are adjustable estimates in **Setup → Steering speed limits**. The height limit can reduce speed further.
+**Try a tight turn.** Watch **Ground** at the far left of the driving panel. With travel limits enabled, the 4250 changes the cap to 8 km/h from 18° and 4 km/h from 50°, in either direction. Each change takes 1.5 simulated seconds. These are adjustable estimates in **Setup → Steering speed limits**. The height limit can reduce speed further.
 
 ![4250 steering motor, sprocket, chain and rear tyres in inspection mode](screenshots/dockstocker-steering.jpg)
 

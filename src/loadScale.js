@@ -43,6 +43,8 @@ function supportPaths(s, contacts) {
     if (!c.pair || !c.normal.p) continue
     const j = vertical(c)
     const a = nodes.get(c.normal.a), b = nodes.get(c.normal.b)
+    // Cart against steel or truck. Cargo resting on a cart is counted as externally supported.
+    if (!a && !c.stock) continue
     if (c.stock) {
       if (c.kind === 'load' && s.jaws && j < 0) {
         // A stack rides through the lower drum. Its support can still

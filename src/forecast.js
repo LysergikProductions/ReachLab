@@ -1,3 +1,4 @@
+import {packPush, unpackPush} from './pushback.js'
 import { trailerWorld } from './trailerWorld.js'
 import { floorHeight } from './dockSurface.js'
 // A separate world on the same time step. Display 0.50 s even when the
@@ -37,11 +38,12 @@ export function branch(s) {
   // individually puts the forecast world in slow dictionary mode on V8.
   const b = { __proto__: Sim.prototype, ...s }
   for (const k of Object.keys(s)) if (s[k]?.clone) b[k] = s[k].clone()
+  b.push=unpackPush(packPush(s))
   b.cfg = { ...s.cfg }
   b.rpmSamples = s.rpmSamples.slice()
   if (s.dockBed) {
     b.dockBed = { ...s.dockBed }
-    b.fixed = trailerWorld(b.dockBed)
+    b.fixed = (s.parked || []).concat(trailerWorld(b.dockBed))
   }
   b.pack = { ...s.pack }
   b.jaws = s.jaws ? { ...s.jaws } : null

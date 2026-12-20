@@ -1,6 +1,63 @@
-# ReachLab 2.6.5 technical reference
+# ReachLab 2.7.1 technical reference
 
 Open **ReachLab.html** in desktop Chrome or Edge. See the [feature guide](features.md) for a tour of the controls. The simulator starts in the empty ReachWorks 4250-C40TT Dockstocker, in Cab view with the forks at 170 mm. The 7500-R45TT reach truck is available in **Setup** with **O**. Both trucks, the warehouse, the audio and the controls run offline. The static model references remain at 2.6.4 for the 4250 and 2.6.2 for the 7500. Live video, instrument logic and camera controls run in the HTML.
+
+## Shared warehouse and fleet
+
+The slab measures 100 × 101 m. The twelve dock centres are 7 m apart. Each door measures 2.550 × 2.840 m. These openings are 53 mm wider and 46 mm higher than the modelled dry van aperture of 2.497 × 2.794 m. The latter is consistent with the swing-door trailer in the [Premier Trailer Leasing dry van specifications](https://info.premiertrailerleasing.com/hubfs/Dry%20Van%20Specs-1.pdf?hsLang=en). The building dimensions, bay layout, stock mix, walking speeds and battery assignments are design choices. Only Dock 02 opens for the Trailer scenario.
+
+Each of the 15 aisle centrelines has two banks of 9 bays on each side. The clear width between opposing frames is 3.51 m. The floor and beams at 1.72, 3.44, 5.16 and 6.88 m provide 5,400 nominal positions. The aisle banks start with 517 rack pallets from a fixed seed. A 5.8 m centre cross aisle splits the runs. The starts, worker and main physics loop use the same rack geometry and stock identities.
+
+| Subsystem | Source files in src |
+| --- | --- |
+| Geometry, dock apertures, fixtures and stock | spec.js, geometry.js, warehouseArt.js, depot.js, dockPlates.js, trailerWorld.js |
+| Cab changes, parked vehicles and battery bays | fleet.js, parked.js, chargerArt.js, battery.js |
+| Walking, view and footsteps | walking.js, main.js, view.js, sound.js |
+| Map, unit IDs and boarding prompt | wayfinding.js, fleet.css, template.html |
+| Freight, suspension, prediction | stock.js, shipment.js, suspension.js, forecast.js, snapshot.js |
+
+Each parked truck keeps its own pose, controls, attached load and battery. The operator's travel and hydraulic commands are cleared on exit. Parked trucks act as fixed obstacles. A collision cannot push them or knock a load off their forks. Parked packs neither drain nor recharge. A shared inventory and trailer suspension carry over between operators. While on foot, loose loads can settle and the trailer can move. The walking model uses a 0.22 m radius, 1.72 m standing clearance and a 1.59 m eye height. No wear, looseness or lubrication changes are applied.
+
+### Reproduce the checks
+
+Run `npm test` for the [full suite](verification/tests.log). The [handoff test](test/handoff.test.js) unloads the first salt pallet via a snowy plate, drives away, walks to R-02, boards, retrieves that pallet and places it on the top beam of aisle A at 60, 120 and 240 TPS. This route uses the control inputs and checks pallet identity and receipt counts across the change. The [fleet checks](test/fleet.test.js) cover distinct battery readings, cab changes, parked collisions, pallet pockets and prediction. The [walking checks](test/walking.test.js) cover pace, clearance and access.
+
+Run `python qa/fleet-browser.py` after building and installing Playwright for Python and Chromium. Set `CHROMIUM` for a custom browser executable, `SOFTWARE_GL=1` to use SwiftShader or `LOW=1` for low graphics. The check drives the local HTML with a controlled animation clock and exercises the initial cab, trailer, map, walk, boarding, camera change, re-entry and restart. It does not measure real-time frame rates. Use `python qa/walking-pointer.py` to check the transition from captured mouse travel into first-person look, the guide and re-entry.
+
+## Over-door pushback racking
+
+Each of the 12 door bays has three lanes on three levels. Each lane has one cart and a fixed front position, for 108 carts and 216 nominal pallet positions in addition to the aisle stock. Lane 09-1-L starts occupied. The Pushback scenario also seeds 09-1-C with an ordinary 900 kg load. Both use the same stock bodies, wheel contacts and fork solver as the other lanes.
+
+The reference design is the [3D Storage Systems two-deep handbook](https://www.3dstoragesystems.com/wp-content/uploads/2023/02/3DStorageSystems_Dynamic-Storage-product-specifications-handbook-2deep-pushback.pdf). Its drawings show the low-profile cart, steel wheels, rail attachments and lift-out protection. The manufacturer's [components and photographs](https://www.3dstoragesystems.com/pushback-racking-features-and-benefits/) distinguish the centre stop, end buffers and safety tabs. The simulated layout combines these references with a three-level dock layout. The exact manufacturer and dimensions of the installation are unknown.
+
+| Quantity | Model value | Basis |
+| --- | ---: | --- |
+| Rail gradient | 1 in 32, about 1.79° | Handbook recommendation |
+| Rail centres | 812.8 mm | Handbook |
+| Cart width / deck height above beam | 898.525 / 122.2375 mm | Converted drawing dimensions |
+| Front beam undersides | 3.14, 5.01 and 6.88 m | Layout estimates |
+| Lane spacing / track length | 1,400 / 2,489.2 mm | Model layout |
+| Travel / rise over travel | 1,208 / 37.7 mm | Fitted to the simulator's 1,200 mm pallets |
+| Cart mass / wheel spacing along rail | 68 kg / 990 mm | Estimates |
+| Running diameter / flange diameter | 50.8 / 63.5 mm | Estimates |
+| Side play per side / vertical tab gap | 3.97 / 4 mm | Estimates |
+| Cart centre lip / fixed stop projection | 19.05 / 25.4 mm | Estimated above each bearing surface |
+| Uplift threshold per tab | 4.5 kN | Assumed failure rule for the simulation only |
+
+**Clearance.** The front beam spans the whole door. Truck contacts use the mast stages, backrest, guard and carried load. The 4250 has a 2.108 m collapsed mast and a taller overhead guard. The 7500 has a 3.327 m collapsed mast, 187 mm above the first beam underside. The 4250 can drive into Dock 02 with low forks. Raising the backrest or mast far enough blocks entry. The door and trailer retain their own lower clearances.
+
+**Roll and retention.** The solver applies gravity to a rigid cart and solves individual normal and lateral contacts. A rolling coefficient of 0.00875 plus the grade gives about 4% of gross weight as the steady uphill force, consistent with the [manufacturer's guide to push force](https://www.3dstoragesystems.com/pushback-racking-faqs/). The free return acceleration is about 0.221 m/s². Wheel spin follows cart speed on contact and decays after lift-off. The first pallet bears on the moving frame. The centre lip catches its bottom edge. The next pallet bears on the two fixed rails behind the two front stops. When an occupied lane settles the bodies sleep together to prevent numerical creep. Contact wakes the group again.
+
+**Loss of support.** Each tab engages only where it overlaps a fixed angle. The normal impulse per tick divided by elapsed time sets its load. When that exceeds the assumed threshold, the tab ceases to restrain uplift. Wheel support can be partial. When both flange guidance and retention are lost, the free cart keeps its linear and angular momentum. Its members, wheel envelopes and intact tabs can collide with the rack, forks, cargo and floor. Its pose persists through cab changes and worker snapshots. Rack steel stays rigid. The simulation approximates the off-track wheels with oriented collision boxes and omits bearing inertia, weld deformation, fatigue and progressive steel failure. Dimensions and contact tolerances describe this model only.
+
+**Verification.** The [putaway cycle](test/putaway.test.js) checks the four runner corners, full withdrawal and retrieval, pallet identities and loaded return. [Rail checks](test/rail.test.js) compare return with the analytic trajectory and distinguish a lip catch from lift-clear. [Cart checks](test/pushback.test.js) cover all 108 lanes, partial support, falling, ground contact, a prediction snapshot and a cab change. [Underpass checks](test/dockClearance.test.js) include a loaded exit, raised-carriage and mast strikes, and a full-speed approach on dry concrete and snow. All four groups run the dynamic scenarios at 60, 120 and 240 TPS. Run `python qa/pushback-browser.py` to check the offline preset, cameras and side view in Chromium.
+
+| Subsystem | Files in src |
+| --- | --- |
+| Layout, hardware dimensions and fixed collision shapes | pushSpec.js, geometry.js |
+| Moving carts, contacts and resting state | pushback.js, physics.js, stock.js |
+| Frames, lane labels, wheel assemblies and tabs | pushFrame.js, pushArt.js, depot.js |
+| F4 lane view, presets and controls | pushReadout.js, settings.js, main.js |
 
 ## Steering wheels and stops
 
@@ -38,11 +95,11 @@ The 4250 reads the actual rear wheel angle and the **Ground** value at the far l
 
 | Wheel angle either way | Default ground speed cap |
 | --- | ---: |
-| Below 20° | 12.9 km/h |
-| From 20° to below 50° | 8.0 km/h |
+| Below 18° | 12.9 km/h |
+| From 18° to below 50° | 8.0 km/h |
 | 50° and above | 4.0 km/h |
 
-The two angles and reduced speeds are simulator estimates. Change them in **Setup → Steering speed limits**. Each crossing starts a one-second eased transition from the current limit, including when straightening or reversing a turn before the last transition ends. The lower of the height and steering limits applies in both travel directions. The drive and tyre model still determines actual acceleration and braking, so brief overshoot and small speed differences can occur. Turning off **Travel limits by height and steering** disables both limits for experiments. The 7500 retains its own travel controls.
+The two angles and reduced speeds are simulator estimates. Change them in **Setup → Steering speed limits**. Each crossing starts a 1.5-second eased transition from the current limit, including when straightening or reversing a turn before the last transition ends. The lower of the height and steering limits applies in both travel directions. The drive and tyre model still determines actual acceleration and braking, so brief overshoot and small speed differences can occur. Turning off **Travel limits by height and steering** disables both limits for experiments. The 7500 retains its own travel controls.
 
 ## Cab and joystick
 
@@ -158,7 +215,7 @@ node qa/sight-motion.mjs
 node qa/sight-motion.mjs --down
 ```
 
-The build writes offline HTML launchers for 60, 120 and 240 physics ticks per second. ReachLab.html and the distributed ReachLab-2.6.5.html are copies of the 240 TPS build. The audio and model data, fonts and renderer are packaged into each launcher.
+The build writes offline HTML launchers for 60, 120 and 240 physics ticks per second. ReachLab.html and the distributed ReachLab-2.7.1.html are copies of the 240 TPS build. The audio and model data, fonts and renderer are packaged into each launcher.
 
 The browser check and both static exports also use Python Playwright and Chromium. Run the following from the source root. Set the CHROMIUM environment variable if you use a system browser for the check. Pass the same executable path as an optional argument to the export script.
 
@@ -180,7 +237,7 @@ The two display checks drive each truck in both directions through the cutoff, l
 
 The [ascent](verification/sight-motion.log) and [round trip](verification/sight-cycle.log) checks use the live hydraulic model, both truck meshes and the local sight solver. They sample an open aisle at 60 frames per second, 1280 × 800, 77° and normal zoom, with bare forks and a 1,100 kg pallet. The highest measured eye acceleration across the four ascents fell from 34.12 m/s² in the [2.6.3 baseline](verification/sight-baseline-2.6.3.log) to 0.84 m/s². The entire display glass projected inside the camera frame during all four ascents. Projection alone cannot detect occlusion. Separate ray checks count visible targets, and browser checks exercise the rendered cab with the HUD.
 
-See the [ground-speed measurements](verification/4250-ground-speed.log) for 48 runs at three physics rates. Each holds a fixed angle for 1.1 seconds before 3.6 seconds of drive. The verification folder includes the [2.6.5 suite](verification/tests.log) and [browser steering checks](verification/steering-browser.log) along with the 2.6.4 display checks and 4250 export reports. Earlier geometry and browser checks remain as references. The optional browser comparison uses an older F6 reference file. To run that comparison, install playwright-core with `npm install --no-save --package-lock=false playwright-core`, set CHROMIUM to a local browser executable and run `node qa/check.mjs`. The baseline directory holds inherited physics notes.
+See the [ground-speed measurements](verification/4250-ground-speed.log) for 60 runs at three physics rates. Each holds a fixed angle for 1.6 seconds before 3.6 seconds of drive. The verification folder includes the [2.6.5 suite](verification/tests-2.6.5.log) and [browser steering checks](verification/steering-browser.log) along with the 2.6.4 display checks and 4250 export reports. Earlier geometry and browser checks remain as references. The optional browser comparison uses an older F6 reference file. To run that comparison, install playwright-core with `npm install --no-save --package-lock=false playwright-core`, set CHROMIUM to a local browser executable and run `node qa/check.mjs`. The baseline directory holds inherited physics notes.
 
 ## 7500 source map
 

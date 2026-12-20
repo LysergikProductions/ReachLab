@@ -1,3 +1,4 @@
+import {addPushFixtures} from './pushSpec.js'
 import { heelRise } from './pivot.js'
 import { floorHeight, joint } from './dockSurface.js'
 import { van } from './shipment.js'
@@ -82,6 +83,7 @@ export function obb(o, q, w, h, d, kind) {
   }
 }
 export const fixed = depot.solid.map((b) => obb(new V(b.x, b.y, b.z), q0, b.w, b.h, b.d, b.kind))
+addPushFixtures(obb, fixed)
 // Cache ordered conservative candidates for each 2 m square. The whole
 // square and the query's full half-extent fit inside the search rectangle.
 // Allow for the small horizontal sweep of pitched trailer walls and roof.
@@ -89,9 +91,9 @@ const fixtureGrids = new WeakMap()
 export function fixedNear(s, x, z, halfX, halfZ) {
   const list = s.fixed || fixed
   const radius = Math.ceil(Math.max(halfX, halfZ))
-  if (radius > 6 || Math.abs(x) > 64 || Math.abs(z) > 64) return list
+  if (radius > 6 || Math.abs(x) > 120 || Math.abs(z) > 120) return list
   const ix = Math.floor(x / 2), iz = Math.floor(z / 2)
-  const key = (radius * 80 + ix + 32) * 80 + iz + 32
+  const key = (radius * 128 + ix + 64) * 128 + iz + 64
   let grid = fixtureGrids.get(list)
   if (!grid) fixtureGrids.set(list, grid = new Map())
   let subset = grid.get(key)
@@ -542,6 +544,10 @@ export function nearby(s) {
       : 3.75 + (s.flex.extended && s.load ? 0.77 : 0)) + Math.hypot(s.q.x, s.q.z) * 21
   for (const b of fixedNear(s,x,z,range,range))
     if (Math.abs(b.o.x - x) < range + b.a && Math.abs(b.o.z - z) < range + b.c) things.push(b)
+  if(s.push && (x< -9 || s.pushRevision)){
+    for(const c of s.push)if(Math.abs(c.o.x-x)<range+.85 && Math.abs(c.o.z-z)<range+.85)
+      for(const b of c.boxes) if(Math.abs(b.o.x-x)<range+b.a && Math.abs(b.o.z-z)<range+b.c)things.push(b)
+  }
   for (const b of s.stock)
     if (Math.abs(b.o.x - x) < range + 1 && Math.abs(b.o.z - z) < range + 1) things.push(b)
   return things

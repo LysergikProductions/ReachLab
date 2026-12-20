@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Reach Lab 2.6.5 • ReachWorks 7500 &amp; 4250</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Reach Lab 2.7.1 • ReachWorks 7500 &amp; 4250</title>
 <style>/*CSS*/</style></head>
 <body>
 <section id="boot" role="status" aria-live="polite">
- <div><b>REACH<span>LAB</span> <small>2.6.5</small></b>
+ <div><b>REACH<span>LAB</span> <small>2.7.1</small></b>
  <h1 id="bootStep">Opening the simulator…</h1>
  <p id="bootHelp">If this screen stays here, download the HTML file and open it in desktop Chrome or Edge.</p>
  <noscript>JavaScript is disabled in this window.</noscript>
@@ -230,8 +230,24 @@
 <footer>
  <div><span id="travelKeys"><kbd>W</kbd> <kbd>S</kbd> Travel</span><span id="leverKeys" hidden><kbd>J</kbd> Mouse Y</span></div><div><kbd>A</kbd><kbd>D</kbd> Steer</div><div><kbd>↑</kbd><kbd>↓</kbd> Lift</div><div id="reachKeys"><kbd>E</kbd><kbd>Q</kbd> <span id="reachAction">Reach</span></div><div><kbd>←</kbd><kbd>→</kbd> Shift</div><div><kbd>Z</kbd><kbd>X</kbd> Tilt</div><div><kbd>Space</kbd> Brake</div><div><kbd>Shift</kbd> Fine</div>
  <button id="horn" aria-label="Hold horn" title="Hold B or press and hold here"><kbd>B</kbd>Horn</button>
+ <button id="changeCab" aria-keyshortcuts="Tab" title="Stop and step out of the truck (Tab)"><kbd>Tab</kbd>Exit cab</button>
+ <button id="planToggle" aria-keyshortcuts="F2" title="Warehouse map and fleet (F2)"><kbd>F2</kbd>Map</button>
  <button id="keys" data-ico="keyboard">Controls</button>
 </footer>
+<section id="footGuide" class="panel" aria-label="Walking directions"><svg id="bearing" viewBox="0 0 24 24" fill="currentColor"><path d="M12 1 21 22 12 17 3 22Z"/></svg><b id="baysRange">Battery bays</b><span id="footSpeed"></span></section>
+<div id="fleetMap" hidden>
+ <div class="head"><button id="planSize">Warehouse <small>F2</small></button><button id="planClose" title="Close map" aria-label="Close map">×</button></div>
+ <canvas id="floorPlan" width="800" height="740" aria-label="Live warehouse map with dock numbers, aisles and truck locations"></canvas>
+ <section id="roster"><div><span>Unit</span><span>Model</span><span>Charge</span><span>Health</span><span>Away</span></div>
+ <section id="unitRows"><div><b></b><span></span><span></span><span></span><span></span></div><div><b></b><span></span><span></span><span></span><span></span></div><div><b></b><span></span><span></span><span></span><span></span></div><div><b></b><span></span><span></span><span></span><span></span></div><div><b></b><span></span><span></span><span></span><span></span></div></section>
+ <p>White marks your position. Teal trucks are reaches, amber trucks are Dockstockers. Approach the cab step and press Tab to board.</p></section>
+</div>
+<button id="boardPrompt" hidden aria-live="polite"><kbd>Tab</kbd><strong>Board</strong><span><b id="boardId"></b><small id="boardPack"></small></span></button>
+<div id="walkKeys">
+ <span><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> Walk</span><span><kbd>Shift</kbd> Brisk walk</span>
+ <span id="lookHint">Click or drag to look</span><span class="optional">Arrow keys to look</span>
+ <button id="walkBoard"><kbd>Tab</kbd> Board</button><button id="walkMap"><kbd>F2</kbd> Map</button>
+</div>
 <dialog id="config">
  <div class="dtitle"><div><small id="setupModel">REACHWORKS 7500-R45TT</small><h1>Run setup</h1></div><button class="exit" data-ico="close" aria-label="Close"></button></div>
  <div class="body">
@@ -269,7 +285,7 @@
    <button type="button" id="dockStart" title="Select the Dock starting position"><span id="dockAction">Use Dock start</span><span aria-hidden="true">→</span></button>
  </div>
  <div class="tabs" id="scenes">
- <button data-loc="mixed">Receiving</button><button data-loc="open">Open floor</button><button data-loc="pick">Pickup</button><button data-loc="tip">Tip test</button><button data-loc="rack">Rack</button><button data-loc="aisle">Aisle</button><button data-loc="dock">Dock</button>
+ <button data-loc="mixed">Receiving</button><button data-loc="open">Open floor</button><button data-loc="pick">Pickup</button><button data-loc="tip">Tip test</button><button data-loc="rack">Rack</button><button type="button" data-loc="pushback" title="Two-deep rack above Dock 09 · 7500 with a pallet">Pushback</button><button data-loc="aisle">Aisle</button><button data-loc="dock">Dock</button>
  <button data-loc="trailer" type="button" title="Unload 24 pallets of fine salt at Dock 02"><svg viewBox="0 0 24 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 2h22v10H1zM5 12v4M3 16h4"/><circle cx="14" cy="14.5" r="2.1"/><circle cx="20" cy="14.5" r="2.1"/></svg><span>Trailer</span></button>
  <button data-loc="drain">Drain</button><button data-loc="push">Push test</button><button data-loc="turn">Turn test</button>
  </div>
@@ -450,7 +466,7 @@
     </tbody>
    </table>
    <div>
-    <strong>Ground speed · 1 s transition</strong>
+    <strong>Ground speed · 1.5 s transition</strong>
     <p>Rear wheel angle sets the cap for both travel directions. The same settings apply to left and right turns. Defaults are estimates.</p>
     <button type="button" id="turnReset">Reset limits</button>
    </div>
@@ -536,6 +552,10 @@
  <div class="body">
  <div class="tabs" id="chapters"><button class="active" data-page="controls">Controls</button><button data-page="handling">Pallets</button><button data-page="readings">Readouts</button><button data-page="soundPage">Sound</button><button data-page="model">Model limits</button></div>
  <div class="page" id="controls">
+ <h3>Walking and changing trucks</h3>
+ <p>Stop with <b>Space</b>. Press <b>Tab</b> to step off. Use <b>W A S D</b> to walk, hold <b>Shift</b> for a quicker pace and move the mouse to look around. <b>Esc</b> releases the pointer. You can also drag or use the arrow keys. Stand beside the rear cab step and press <b>Tab</b> again to board.</p>
+ <p><b>F2</b> shows your position, the five trucks, charge and battery health. The four spares start at the battery rack near Dock 03. The chargers are scenery. Each parked truck holds its position, battery and load. Set loose loads down before leaving. Setup and restart replace the whole run.</p>
+ <p>For a receiving run, start in <b>Trailer</b>. Unload with the 4250 and set a pallet down clear of the plate. Take a 7500 to move it into aisles A–O. The highest beams are 6.88 m above the slab. The lowered 7500 mast is too tall for the trailer.</p>
  <div class="keylist">
  <div><b>W / S</b>Forks first / power unit first</div><div><b>A / D</b>Steer left / right, forks first</div>
  <div><b>Space</b>Release deadman pedal to brake</div><div><b>Shift</b>Fine travel and hydraulics</div>
@@ -566,17 +586,17 @@
  <h3>Inspect either truck</h3>
  <p>Press <b>6</b> for inspection. Press it again to cycle through the views. The 7500 opens on its steering linkage. Choose <b>Console</b>, <b>Footwell</b> or <b>Display</b> to inspect the cab. Try <b>Console → Operator view</b> to look down at the controls or <b>Footwell → Data plate</b> to read the specifications. The 4250 starts with the whole truck. For the Dockstocker controls, select <b>Console</b> and then <b>Operator view</b> to look down from the cab. On the 4250, try <b>Covers off</b> to see the battery, frame and drives. Choose <b>Console</b> for the side stance and <b>Joystick</b> for the control panel. Select <b>Body → Internals</b> for a closer look at the cells, power electronics and hydraulic pump. Lift in <b>Mast</b> or <b>Carriage</b> view to watch the stages, then try <b>Z / X</b> in <b>Tilt</b> view. Select <b>Isolate</b> to see a component on its own. Drag to orbit, right-drag to pan and scroll to zoom. Double-click to reset the selected view. <b>Esc</b> returns to the warehouse.</p>
  <p>The warehouse and load are hidden during inspection. The simulation keeps running, including any load on the forks. Press <b>P</b> to pause. The linkage follows the simulated wheel angles. Pivot positions, housing contours and spring dimensions are visual estimates. The springs are shown at a fixed length.</p>
- <h3>Two trucks, one warehouse</h3>
+ <h3>Two truck models, one warehouse</h3>
  <p>Press <b>O</b> to choose a truck. The 7500 uses a rear drive tyre, front load rollers and a reach carriage. On the 4250 Dockstocker, two front tyres drive and the rear wheels steer. The whole mast tilts with <b>Z / X</b>, so the higher the forks, the farther the heel moves. Use travel to position the forks horizontally. Both trucks use the same handle. Choose <b>Joystick → Isolate</b> to see the red switches. Press <b>E</b> for the upper switch and <b>Q</b> for the lower. Only the 7500 has a reach mechanism.</p>
  <h3>Unload the salt trailer</h3>
- <p>Choose <b>Setup → Trailer</b> for Dock 02. The 4250 starts on empty forks facing your chosen lane. The 7500’s lowered mast is 3.327 m tall, above the 2.794 m opening. Selecting the 7500 returns to the closed Dock scene.</p>
- <p><b>Loaded bed height</b> sets both ends of the fully loaded trailer relative to the warehouse floor. Choose a height from −160 to +160 mm or click <b>Level</b> for zero. The plate slopes up into a higher trailer and down into a lower one. Disable <b>Plate gaps &amp; lip</b> to smooth the joints at all three docks while keeping the slope.</p>
+ <p>Choose <b>Setup → Trailer</b> for Dock 02. The 4250 starts on empty forks facing your chosen lane. The 7500’s lowered mast is 3.327 m tall, above the 2.794 m opening. Choosing the 7500 in Setup switches the start to Dock. To keep your trailer and freight, walk to a 7500 and board with <b>Tab</b>.</p>
+ <p><b>Loaded bed height</b> sets both ends of the fully loaded trailer relative to the warehouse floor. Choose a height from −160 to +160 mm or click <b>Level</b> for zero. The plate slopes up into a higher trailer and down into a lower one. Disable <b>Plate gaps &amp; lip</b> to smooth the joints at all twelve docks while keeping the slope.</p>
  <p>With <b>Trailer suspension</b> on, the two ends can rise and settle independently as weight moves. Watch the bed height at the doors in the top counter. Open the counter to compare <b>Doors</b> and <b>Nose</b> as the truck crosses the plate. Positive heights are above the warehouse floor. The side view exaggerates vertical travel. Turn suspension off to hold the bed at its starting height.</p>
  <p><b>Total load</b> is the force on the trailer from freight and the lift truck, in kilonewtons. <b>From truck</b> shows the part transmitted by the truck, including any weight on its forks and the trailer’s share of the load on the plate. Picking up a pallet inside the trailer can change this share even before the total load drops.</p>
  <p>There are 12 rows of two blue CHEP pallets. Each pallet holds 60 bags in 12 layers of five. Each bag contains 20 kg of fine salt. The loaded stack measures 1.016 × 1.219 × 1.101 m. The estimates use 29 kg for the pallet, 62 g per bag and 280 g of wrap per pallet. Edit the empty pallet, bag and wrap masses in Setup to change both the manifest and the simulated load.</p>
  <p>Click the <b>Dock 02</b> counter at the top for a live map of the shipment. A pallet counts once it rests upright in the warehouse, entirely clear of the dock plate and off the forks. Picking it up again reverses the count. The two rows of numbered staging spaces are optional. <b>Delete</b> or <b>Backspace</b> restarts the whole shipment.</p>
  <h3>Snow on dock plates</h3>
- <p>In Setup, leave <b>Snow on dock plates</b> on and select <b>Dock</b>, then <b>Start run</b>. Press <b>V</b> to watch each tyre. Approach the centre door in the simulator, pause on the plate and reverse onto concrete. Compare the tread speed with the local speed as the tyres regain grip. Repeat with snow off to compare dry steel.</p>
+ <p>In Setup, leave <b>Snow on dock plates</b> on and select <b>Dock</b>, then <b>Start run</b>. Press <b>V</b> to watch each tyre. Approach Dock 02, pause on the plate and reverse onto concrete. Compare the tread speed with the local speed as the tyres regain grip. Repeat with snow off to compare dry steel.</p>
  <p>The snowflake beside Ground indicates snow contact. A drop means the tyres are still wet off the snow. The percentage tracks the wettest tread. In the V panel, Wet shows each tyre’s moisture and μ shows its current friction coefficient. Each contact picks up moisture independently. A turn across the edge can leave just one side wet. Once a tyre leaves the snow, each revolution against dry ground removes some moisture, even if the tyre spins in place. Locked wheels retain the film longer. Evaporation is slow. Restarting the run gives you dry tyres.</p>
  <h3>Cab monitor</h3>
  <p>Both trucks share one screen for instruments and the fork camera by default. At rest or below <b>3.0 km/h</b>, the camera appears in the upper right. Tap the preview or press <b>K</b> to enlarge it. Repeat to return to the preview. Press <b>6</b> and choose <b>Display</b> for a closer look.</p>
@@ -595,7 +615,7 @@
  <p>Press <b>V</b> to see how drive-wheel rpm changes the A/D rate. The teal curve shows how fast you can turn further after holding a key for 550 ms. The amber curve shows the 30% higher rate when steering back toward centre. Both slow down as the drive wheels spin faster. Full lock stays at ±87.1°. Hold Shift for 35% of either rate.</p>
  <p>The speed input is the average of the last second of absolute drive-wheel rpm. At 240 TPS this uses 240 samples. The 4250 averages its two drive wheels. For average speed <i>r</i> in rpm, the normal rate is <b>1.6 × (0.25 + 0.75 / (1 + (r / 100)²))</b> rad/s. Mouse steering, USB steering and auto-centring keep their existing response.</p>
  <h3>Precision travel</h3>
- <p>With <b>Travel limits by height and steering</b> enabled, the 4250 limits ground speed according to the angle of its rear wheels. The estimated defaults are <b>8 km/h from 20°</b> and <b>4 km/h from 50°</b> in either direction. Crossing a threshold while turning or straightening starts a one-second transition from the current cap. Tune these values in <b>Setup → Steering speed limits</b>. Compare <b>Speed cap</b> with the <b>Ground</b> reading at the far left. Grip and inertia affect how quickly the truck responds.</p>
+ <p>With <b>Travel limits by height and steering</b> enabled, the 4250 limits ground speed according to the angle of its rear wheels. The estimated defaults are <b>8 km/h from 18°</b> and <b>4 km/h from 50°</b> in either direction. Crossing a threshold while turning or straightening starts a 1.5-second transition from the current cap. Tune these values in <b>Setup → Steering speed limits</b>. Compare <b>Speed cap</b> with the <b>Ground</b> reading at the far left. Grip and inertia affect how quickly the truck responds.</p>
  <p>With travel limits enabled, raising the forks or extending the reach slows acceleration as well as top speed. Tap W or S for short corrections. Hold Shift for finer control. Mouse Y uses the same speed limits.</p>
  <p>On the 4250, the front wheels drive and the rear pair steers. As the rear pair unloads, the difference between the front motor targets fades. If both rear tyres lift, they can still swivel while the two front motors receive the same speed target. Momentum and uneven grip can still turn the truck.</p>
  <h3>Coasting, plugging and braking</h3>
@@ -622,6 +642,8 @@
  <p>Tap <b>A</b> or <b>D</b> for a small correction. Hold either key to ramp smoothly from 12% to the current steering rate in 550 ms. Releasing or changing direction resets the ramp. The first 100 ms feel the same in both directions. Steering toward centre then speeds up gradually. Hold the key through straight ahead to turn the other way at the normal rate. This works in forward and reverse. You can also drag the disc in circles. A soft beep marks full lock. The 4250 crank stops there. Only the 7500 disc can keep turning. Reverse by any amount to steer back immediately. The fixed arc shows the steering angle independently of the knob. Hold Shift for finer keyboard steering. Steering starts in Hold (amber). Press <b>Y</b> or click the steering gauge to toggle Auto-centre (cyan). In Hold, release A or D to leave the steering at its current angle. Tap F to return to straight travel.</p>
  <p>While paused, drag to inspect the truck or hold a control while stepping. A new run replaces the current telemetry. Save it first if you want to compare runs.</p></div>
  <div class="page" id="handling" hidden>
+ <h3>Pushback racking over the docks</h3>
+ <p><b>Setup → Pushback</b> lines up the 7500 with the lowest centre lane above Dock 09. Press <b>F4</b> for a live side view with roller support and cart travel. Ease forward with <b>Shift + W</b> to press your pallet against the first one and roll its cart uphill. With the default setup, brake around 790 mm of cart travel. Wait for the cart to settle, then make short, progressively smaller moves to about 1,200 mm. Hold <b>Shift + ↓</b> to lower to about 3.45 m. Check that both pallet runners are on the rails behind the two stops before retracting with <b>Q</b>. Lift it clear of the stops and back away slowly to let the cart return. A small centre lip catches the bottom of the first pallet. In the simulator, loss of wheel support can derail a cart and let it fall.</p>
  <h3>Push test</h3><p>Setup → Push test puts two movable pallets in front of the carried load. Set their mass separately from the load on the truck. Try Shift + W, then brake. Watch the contact indicator and compare the wheel and ground speeds. Adjust pallet / floor friction in Setup for a second run.</p>
  <p>Off-centre hits can turn a pallet. A pinned load can stop the truck. Contact with another pallet can also shift the load on the forks.</p>
  <h3>Recover the truck</h3><p>Use Recover or F8 if you get wedged. The truck stops at a clear position with steering straight and forks low, level and retracted. Warehouse and run history are retained. A settled carried load follows the truck. Independent pallets stay in the warehouse and can fall if support is removed. Del or Backspace restarts the run and clears its history.</p>

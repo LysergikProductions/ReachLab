@@ -78,8 +78,10 @@ for (const truck of ['7500', '4250']) {
     const wheels = sim.wheels
     let frontOnly = false, reverse = false, soaked = false, carriedFilm = false
     for (let tick = 0; tick < 7000; tick++) {
-      if (sim.o.x < -13.69) reverse = true
-      sim.step({ drive: reverse ? -0.45 : 0.25 })
+      // Leave stopping distance for the 7500 before its mast reaches
+      // the pushback beam. Keep both axles on the plate long enough to wet.
+      if (sim.o.x < (sim.dock ? -13.69 : -13.28)) reverse = true
+      sim.step({ drive: reverse ? -0.45 : sim.dock ? .25 : .13 })
       if (!reverse && wheels[0].wet > 0.5 && wheels[1].wet > 0.5 &&
           wheels[2].wet === 0 && wheels[3].wet === 0)
         frontOnly = true
@@ -88,6 +90,7 @@ for (const truck of ['7500', '4250']) {
         carriedFilm = true
       if (carriedFilm && wheels.every(w => w.wet === 0 && w.mu === sim.cfg.mu)) break
     }
+    assert.equal(sim.impacts, 0)
     assert.ok(frontOnly && soaked && carriedFilm)
     assert.ok(wheels.every(w => w.wet === 0 && w.mu === sim.cfg.mu))
     assert.ok(!sim.fallen && sim.o.x < 16)

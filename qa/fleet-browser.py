@@ -1,0 +1,106 @@
+"""Drive the real offline interface with keyboard and mouse controls.
+Run from the project root after building. Requires Playwright for Python.
+Set CHROMIUM to a compatible executable and SOFTWARE_GL=1 for SwiftShader.
+Only the browser frame clock is controlled. No simulation state is injected.
+"""
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+import os
+with sync_playwright() as pw:
+    gl = ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'] if os.getenv('SOFTWARE_GL') else []
+    browser = pw.chromium.launch(executable_path=os.getenv('CHROMIUM'), args=gl)
+    page = browser.new_page(viewport={'width': 1152, 'height': 720})
+    page.set_default_timeout(90000)
+    errors = []
+    page.on('pageerror', lambda exc: errors.append(exc.stack))
+    page.on('console', lambda msg: errors.append(msg.text[:320]) if msg.type=='error' else None)
+    page.add_init_script("""
+      let frameQueue=[], ms=1000
+      window.requestAnimationFrame=cb=>frameQueue.push(cb)
+      window.drawNext=dt=>{
+        ms+=dt*1000
+        let batch=frameQueue.splice(0)
+        for(let cb of batch)cb(ms)
+        if(!document.querySelector('#error').hidden)throw Error(document.querySelector('#error').textContent)
+      }
+    """)
+    url = Path(os.getenv('SIM_HTML','ReachLab.html')).resolve().as_uri()
+    page.goto(url+('#low' if os.getenv('LOW') else ''))
+    page.wait_for_function("document.body.dataset.ready || !document.querySelector('#error').hidden",polling=100)
+    key = page.keyboard.press
+    def click(q):
+        page.locator(q).evaluate('e=>e.click()')
+    def frame(dt=0):
+        page.evaluate('(dt)=>drawNext(dt)',dt)
+        assert not errors,errors
+    def shot(label):
+        print(label,page.locator('#modelTitle').inner_text(),page.locator('#modelSub').inner_text(),page.locator('#dispatchCount').text_content(),flush=True)
+        if os.getenv('QA_DIR'):
+            dest=Path(os.getenv('QA_DIR'))
+            dest.mkdir(exist_ok=True,parents=True)
+            page.screenshot(path=str(dest/(label+'.jpg')),quality=89)
+    def hold(keys,seconds):
+        for k in keys: page.keyboard.down(k)
+        while seconds>1e-6:
+            dt=min(.45,seconds)
+            frame(dt)
+            seconds-=dt
+        for k in keys: page.keyboard.up(k)
+    frame()
+    shot('starting-cab')
+    key('o')
+    click('[data-loc=trailer]')
+    click('#apply')
+    assert not page.locator('#config').evaluate('e=>e.open')
+    frame()
+    assert page.locator('#dispatch').is_visible()
+    shot('loaded-dock')
+    key('Tab')
+    frame()
+    assert page.locator('#walkKeys').is_visible()
+    assert page.locator('#boardId').text_content().startswith('D-01')
+    key('F2')
+    frame()
+    assert page.locator('#roster').is_visible()
+    shot('floor-plan')
+    key('F2')
+    key('2')
+    assert not page.locator('#cameras').is_visible()
+    hold(['Shift','w'],6.25)
+    frame(.4)
+    shot('charger-approach')
+    hold(['ArrowRight'],128/240)
+    hold(['Shift','w'],1.55)
+    frame(.4)
+    hold(['Shift','a'],.7)
+    frame(.4)
+    assert page.locator('#boardPrompt').is_visible()
+    assert page.locator('#boardId').text_content().startswith('R-02'),page.locator('#boardId').text_content()
+    assert '91% charge' in page.locator('#boardPack').text_content()
+    shot('ready-to-board')
+    key('Tab')
+    frame()
+    assert page.locator('#dispatch').is_visible()
+    assert '7500' in page.locator('#modelTitle').inner_text()
+    assert page.locator('#reachMeter').is_visible()
+    assert page.locator('#dispatchCount').inner_text().replace(' ','')=='0/24'
+    assert page.locator('[data-cam=Cab]').get_attribute('aria-pressed')=='true'
+    shot('reach-cab')
+    key('2')
+    frame()
+    shot('reach-at-chargers')
+    key('1')
+    frame()
+    key('Tab')
+    frame()
+    assert page.locator('#boardId').text_content().startswith('R-02')
+    key('Tab')
+    frame()
+    assert '7500' in page.locator('#modelTitle').inner_text()
+    key('Backspace')
+    frame()
+    assert '4250' in page.locator('#modelTitle').inner_text()
+    assert page.locator('#dispatch').is_visible()
+    assert not errors, errors
+    print('PASS · trailer, map, walking, boarding, reach, re-entry and restart',flush=True)
+    browser.close()

@@ -350,14 +350,24 @@ export function stockContacts(s, contacts) {
         c.seed = group
       }
     } else a.gripCache = null
-    for (const f of fixedNear(s, b.o.x, b.o.z, b.a + pad, b.c + pad)) {
-      if (!broad(b, f, pad)) continue
-      const hit = overlap(b, f, pad)
-      if (!hit) continue
-      for (const q of manifold(b, f, hit, pad))
-        contacts.push(f.sprung
-          ? fixturePatch(s, a, q, 0.3, f)
-          : patch(a, null, q, f.kind === 'shelf' ? 0.34 : 0.3))
+    // A pitching pallet can cross a thin stop or rail in one time step.
+    // Bound the displacement of the furthest corner, not just its centre.
+    const reach = b.o.x < -12 && b.o.y+b.b>3
+      ? Math.max(pad, DT*(a.v.length()+a.omega.length()*(Math.hypot(...b.l)+b.o.distanceTo(a.com))))
+      : pad
+    for (const f of fixedNear(s, b.o.x, b.o.z, b.a + reach, b.c + reach)) {
+      const skin=f.pushFrame ? reach : pad
+      if (!broad(b, f, skin)) continue
+      // Parking with the blades inside open pallet pockets must not
+      // suddenly turn those openings into solid wood.
+      for (const part of (f.parked ? stockShapes(f,b) : [b])) {
+        const hit = overlap(part, f, skin)
+        if (!hit) continue
+        for (const q of manifold(part, f, hit, skin))
+          contacts.push(f.sprung
+            ? fixturePatch(s, a, q, 0.3, f)
+            : patch(a, null, q, f.kind === 'shelf' ? 0.34 : 0.3))
+      }
     }
     for (const other of s.stock) {
       if (!broad(b, other, pad) || seen.has(other)) continue

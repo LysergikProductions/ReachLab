@@ -19,10 +19,12 @@ test('Mixed receiving and rack stock have unique identities, varied weights, env
   assert.equal(all.length, new Set(all.map((p) => p.uid)).size)
   assert.deepEqual(new Set(all.map((p) => p.kind)), new Set(['ibc', 'cartons', 'crate', 'drums']))
   for (const b of s.stock) {
-    almost(b.p.y + b.p.height / 2, b.o.y)
-    almost(b.b, b.p.height / 2)
-    const { centre } = cargoPose(s, b)
-    almost(centre.y, b.p.y + 0.127 + b.p.cargoY)
+    // The cartons over the door stand on a sloping deck. For level
+    // stock the normal's Y component is 1 and the projection is unchanged.
+    const { centre, normal } = cargoPose(s, b)
+    almost(b.p.y + normal.y * b.p.height / 2, b.o.y)
+    almost(b.b, b.l[0]*Math.abs(b.e[0].y) + b.p.height/2*normal.y + b.l[2]*Math.abs(b.e[2].y))
+    almost(centre.y, b.p.y + normal.y * (0.127 + b.p.cargoY))
     assert.ok(centre.y < b.p.y + b.p.height)
   }
   const line = s.stock.slice(-4).map((b) => b.p)

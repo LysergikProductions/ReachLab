@@ -12,9 +12,10 @@ const zinc = 0x94a3af, dark = 0x283442, rubber = 0x1c222a, yellow = 0xfdb928
 const paint = map => new T.MeshStandardMaterial({map, roughness: 0.91, metalness: 0.04})
 const number = i => String(i).padStart(2, '0')
 
-// One baked decal per bank keeps all 24 wayfinding marks down to two draws.
-function bank(o, row) {
-  const n = 12, pitch = 1.38, w = pitch*n, d = 1.55
+// The two banks flank a working lane. A 3.7 m break across both rows
+// leaves the straight approach from the trailer open after staging.
+function bank(o, row, half) {
+  const n = 6, pitch = 1.38, w = pitch*n, d = 1.55
   const markings = texture(1920, 208, (g,width,height)=>{
     g.scale(width / w, height / 1.8)
     g.textAlign = 'center'
@@ -41,13 +42,13 @@ function bank(o, row) {
       g.fillStyle = bg
       g.fillRect(-0.315,d-0.135,0.63,0.365)
       g.fillStyle = '#fffadc'
-      g.fillText(number(row ? 24-i : 1+i), 0, d+0.07)
+      g.fillText(number(half*n+(row ? 13+i : 6-i)), 0, d+0.07)
       g.restore()
     }
   })
   const material = new T.MeshBasicMaterial({map:markings, transparent:true, depthWrite:false,
     polygonOffset:true, polygonOffsetFactor:-1})
-  decal(o,material,-10.9+5.5*pitch,0.002,row?8.875:1.125,w,1.8,row?pi:0,-pi/2)
+  decal(o,material,row ? .998 : -4.4,.002,centre+(half ? 1 : -1)*(w/2+1.85),w,1.8,row ? -pi/2 : pi/2,-pi/2)
 }
 
 function woodFloor(g,w,h) {
@@ -203,6 +204,8 @@ function facade(g, sill) {
     box(g,zinc,-17.223,2.08,centre+side*1.618,0.08,4.16,0.066)
     box(g,0x334351,-17.201,1.395,z-0.055*side,0.124,3.59,0.171)
     box(g,yellow,-17.134,1.395,z-0.102*side,0.007,2.75,0.032)
+    box(g,0x172939,-17.17,2.405,centre+side*1.74,.158,.5,.194)
+    box(g,zinc,-17.236,2.403,centre+side*1.625,.102,.166,.222)
     cyl(g,0x26443e,-17.06,2.52,centre+side*1.74,0.065,0.08,'x')
     cyl(g,0x46f6a0,-17.06,2.29,centre+side*1.74,0.065,0.08,'x','lit')
     box(g,0xe7a132,-17.17,3.02,centre+side*1.38,0.12,0.38,0.24)
@@ -246,8 +249,7 @@ export class TrailerArt {
     this.roof=group(body)
     this.nose=group(body)
     this.side=[group(body),group(body)]
-    bank(root,0)
-    bank(root,1)
+    for(const row of [0,1]) for(const half of [0,1]) bank(root,row,half)
     landing(this.shell,this.yard)
     facade(this.entrance,this.sill)
     ceiling(this.roof)

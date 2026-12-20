@@ -1,6 +1,16 @@
 /* The manifest replaces the ordinary load editor in the Trailer scenario. */
 #scenes {
-  grid-template-columns: 1.29fr 1.3fr .95fr 1fr .8fr .8fr .8fr 1.23fr .8fr 1.16fr 1.16fr;
+  grid-template-columns: 1.24fr 1.27fr .92fr 1fr .72fr 1.21fr .72fr .74fr 1.24fr .74fr 1.13fr 1.1fr;
+}
+#scenes [data-loc="pushback"] {
+  color: #ffc384;
+  background: #35271d;
+}
+#scenes [data-loc="pushback"]:hover,
+#scenes [data-loc="pushback"].active {
+  border-color: #ffb566ad;
+  background: #50361d;
+  color: #ffdaa5;
 }
 #scenes [data-loc="trailer"] {
   gap: 5px;
@@ -243,7 +253,6 @@
 @media (max-width: 840px) {
   .bedSetup { gap: 14px }
   #scenes { grid-template-columns: repeat(6,minmax(0,1fr)) }
-  #scenes [data-loc="trailer"] { grid-column: span 2 }
   #saltInputs { gap: 12px }
   #saltManifest { gap: 14px; padding: 12px }
   .saltMass { padding-left: 14px }

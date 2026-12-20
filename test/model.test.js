@@ -206,9 +206,11 @@ test('export contains finite measurements and consistent columns before and afte
   }
 })
 test('closed dock obstructs travel before the building perimeter', () => {
-  const s = run(new Sim({ spawn: 'dock', mass: 600 }), 6, { drive: 1 })
+  // A bare 4250 can reach the shutter under the pushback rack.
+  const s = run(new Sim({ truck:'4250', spawn:'dock', mass:0 }), 6, { drive:1 })
   assert.ok(s.events.some((e) => e.msg === 'Dock contact'))
-  assert.ok(s.o.x > -15 && s.o.x < -14.5)
+  const nose = s.o.x - s.spec.head - s.spec.forkLength
+  assert.ok(Math.abs(nose - (-17.195)) < .01)
   assert.ok(Math.abs(s.speed) < 0.04)
 })
 test('rear steering makes the tail swing opposite the fork-end turn', () => {

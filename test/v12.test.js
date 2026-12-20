@@ -106,11 +106,12 @@ test('extension can nudge a pallet with the load and retract freely', () => {
 })
 test('a pushed shelf load can lose support, rotate and settle on the concrete', () => {
   const s = new Sim({ height: 1.95 })
-  s.o.z = -4.3
+  // Aisle A, outer row. Keep the original 3.7 m approach.
+  s.o.set(19.62, s.o.y, -9)
   s.com = s.world(s.mass.c)
-  const b = stock(s, -0.68, 1.72, -8)
+  const b = stock(s, 19.62, 1.72, -12.7)
   run(s, 4.6, { drive: 0.4 })
-  assert.ok(b.p.z < -9 && b.e[1].y < 0.15)
+  assert.ok(b.p.z < -13.7 && b.e[1].y < 0.15)
   close(b.o.y - b.b, 0, 0.002)
   assert.ok(b.body.v.length() < 0.001)
 })

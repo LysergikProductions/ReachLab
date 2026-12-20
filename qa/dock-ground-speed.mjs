@@ -3,10 +3,10 @@ import { DEG, setPhysicsRate } from '../src/spec.js'
 const results=[]
 for(const hz of [60,120,240]){
  setPhysicsRate(hz)
- for (const drive of [1,-1]) for(const angle of [0,21,35,49,51,65,85,87]) {
+ for (const drive of [1,-1]) for(const angle of [0,17.99,18,21,35,49,51,65,85,87]) {
  const s=new Sim({truck:'4250',height:.17,spawn:'open',mass:0,assist:false})
  s.steer=angle*DEG
- for(let i=0;i<hz*1.1;i++) s.step({})
+ for(let i=0;i<hz*1.6;i++) s.step({})
  for(let i=0;i<hz*3.6;i++) s.step({drive})
  const km=v=>(v*3.6).toFixed(3)
  results.push([hz,drive,angle,km(s.limit),km(s.groundSpeed),km(s.speed),km(s.wheels[0].tread),km(s.wheels[1].tread),s.tip?'tip':'ok'])

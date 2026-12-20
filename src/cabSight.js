@@ -88,9 +88,15 @@ var instanceMatrix = new Matrix4(),
       let s = A.depot
       if (s) {
         let r = this.bounds.copy(this.region).applyMatrix4(n.matrixWorld).clone()
-        s.racks &&
-          s.rackBounds.intersectsBox(r) &&
-          (s.racks.updateWorldMatrix(true, true), s.racks.traverse((a) => this.mesh(a)))
+        if (s.racks && s.rackBounds.intersectsBox(r)) {
+          // The narrow sight volume typically intersects one half aisle.
+          // Avoid unpacking distant instances on every cab camera scan.
+          for (const {root,bounds} of s.rackSections || [{root:s.racks,bounds:s.rackBounds}]) {
+            if (!bounds.intersectsBox(r)) continue
+            root.updateWorldMatrix(true,true)
+            root.traverse(a => this.mesh(a))
+          }
+        }
         for (let a of s.items || []) {
           let l = a.b
           if (!l || !a.node.visible) continue

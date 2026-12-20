@@ -383,7 +383,40 @@ export class MachineAudio {
     envelope.gain.exponentialRampToValueAtTime(0.00001, t + 0.12)
     note.stop(t + 0.13)
   }
+  // Short heel and sole impulses share the existing warehouse reflections
+  // and road fader. Distance drives cadence, so pushing a wall is silent.
+  footfall(step, pace, steel) {
+    const c=this.c, side=step%2?1:-1
+    if(!this.soles) {
+      this.soles=Array.from({length:4},(_,index)=>{
+        const buffer=c.createBuffer(1,Math.ceil(.23*c.sampleRate),c.sampleRate)
+        const data=buffer.getChannelData(0)
+        let state=997+913*index,low=0,mid=0
+        for(let i=0;i<data.length;i++){
+          const t=i/c.sampleRate
+          state=(Math.imul(1664525,state)+1013904223)>>>0
+          const v=state/2147483648-1
+          low+=(v-low)*(1300/c.sampleRate)
+          mid+=(v-mid)*(13300/c.sampleRate)
+          const heel=Math.min(1,t*450)*Math.exp(-37*t)
+          const sole=t>.056?Math.min(1,(t-.056)*160)*Math.exp(-30*(t-.056)):0
+          data[i]=heel*(.23*Math.sin(6.283*t*(126+index*5-t*300))+1.23*low+.056*mid)
+             +sole*(1.05*low+.13*mid+.019*v)
+        }
+        return buffer
+      })
+    }
+    const src=c.createBufferSource(), pan=c.createStereoPanner()
+    src.buffer=this.soles[step%4]
+    src.playbackRate.value=(steel?1.23:1)+.016*(step%3)
+    pan.pan.value=.12*side
+    src.connect(pan).connect(gain(c,(steel?.54:.41)*Math.min(1,pace/1.72),this.channels.road))
+    src.onended=()=>this.playing.delete(src)
+    this.playing.add(src)
+    src.start()
+  }
   quiet() {
+    this.footstep=0
     this.hornOff(true)
     for (const tail of this.hornTails) tail.stop()
     this.hornTails.clear()
@@ -673,7 +706,7 @@ export function wireAudio(allowed, view) {
   window.addEventListener('keydown', (e) => {
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return
     unlock()
-    if (e.code === 'KeyB' && allowed()) {
+    if (e.code === 'KeyB' && allowed() && !view.walker) {
       e.preventDefault()
       hold('key')
     }
@@ -698,7 +731,7 @@ export function wireAudio(allowed, view) {
   return {
     hush,
     usbHorn: on => on ? hold('usb') : release('usb'),
-    update(s, red = false) {
+    update(s, red = false, walker = null) {
       if (!engine) return
       try {
         if (!allowed() || muted || engine.c.state !== 'running') {
@@ -708,6 +741,13 @@ export function wireAudio(allowed, view) {
         if (!active) {
           config()
           active = true
+        }
+        if(walker) {
+          const step=Math.floor(walker.phase/Math.PI)
+          if (step>0 && step!==engine.footstep && walker.speed>.3)
+            engine.footfall(step,walker.speed,walker.x < -13 && walker.x > -18)
+          engine.footstep=step
+          return
         }
         if (engine.alertSource !== s) {
           engine.alertSource = s

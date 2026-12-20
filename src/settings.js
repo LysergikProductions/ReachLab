@@ -98,11 +98,12 @@ const briefs = {
   pick: 'The test pallet starts on the floor. Hold Shift + W to enter its pockets, then stop and lift with ↑. Fork position is preset for this exercise.',
   tip: 'Start with the tips just below the pallet deck. Hold Shift + ↑ to lift slowly. Watch which edge rises first, then compare one blade with two at the same depth.',
   rack: 'Start over the first beam. Hold Shift + ↓ to place the pallet, then Q to retract. This starting pose keeps the forks aligned with the shelf.',
+  pushback: 'Dock 09 · Level 1 · Centre. Press F4. Ease forward with Shift + W, brake near 790 mm of cart travel, then nudge to 1,200 mm. Lower onto the fixed rails.',
   aisle: 'Start between two racks with the forks pointing down the aisle. Try the cab or overhead view here.',
   drain:
     'Drive straight ahead to cross one side of the sloped drain. Adjust its grade below and compare wheel reactions.',
   trailer: 'Unload 24 pallets at Dock 02 with the 4250. Set the starting height with all pallets aboard. With suspension on, the bed responds as the truck moves and cargo comes off.',
-  dock: 'Drive onto the centre plate, stop before the closed door, then reverse onto concrete. Press V to compare wheel slip and tyre wetness.',
+  dock: 'Dock 02 · The 4250 clears the 3.14 m beam with its mast and carriage lowered. The 7500 mast is too tall. Press V to watch wheel slip and tyre wetness.',
   turn: 'Automatic 10 s comparison. The model reverses, steers, then brakes. Try a low and a high lift with the same mass. Travel limits start off here. Any driving key takes over.',
 }
 // Setup only. In plan view the near edge is y = 0 and the tips point up.
@@ -385,7 +386,7 @@ export function setup(onApply) {
     Object.assign(draft, modelDrafts.get(truck) || {
       battery: T.battery, carriage: T.carriage, tillerRatio: savedTillerRatio(truck),
     })
-    if (draft.testSide || draft.spawn === 'rack') draft.extension = T.reach
+    if (draft.testSide || draft.spawn === 'rack' || draft.spawn === 'pushback') draft.extension = T.reach
     if (draft.testSide && draft.kind === 'cartons' && draft.mass === previous.cap) draft.mass = T.cap
     if (refresh) paint()
   }
@@ -459,6 +460,8 @@ export function setup(onApply) {
     if (tank || drum) configure(draft)
     const kg = draft.mass.toLocaleString('en-CA')
     $('lotSummary').textContent = draft.mass ? kg + ' kg gross' : 'Empty forks'
+    if (draft.spawn === 'pushback') $('brief').textContent = draft.mass ? briefs.pushback :
+      'Dock 09 · Level 1 · Centre. Start on empty forks to retrieve the pallet. Line up with the pockets and lift the pallet clear of the cart’s centre lip before backing away.'
     if (drum) {
       const stack = draft.drumStack, side = draft.drumSide
       const width = displayValue('drumDiameter')
@@ -596,6 +599,19 @@ export function setup(onApply) {
     })
   }
   function scene(loc) {
+    if (loc === 'pushback') {
+      if (draft.spawn === 'turn') draft.limits = true
+      delete draft.testSide
+      delete draft.testInsertion
+      selectTruck('7500', false)
+      Object.assign(draft, {
+        spawn: 'pushback', attachment: 'forks', kind: 'cartons', mass: types.cartons.kg,
+        depth: 0.6, cargoY: types.cartons.y, lateral: 0, drumStack: false, drumSide: false,
+        height: 3.635, extension: truck.reach, tilt: 1.6, shift: 0,
+      })
+      paint()
+      return
+    }
     if (loc === 'trailer') {
       if (draft.spawn === 'turn') draft.limits = true
       delete draft.testSide
@@ -616,7 +632,7 @@ export function setup(onApply) {
     delete draft.testSide
     delete draft.testInsertion
     if (was === 'turn' && loc !== 'turn') draft.limits = true
-    if (['pick', 'rack', 'turn', 'push'].includes(was))
+    if (['pick', 'rack', 'turn', 'push', 'pushback'].includes(was))
       Object.assign(draft, { height: 0.34, tilt: 0, extension: 0, shift: 0 })
     if (loc === 'push')
       Object.assign(draft, { height: 0.22, tilt: 0, extension: 0, shift: 0, mass: draft.mass || 1100 })

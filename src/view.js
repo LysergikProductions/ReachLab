@@ -8,7 +8,9 @@ import * as T from 'three'
 import { V, pi } from './art.js'
 import { Depot } from './depot.js'
 import { Vehicle } from './truck.js'
-import { truck as spec, clamp, DEG } from './spec.js'
+import { ParkedArt } from './parked.js'
+import { chargerArt } from './chargerArt.js'
+import { truck as spec, clamp, DEG, rackRuns, rackRows, warehouse } from './spec.js'
 import { face, forkRot } from './inertia.js'
 import { tipLocal, drop } from './flex.js'
 import { LoadMarker } from './loadMarker.js'
@@ -29,7 +31,7 @@ export class View {
     ren.shadowMap.type = T.PCFSoftShadowMap
     const scene = (this.scene = new T.Scene())
     scene.background = new T.Color(0xd3dfe9)
-    scene.fog = new T.FogExp2(0xd4dfeb, 0.014)
+    scene.fog = new T.FogExp2(0xd4dfeb, 0.0095)
     const hemi = new T.HemisphereLight(0xe6eeff, 0xbfc3bc, 1.95)
     scene.add(hemi)
     const sun = (this.sun = new T.DirectionalLight(0xfff5df, 2.46))
@@ -43,9 +45,11 @@ export class View {
     const fill = new T.DirectionalLight(0xe1edff, 0.86)
     fill.position.set(-5, 4, 6)
     scene.add(fill)
-    this.cam = new T.PerspectiveCamera(42, 1, 0.026, 95)
+    this.cam = new T.PerspectiveCamera(42, 1, 0.026, 185)
     this.depot = new Depot(scene, low)
     this.truck = new Vehicle(scene)
+    this.parked = new ParkedArt(scene,this.truck)
+    this.chargers = chargerArt(scene)
     this.detail = -1
     surfaceFinish(this)
     this.mode = 'Cab'
@@ -78,7 +82,7 @@ export class View {
       if (this.mode === 'Cab' || this.detail>=0) e.preventDefault()
     })
     canvas.addEventListener('pointerdown', (e) => {
-      if (this.mouseTravel || document.pointerLockElement === canvas) return
+      if (this.walker || this.mouseTravel || document.pointerLockElement === canvas) return
       if (e.button !== 0 && !((this.mode === 'Cab' || this.detail>=0) && e.button === 2)) return
       canvas.setPointerCapture(e.pointerId)
       this.drag = e.button === 2 ? 'head' : 'look'
@@ -88,7 +92,7 @@ export class View {
       this.cargoClick = this.detail<0 && this.showCargoCog && (this.mode === 'Orbit' || this.mode === 'Overhead')
     })
     canvas.addEventListener('pointermove', (e) => {
-      if (this.mouseTravel || document.pointerLockElement === canvas) return
+      if (this.walker || this.mouseTravel || document.pointerLockElement === canvas) return
       if (!this.drag) {
         canvas.style.cursor = this.monitor.hit(e.clientX, e.clientY) ? 'pointer' : ''
         return
@@ -105,7 +109,7 @@ export class View {
       this.dragBy(x, y, this.drag === 'head')
     })
     canvas.addEventListener('pointerup', (e) => {
-      if (this.mouseTravel) return
+      if (this.walker || this.mouseTravel) return
       if (this.clickedMonitor && this.monitor.hit(e.clientX, e.clientY)) this.monitor.cycle(true)
       if (
         this.cargoClick &&
@@ -126,7 +130,7 @@ export class View {
       this.cargoClick = false
     })
     canvas.addEventListener('dblclick', (e) => {
-      if (!this.mouseTravel && !this.monitor.hit(e.clientX, e.clientY)) {
+      if (!this.walker && !this.mouseTravel && !this.monitor.hit(e.clientX, e.clientY)) {
         this.loadMarker.pin = null
         if (this.detail>=0) return setDetail(this,this.detail)
         if (this.mode === 'Cab') {
@@ -140,6 +144,7 @@ export class View {
       'wheel',
       (e) => {
         e.preventDefault()
+        if (this.walker) return
         if (this.mode === 'Cab') {
           this.cabTurn.cancel()
           if (e.altKey && this.autoSight && e.deltaY) this.sight.release()
@@ -338,6 +343,7 @@ export class View {
     document.getElementById('headPosition').hidden = true
     this.az = this.mode === 'Overhead' ? 0 : 0.95
     this.elv = this.mode === 'Overhead' ? 1.566 : 0.226
+    if(this.mode === 'Orbit') this.batteryBayOrbit(this.current)
     const rear = this.mode === 'Cab' && this.autoLook && this.cabTurn.direction < 0
     this.eye = rear ? rearEye() : homeEye()
     this.look = rear ? Math.PI : 0
@@ -347,6 +353,17 @@ export class View {
       this.az = 2.16
       this.elv = 0.215
     }
+  }
+  batteryBayOrbit(s) {
+    const pos=s?.o
+    if(pos && pos.x > 1.8 && pos.x < 12.2 && pos.z > 12 && pos.z < 16.1){
+      // The standard rear three-quarter angle points through the charger.
+      // Start outside the row, looking back down the forks at the cab.
+      this.az = (pos.x < 7 ? -2.63 : 2.63) - s.yaw()
+      this.elv = .38
+      return true
+    }
+    return false
   }
   setMode(n) {
     this.cargoClick = false
@@ -411,6 +428,7 @@ export class View {
     const left = cab ? 0 : document.getElementById('inspector').getBoundingClientRect().width
     const right = inset > 0 ? inset + 12 : 0
     const bias = right - left
+    cam.near=.026
     if(this.detail>=0 && this.mode==='Orbit') return aimDetail(this,s,bias,left,right)
     const dock = s.cfg.truck === '4250'
     const height = Math.max(dock ? Math.max(2.235, s.h + s.spec.extended - s.spec.lift) : 0, (s.spec || spec).collapsed + mastExtension(s))
@@ -467,16 +485,15 @@ export class View {
         for (let i = 0; i < 100; i++) {
           const d = (distance * i) / 100,
             p = target.clone().addScaledVector(delta, d)
-          if (p.x > 17.03 || (p.x < -17.03 && !atBay) || Math.abs(p.z) > 20.6 || p.y > 11.65) {
+          if (p.x > warehouse.east-.43 || (p.x < -17.03 && !atBay) || p.z<warehouse.north+.4 || p.z>warehouse.south-.4 || p.y > 11.65) {
             distance = Math.max(1.05, d - 0.17)
             break
           }
           if (
             d > 0.94 &&
-            p.y < 7.49 &&
-            p.x > -10.5 &&
-            p.x < 13.55 &&
-            [-8, -12.7, -17.4].some((z) => Math.abs(z - p.z) < 0.81)
+            ((p.y < 8.33 && rackRuns.some(([start,end])=>p.x > start-.26 && p.x < end+.26) &&
+               rackRows.some(z=>Math.abs(z-p.z)<.81)) ||
+             (p.y < 2.4 && p.x>1.85 && p.x<12.15 && p.z>15.93 && p.z<17.2))
           ) {
             distance = Math.max(1.12, d - 0.14)
             break
@@ -486,6 +503,11 @@ export class View {
       cam.position.copy(target).addScaledVector(delta, distance)
       cam.position.y = Math.max(0.14, cam.position.y)
     }
+    // Slice the overhead camera just under the first beam while a low
+    // Dockstocker passes under it. Keep the truck, posts and any fallen
+    // carts visible. Other cameras (including the fork monitor) stay intact.
+    if (top && dock && height+s.o.y<2.94 && target.x< -9 && target.x> -23 && this.elv>1.559)
+      cam.near=Math.max(.026,cam.position.y-3.03)
     if (!fork) cam.lookAt(target)
     const insetY = cab && !dock ? (this.lcdInset || 0) * Math.max(0, Math.cos(this.look)) : 0
     cam.setViewOffset(this.w, this.h, bias * 0.5, cab ? -insetY : -2, this.w, this.h)
@@ -587,6 +609,29 @@ export class View {
     })
     g.restore()
   }
+  walkFrame(s) {
+    const cam=this.cam
+    this.depot.update(s)
+    cam.near=.026
+    this.depot.wall.visible=true
+    this.monitor.rig.visible=false
+    if (this.monitor.inset) this.monitor.inset.visible=false
+    cam.up.set(0,1,0)
+    cam.clearViewOffset()
+    cam.fov=clamp(this.cabFov,55,92)
+    cam.aspect=this.w/this.h
+    this.walker.camera(cam)
+    cam.updateProjectionMatrix()
+    cam.updateMatrixWorld()
+    if (s.dockBed) this.depot.trailer.frame('Walk',cam.position,null,this.depot.gate.portal)
+    this.parked.update(this.fleet.units,null,cam.position,cam)
+    const pos=this.sun.target.position
+    pos.set(Math.round(cam.position.x*20)/20,1.8,Math.round(cam.position.z*20)/20)
+    this.sun.position.copy(pos).add(new V(8.2,15,-4.7))
+    this.depot.visibility(cam)
+    this.ren.render(this.scene,cam)
+    this.g.clearRect(0,0,this.w,this.h)
+  }
   draw(s, gauges = s) {
     const inspect = this.mode === 'Blades'
     const partial = inspect && !s.load ? s.focusBox : null
@@ -612,6 +657,7 @@ export class View {
       cutaway.parent.getWorldQuaternion(cutaway.quaternion).invert().multiply(q)
     }
     this.camera(s)
+    if (this.fleet) this.parked.update(this.fleet.units,this.fleet.active,this.cam.position)
     if (this.mode === 'Cab' && !document.getElementById('fovPanel').hidden) this.sight.status(this)
     const pos = this.sun.target.position
     pos.set(Math.round(s.o.x * 20) / 20, 1.8, Math.round((s.o.z - 1) * 20) / 20)

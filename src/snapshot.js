@@ -2,12 +2,13 @@
 // graph on send, preserving IEEE doubles, typed arrays and object aliases.
 // Keep the solver's stock and awake orders distinct. The latter determines
 // impulse order and cannot be reconstructed from a set of active flags.
+import {packPush, unpackPush} from './pushback.js'
 import { Matrix3, Quaternion, Vector3 } from 'three'
 import { Sim } from './physics.js'
 import { ForkFlex } from './flex.js'
 import { CoastMeter } from './coast.js'
 import { depot } from './spec.js'
-import { palletBox } from './geometry.js'
+import { palletBox, fixed } from './geometry.js'
 import { rackFreight } from './freight.js'
 import { trailerWorld } from './trailerWorld.js'
 
@@ -38,7 +39,8 @@ export function snapshot(s) {
   const index = b => b ? s.stock.indexOf(b) : -1
   return {
     ...s,
-    fixed: s.fixed === undefined ? undefined : (s.dockBed || s.fixed === trailerWorld()) ? 'van' : s.fixed,
+    push:packPush(s),
+    fixed: s.parked ? 'fleet' : s.fixed === undefined ? undefined : (s.dockBed || s.fixed === trailerWorld()) ? 'van' : s.fixed,
     stock: s.stock.map(encodeBox),
     awake: Array.from(s.awake, index),
     stackBox: index(s.stackBox),
@@ -90,7 +92,12 @@ export function restore(data) {
   // Direct calls in the same realm need the copy that postMessage normally makes.
   if (data.flex instanceof ForkFlex) data = structuredClone(data)
   const s = { __proto__: Sim.prototype, ...data }
-  if (data.fixed === 'van') s.fixed = trailerWorld(s.dockBed)
+  s.push=unpackPush(data.push)
+  if (data.fixed === 'fleet') {
+    const methods=Object.getPrototypeOf(rack[0])
+    s.parked=data.parked.map(b => ({__proto__:methods,...b,o:vector(b.o),e:b.e.map(vector)}))
+    s.fixed=s.parked.concat(s.dockBed?trailerWorld(s.dockBed):fixed)
+  } else if (data.fixed === 'van') s.fixed = trailerWorld(s.dockBed)
   else if (data.fixed) {
     const methods = Object.getPrototypeOf(rack[0])
     s.fixed = data.fixed.map(b => ({ __proto__: methods, ...b, o: vector(b.o), e: b.e.map(vector) }))

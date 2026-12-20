@@ -10,27 +10,46 @@ const dock = options => new Sim({truck:'4250', mass:0, spawn:'open', height:.17,
 const run = (s,n,input={}) => {for(let i=0;i<n;i++) s.step(input); return s}
 const near = (x,y,tol=1e-8) => assert.ok(Math.abs(x-y)<tol, x+' vs '+y)
 const max = dockTruck.travelMax*3.6
+const rampSeconds = 1.5
 
-test('4250 • two symmetric thresholds, one second per cap transition at all tick rates',()=>{
+test('4250 • two symmetric thresholds, 1.5 seconds per cap transition at all tick rates',()=>{
   const initial=TPS
   try {
     for(const hz of [60,120,240]) for (const side of [-1,1]) {
       setPhysicsRate(hz)
       const s=dock()
-      for(const [a,target] of [[19.99,max],[20,8],[49.99,8],[50,4],[87,4],[49.99,8],[19.99,max]]) {
+      for(const [a,target] of [[17.99,max],[18,8],[19.99,8],[20,8],[49.99,8],[50,4],[87,4],[49.99,8],[18,8],[17.99,max]]) {
         const from = s.turnCap*3.6
         s.steer=side*a*DEG
-        for(let i=1;i<=hz;++i) {
+        for(let i=1;i<=hz*rampSeconds;++i) {
           stepTurnLimit(s)
-          const t=i/hz
+          const t=i/(hz*rampSeconds)
           near(s.turnCap*3.6, from+(target-from)*t*t*(3-2*t))
           assert.ok(s.turnCap>0 && s.turnCap<=dockTruck.travelMax)
         }
         near(s.turnCap*3.6,target)
-        near(s.turnTime,1)
+        near(s.turnTime,rampSeconds)
       }
     }
   } finally {setPhysicsRate(initial)}
+})
+
+test('4250 • applying throttle at exactly 18° begins the eased 8 km/h cap on either side',()=>{
+  for(const drive of [-1,1]) for(const side of [-1,1]){
+    const s=dock()
+    s.steer=side*17.99*DEG
+    run(s,3,{drive})
+    near(s.limit*3.6,max)
+    s.steer=side*18*DEG
+    run(s,TPS*rampSeconds/2,{drive})
+    near(s.turnTarget*3.6,8)
+    near(s.limit*3.6,(max+8)/2)
+    run(s,TPS*rampSeconds/2,{drive})
+    near(s.limit*3.6,8)
+    s.steer=side*17.99*DEG
+    run(s,TPS*rampSeconds,{drive})
+    near(s.limit*3.6,max)
+  }
 })
 
 test('4250 • crossing a second threshold or unwinding mid-ramp retargets from the current limit',()=>{
@@ -38,7 +57,7 @@ test('4250 • crossing a second threshold or unwinding mid-ramp retargets from 
   for(const [deg,next] of [[24,8],[58,4],[42,8],[0,max]]) {
     const before=s.turnCap*3.6
     s.steer=deg*DEG
-    for(let i=0;i<TPS/2;i++)stepTurnLimit(s)
+    for(let i=0;i<TPS*rampSeconds/2;i++)stepTurnLimit(s)
     near(s.turnFrom*3.6,before)
     near(s.turnTarget*3.6,next)
     near(s.turnCap*3.6,(before+next)/2)
@@ -48,24 +67,24 @@ test('4250 • crossing a second threshold or unwinding mid-ramp retargets from 
   for(let i=0;i<TPS;i++)stepTurnLimit(s)
   near(s.turnCap,prior)
   s.wheels[2].gap=-.002
-  for(let i=0;i<TPS/2;i++)stepTurnLimit(s)
+  for(let i=0;i<TPS*rampSeconds/2;i++)stepTurnLimit(s)
   near(s.turnCap*3.6,max)
 })
 
-test('4250 • one second is measured in physics time, including while stationary',()=>{
+test('4250 • the 1.5-second ramp is measured in physics time, including while stationary',()=>{
   const s=run(dock(),60)
   s.discAngle=35*DEG*s.cfg.tillerRatio
   run(s,TPS)
   near(s.limit*3.6,max)
   s.steer=22*DEG
-  run(s,TPS/2)
+  run(s,TPS*rampSeconds/2)
   near(s.limit*3.6,(max+8)/2)
-  run(s,TPS/2)
+  run(s,TPS*rampSeconds/2)
   near(s.limit*3.6,8)
   s.steer=-65*DEG
-  run(s,TPS/2)
+  run(s,TPS*rampSeconds/2)
   near(s.limit*3.6,6)
-  run(s,TPS/2)
+  run(s,TPS*rampSeconds/2)
   near(s.limit*3.6,4)
   assert.ok(s.recover())
   near(s.steer,0)
@@ -95,7 +114,7 @@ test('4250 • full throttle follows the ground-speed cap even when the inside f
   for(const drive of [-1,1]) for(const angle of [-87,-35,35,87]) {
     const s=dock()
     s.steer=angle*DEG
-    run(s,TPS+30)
+    run(s,TPS*rampSeconds+30)
     run(s,TPS*3,{drive})
     const expected=Math.abs(angle)>50?4:8
     near(s.limit*3.6,expected)
@@ -112,7 +131,7 @@ test('4250 • configured caps combine with lift limits, fine control and the un
   for (const [height,angle,target] of [[.2,10,max],[.2,15,6.3],[.2,45,3.4],[1,20,5.6],[1,56,3.4],[3,54,2.9]]) {
     const s=dock({height,turnAngle1:15,turnSpeed1:6.3,turnAngle2:45,turnSpeed2:3.4})
     s.steer=angle*DEG
-    run(s,TPS+12)
+    run(s,TPS*rampSeconds+12)
     near(s.limit*3.6,target)
     assert.ok(s.travelTarget({fine:true,drive:1},false)<=.55)
     s.cfg.limits=false
@@ -131,18 +150,18 @@ test('4250 • local and worker forecasts preserve a partially completed ramp du
   const s=dock()
   s.steer=52*DEG
   const u={drive:1}
-  run(s,TPS/4,u)
-  assert.ok(s.turnTime>0 && s.turnTime<1)
+  run(s,3*TPS/4,u)
+  assert.ok(s.turnTime>0 && s.turnTime<rampSeconds)
   const old=point(s), copy=restore(structuredClone(snapshot(s))), b=branch(s)
   assert.ok(agrees(old,b))
-  b.turnTime=1
+  b.turnTime=rampSeconds
   assert.ok(!agrees(old,b))
   const forecast=new Predictor().read(s,u)
   run(s,stepsAhead,u)
   run(copy,stepsAhead,u)
   near(s.limit,copy.limit)
   near(s.groundSpeed,copy.groundSpeed)
-  near(s.turnTime,.75)
+  near(s.turnTime,1.25)
   near(s.turnTime,copy.turnTime)
   near(forecast.line.margin,s.line.margin)
 })

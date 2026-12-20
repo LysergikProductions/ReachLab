@@ -2,6 +2,7 @@
 // for every other scenario, including a concurrent predictor or comparison.
 import { Vector3, Quaternion } from 'three'
 import { fixed, obb } from './geometry.js'
+import { warehouse } from './spec.js'
 import { van } from './shipment.js'
 const q=new Quaternion()
 let cached
@@ -10,12 +11,12 @@ export function trailerWorld(bed) {
   if (cached) return cached
   const {mouth,centre:z,opening,inside,length,ceiling:h}=van
   const out=fixed.filter(b=>!(b.kind==='wall' && b.o.x < -18) &&
-                            !(b.kind==='door' && b.o.z===z))
+                            !(['door','lintel'].includes(b.kind) && b.o.z===z))
   const add=(kind,x,y,z,w,height,d)=>out.push(obb(new Vector3(x,y,z),q,w,height,d,kind))
   const north=z-opening/2, south=z+opening/2
-  add('wall',mouth-0.15,5.7,(-21+north)/2,0.3,11.4,21+north)
-  add('wall',mouth-0.15,5.7,(21+south)/2,0.3,11.4,21-south)
-  add('header',mouth-0.15,(11.4+h)/2,z,0.3,11.4-h,opening)
+  add('wall',mouth-0.15,6.15,(warehouse.north+north)/2,0.3,12.3,north-warehouse.north)
+  add('wall',mouth-0.15,6.15,(warehouse.south+south)/2,0.3,12.3,warehouse.south-south)
+  add('header',mouth-0.15,(12.3+h)/2,z,0.3,12.3-h,opening)
   for (const side of [-1,1])
     add('trailer wall',mouth-length/2,h/2,z+side*(inside/2+0.045),length,h,0.09)
   add('trailer nose',mouth-length-0.075,h/2,z,0.15,h,inside)
@@ -40,7 +41,7 @@ export function positionVan(list,bed) {
   const base=trailerWorld()
   const cos=1/Math.sqrt(1+bed.slope*bed.slope), sin=bed.slope*cos
   for(let i=list.length-5;i<list.length;i++) {
-    const b=base[i], live=list[i]
+    const b=base[base.length-(list.length-i)], live=list[i]
     if(b.kind==='header') {
       // Only the bottom of the doorway follows the sill.
       live.o.y=b.o.y+bed.y/2

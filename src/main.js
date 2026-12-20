@@ -1,3 +1,7 @@
+import { Fleet } from './fleet.js'
+import { Walker } from './walking.js'
+import { PushReadout } from './pushReadout.js'
+import { Wayfinding } from './wayfinding.js'
 import { SteeringKeys } from './steeringKeys.js'
 import { ReachButtons } from './reachButtons.js'
 import { setDetail } from './walkaround.js'
@@ -67,6 +71,7 @@ function resetForecast() {
   trailStart = sim.clock
   preview = forecast()
 }
+let fleet, runConfig, walker, wayfinding, pushReadout
 let sim,
   view,
   inspector,
@@ -112,6 +117,7 @@ function pause(value) {
   gripPending = false
   paused = value
   if (paused) {
+    if(walker) clearKeys()
     steeringKeys.reset(steerDirection(), fineSteering())
     if (sim && Math.sign(sim.steerHold) !== steerDirection()) sim.steerHold = 0
     usb?.hush()
@@ -140,7 +146,7 @@ function refreshModel() {
   updateSteering()
   const t = sim.spec
   $('modelTitle').textContent = 'ReachWorks ' + t.name
-  $('modelSub').innerHTML = (sim.dock ? 'Dockstocker' : 'Single reach') + ' <span> / </span> 36 V'
+  $('modelSub').innerHTML = (sim.dock ? 'Dockstocker' : 'Single reach') + ' <span> / </span> '+fleet.active.id+' <span> / </span> 36 V'
   $('reachMeter').hidden = sim.dock
   $('reachAction').textContent = sim.dock ? 'Buttons' : 'Reach'
   $('reachKeys').title = sim.dock ? 'Press the red finger switches · no reach mechanism' : 'Extend or retract the fork carriage'
@@ -157,11 +163,15 @@ function start(conf, camera = cams[0]) {
   travel?.off()
   audio?.hush()
   disc?.cancel()
-  cfg = conf
+  walker=view.walker=null
+  wayfinding.mode(false)
+  document.body.classList.remove('walking')
+  cfg = runConfig = {...conf}
   sim = new Sim(cfg)
+  settleStart(sim)
+  fleet=view.fleet=new Fleet(sim,savedTillerRatio)
   view.cabTurn.reset()
   refreshModel()
-  settleStart(sim)
   gauges.reset(sim)
   applyReadouts()
   if (!!conf.low !== view.low) {
@@ -195,7 +205,101 @@ function start(conf, camera = cams[0]) {
   }
   pause(false)
 }
+function changeCab(){
+  if (modal() || comparison.active) return
+  if (paused) return toast('Press P to resume first')
+  if (!walker) {
+    const reason=fleet.blocked()
+    if (reason) return toast(reason)
+    const next=new Walker()
+    if(!next.exit(sim,fleet.active.id))return toast('Cab step is blocked · move the truck clear')
+    const captured=document.pointerLockElement===view.el
+    fleet.active.log=history
+    releaseControls(captured)
+    if (!fleet.park()) return
+    scripted=manualLevel=summary=false
+    predictor.reset()
+    view.cabTurn.reset()
+    view.sight.reset()
+    view.drag=view.clickedMonitor=view.cargoClick=false
+    view.cabPose=null
+    $('dismissInspect').click()
+    chooseCam('Cab')
+    walker=view.walker=next
+    document.body.classList.add('walking')
+    $('modelTitle').textContent='On foot'
+    $('headPosition').hidden=$('runNotice').hidden=$('toast').hidden=$('restart').hidden=true
+    wayfinding.mode(true)
+    wayfinding.prompt=null
+    // Preserve drag and keyboard look in previews without pointer lock.
+    if (!captured) captureLook()
+  } else {
+    const unit=walker.nearest(fleet.units)
+    if(!unit) return toast('Move beside the rear cab step to board')
+    releaseControls()
+    sim=fleet.board(unit)
+    cfg=sim.cfg
+    walker=view.walker=null
+    document.body.classList.remove('walking')
+    wayfinding.mode(false)
+    view.cabTurn.reset()
+    view.sight.reset()
+    view.cabPose=null
+    view.loadMarker.pin=null
+    refreshModel()
+    chooseCam('Cab')
+    gauges.reset(sim)
+    applyReadouts()
+    resetForecast()
+    windowStats=interval()
+    // Telemetry for a machine resumes on the same warehouse clock.
+    history=unit.log ||= [sample(sim,{},preview)]
+    toast(unit.id+' · '+sim.spec.name+' · '+Math.round(sim.pack.charge)+'% charge · '+sim.pack.health+'% health')
+  }
+  bank=previous=0
+  view.dirty=true
+  lastVisual=''
+}
+function captureLook(){
+  if (!walker || paused || modal() || document.pointerLockElement || !view.el.requestPointerLock) return
+  try { view.el.requestPointerLock()?.catch(()=>{}) } catch {}
+}
+function wireWalking(){
+  wayfinding=new Wayfinding()
+  pushReadout=new PushReadout()
+  $('changeCab').onclick=$('walkBoard').onclick=$('boardPrompt').onclick=changeCab
+  $('walkMap').onclick=()=>wayfinding.toggle()
+  const c=view.el
+  let drag=null
+  c.addEventListener('pointerdown',e=>{
+    if(!walker || paused || document.pointerLockElement || e.button!==0)return
+    c.setPointerCapture(e.pointerId)
+    drag={x:e.clientX,y:e.clientY,moved:false}
+  })
+  c.addEventListener('pointermove',e=>{
+    if(!walker || paused || !drag || document.pointerLockElement || !(e.buttons&1))return
+    const dx=e.clientX-drag.x,dy=e.clientY-drag.y
+    if(dx||dy) {
+      walker.look(dx,dy)
+      drag={x:e.clientX,y:e.clientY,moved:true}
+    }
+  })
+  c.addEventListener('pointerup',()=>{
+    if(walker && drag && !drag.moved)captureLook()
+    drag=null
+  })
+  c.addEventListener('lostpointercapture',()=>{drag=null})
+  document.addEventListener('pointerlockchange',()=>{
+    $('lookHint').textContent=document.pointerLockElement===c?'Mouse to look · Esc to release':'Click or drag to look'
+    drag=null
+  })
+  document.addEventListener('mousemove',e=>{
+    if(walker && !paused && !modal() && document.pointerLockElement===c)
+      walker.look(e.movementX,e.movementY)
+  })
+}
 function orbitPreset() {
+  if(view.batteryBayOrbit(sim)) return
   switch (cfg.spawn) {
     case 'mixed':
     case 'drum':
@@ -309,6 +413,12 @@ function finish(title) {
   $('restart').hidden = false
 }
 function step(forced) {
+  if (walker) {
+    fleet.idle()
+    walker.step(sim,keys,DT)
+    tick++
+    return
+  }
   const u = forced ?? (scripted ? inputsAt(tick / TPS) : controls())
   const beforeLift = sim.h
   const brakeTap = !scripted && brakePending && !keys.has('Space') && !usb.input?.brake
@@ -350,6 +460,21 @@ function step(forced) {
 }
 let lastVisual = '', framesDrawn = 0, samplePerformance
 function draw() {
+  wayfinding.update(fleet,walker)
+  pushReadout.update(sim,walker)
+  if (walker) {
+    showReceipt(sim,toast)
+    $('runNotice').hidden=!paused
+    $('runNotice').textContent='Paused · P to resume'
+    const key=[walker.x,walker.z,walker.floor,walker.yaw,walker.pitch,walker.gait,walker.phase,sim.motion,sim.dockBed?.y].map(v=>(v||0).toFixed(5)).join('|')
+    if (lastVisual!==key || view.dirty) {
+      lastVisual=key
+      view.dirty=false
+      view.walkFrame(sim)
+      framesDrawn++
+    }
+    return
+  }
   reachButtons.display(sim, usb.input)
   // Skip identical 3D frames while stopped or paused. UI and telemetry
   // still track the fixed-step solver independently of graphics speed.
@@ -484,7 +609,7 @@ function error(e) {
     (window.self !== window.top ? 'Download the HTML and open it directly in Chrome or Edge. ' : '') +
     (graphics
       ? 'This simulator needs WebGL 2. Check graphics acceleration and restart the browser.'
-      : 'If this repeats, share this message with the simulator version (2.6.5).')
+      : 'If this repeats, share this message with the simulator version (2.7.1).')
   $('error').hidden = false
 }
 function frame(now) {
@@ -495,20 +620,22 @@ function frame(now) {
       return
     }
     const dialogOpen = modal()
-    usb.poll(!paused && !dialogOpen && !document.hidden && !sim.tip)
+    usb.poll(!walker && !paused && !dialogOpen && !document.hidden && !sim.tip)
     if (!dialogOpen) {
       const elapsed = previous ? Math.min(maxElapsed, (now - previous) / 1000) : 0
       if (!paused) {
         bank = advanceFixed(bank + elapsed*rates[rate], () => { step(); return !paused })
       }
+      if(!walker){
       if (sim.tip) view.cabTurn.cancel()
       const turned = !sim.tip && view.cabTurn.advance(view, elapsed)
       if (turned) $('headPosition').hidden = true
       view.sight.tick(view, sim, elapsed, turned, !!(travel.buttons & 4))
+      }
       draw()
     }
     if (modal() && view.mode === 'Cab' && view.dirty) draw()
-    audio.update(sim, alertRed)
+    audio.update(sim, alertRed, walker)
     // Count only completed live steps and actual 3D draws. A cab monitor,
     // prediction or HUD update is never a second frame.
     samplePerformance(now, framesDrawn, tick, rates[rate], !paused && !dialogOpen && !document.hidden, !previous)
@@ -519,9 +646,9 @@ function frame(now) {
     error(e)
   }
 }
-function releaseControls(){
+function releaseControls(keepLook=false){
   usb?.hush()
-  travel.off()
+  travel.off(keepLook===true)
   audio.hush()
   disc.cancel()
   clearKeys()
@@ -540,13 +667,13 @@ function benchmarkAPI(){
       setPhysicsRate(hz)
       predictor=new ForecastBridge()
       predictor.setSync($('syncForecast').checked)
-      start({...cfg})
+      start({...runConfig})
       toast('Physics · '+hz+' TPS')
     },
     save(){
       predictor.disable()
       const {mode,az,elv,zoom,tilt,look,cabPose}=view
-      saved={sim,cfg,history,windowStats,scripted,paused,rate,manualLevel,summary,tick,gauges,
+      saved={sim,cfg,fleet,runConfig,history,windowStats,scripted,paused,rate,manualLevel,summary,tick,gauges,
         predicting,hz:TPS,returnView,trailStart,lastInput,
         restart:$('restart').hidden,pose:{mode,az,elv,zoom,tilt,look,cabPose,eye:view.eye.clone()},
         turn:{...view.cabTurn}}
@@ -572,8 +699,9 @@ function benchmarkAPI(){
     step,
     restore(){
       setPhysicsRate(saved.hz)
-      ;({sim,cfg,history,windowStats,scripted,rate,manualLevel,summary,tick,gauges,
+      ;({sim,cfg,fleet,runConfig,history,windowStats,scripted,rate,manualLevel,summary,tick,gauges,
           predicting,returnView,trailStart,lastInput}=saved)
+      view.fleet=fleet
       pause(saved.paused)
       refreshModel()
       applyReadouts()
@@ -595,6 +723,7 @@ function benchmarkAPI(){
 }
 function wire() {
   icons()
+  wireWalking()
   wireReceipt()
   samplePerformance = wirePerformance($)
   const period = $('loadSamples'), fast = $('loadEveryFrame')
@@ -666,13 +795,13 @@ function wire() {
   audio = wireAudio(() => !paused && !modal() && !comparison?.active && !document.hidden, view)
   showSetup = setup(start)
   showCoast = coastSelector('liveCoast', (value) => {
-    cfg.coast = sim.cfg.coast = value
+    runConfig.coast = cfg.coast = sim.cfg.coast = value
     rememberCoast(value)
   })
   travel = new Travel(
     view,
     keys,
-    () => !modal() && !paused && !sim.tip,
+    () => !walker && !modal() && !paused && !sim.tip,
     () => {
       usb?.off()
       if (scripted) scripted = false
@@ -682,7 +811,7 @@ function wire() {
     },
   )
   disc = wireDisc(
-    () => !modal() && !paused && view.mode === 'Cab',
+    () => !walker && !modal() && !paused && view.mode === 'Cab',
     () => {
       if (scripted) {
         scripted = false
@@ -706,13 +835,13 @@ function wire() {
     if (view.mode === 'Cab') view.resetEye()
   }
   $('steerMode').onclick = () => {
-    sim.cfg.assist = cfg.assist = !cfg.assist
+    runConfig.assist = sim.cfg.assist = cfg.assist = !cfg.assist
     updateSteering()
     toast(cfg.assist ? 'Steering · Auto-centre on' : 'Steering · Hold angle  /  F to centre')
   }
   $('pause').onclick = () => pause(!paused)
   $('step').onclick = advance
-  $('reset').onclick = $('retry').onclick = () => start(cfg)
+  $('reset').onclick = $('retry').onclick = () => start(runConfig)
   $('recover').onclick = () => {
     if (!sim.recover()) {
       toast('No clear position available')
@@ -746,7 +875,7 @@ function wire() {
   }
   $('setup').onclick = () => {
     releaseControls()
-    showSetup(cfg)
+    showSetup(runConfig)
   }
   $('help').onclick = $('keys').onclick = help
   $('mark').onclick = () => {
@@ -843,6 +972,34 @@ function wire() {
       return
     // The numeric keypad also reports Delete with Num Lock off.
     const k = e.key === 'Delete' ? 'Delete' : e.code
+    if(k==='F4') {
+      e.preventDefault()
+      if(!e.repeat) pushReadout.toggle()
+      return
+    }
+    if(k==='Tab' || k==='F2') {
+      e.preventDefault()
+      if(!e.repeat) k==='Tab'?changeCab():wayfinding.toggle()
+      return
+    }
+    if (walker) {
+      const bind={KeyP:'pause',KeyH:'help',KeyO:'setup',KeyM:'mute',KeyT:'rate',F3:'showPerformance',
+        Backspace:'reset', Delete:'reset'}
+      if (k==='Escape' && wayfinding.expanded) wayfinding.toggle()
+      if (bind[k] || k==='KeyU' || k==='Space' || k.startsWith('Arrow') || k.startsWith('Shift') || ['KeyW','KeyA','KeyS','KeyD'].includes(k)) {
+        e.preventDefault()
+        if (!e.repeat) {
+          if(bind[k]) $(bind[k]).click()
+          else if(k==='KeyU') document.body.classList.toggle('clean')
+          else if(!paused) keys.add(k)
+        }
+      }
+      return
+    }
+    if(k==='Escape' && wayfinding.expanded){wayfinding.toggle();return}
+    // A held look or strafe key must be released before it can move a
+    // hydraulic function or steer the truck after boarding.
+    if (e.repeat && !keys.has(k) && (k.startsWith('Arrow') || k==='KeyA' || k==='KeyD')) {e.preventDefault();return}
     if (k === 'End' && view.mode === 'Cab') {
       e.preventDefault()
       if (!e.repeat && !sim.tip) view.cabTurn.flip(view)
@@ -931,7 +1088,7 @@ function wire() {
     }
   })
   window.addEventListener('keyup', (e) => {
-    if (keys.delete(e.code)) recordSteering(e)
+    if (keys.delete(e.code) && !walker) recordSteering(e)
   })
   window.addEventListener('blur', () => {
     clearKeys()

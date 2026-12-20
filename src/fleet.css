@@ -1,0 +1,51 @@
+#walkKeys,#footGuide,#boardPrompt,#fleetMap { position:fixed }
+#walkKeys,#footGuide,#boardPrompt { display:none }
+#changeCab,#planToggle { font-size:12px; padding:0 6px; gap:6px }
+#changeCab { color:var(--teal) }
+#changeCab kbd,#boardPrompt kbd { color:var(--teal); border-color:#67e8d571 }
+#planToggle[aria-pressed=true]{color:var(--teal)}
+body.walking :is(#disc,#drive,#telemetry,#cameras,#hint,#bladeTools,#modelDetail,#stick,#headPosition,#recover,#mouseDrive,#clockButton,#usbToggle,#strainToggle,#strainPanel,#timer,#step,footer,#detailMeasure,#restart){ display:none!important }
+body.walking #scene { cursor:crosshair }
+body.walking:not(.clean) #walkKeys {
+ display:flex; height:var(--foot); left:0; right:0; bottom:0; gap:clamp(8px,3vw,48px); align-items:center;
+ justify-content:center; background:#10151b; border-top:1px solid var(--line); font-size:12px; color:#c6d2dc
+}
+#walkKeys span { white-space:nowrap }
+#walkKeys button {font-size:12px;gap:5px}
+body.walking:not(.clean) #footGuide {
+ display:flex; align-items:center; top:calc(var(--bar) + var(--pad)); left:var(--pad);
+ padding:11px 15px; gap:10px; border-radius:9px; font-size:12px
+}
+#bearing {width:18px;height:18px;color:var(--teal)}
+#footSpeed {border-left:1px solid var(--line);padding-left:12px;color:var(--muted);font-family:var(--mono)}
+body.walking:not(.clean) #boardPrompt:not([hidden]) {
+ display:flex; align-items:center; justify-content:center; bottom:calc(var(--foot) + 30px); left:50%; transform:translateX(-50%);
+ text-align:left; padding:12px 18px; height:auto; gap:14px; border:1px solid #66e9d488; border-radius:10px;
+ background:#101820f5; box-shadow:0 8px 32px #10182055; color:white
+}
+#boardPrompt span {display:grid; gap:4px}
+#boardPrompt small {color:#beccd7;font:11px var(--mono)}
+#boardPrompt strong {color:var(--teal); font-size:13px}
+#fleetMap { right:var(--pad);top:calc(var(--bar) + var(--pad));z-index:4;width:min(215px,29vw,36vh);
+ background:#101a24eb; box-shadow:0 4px 20px #09122140; padding:8px; border-radius:12px; border:1px solid #ffffff28 }
+#fleetMap[hidden],body.clean #fleetMap,#fleetMap:not(.fullPlan) #roster {display:none}
+#fleetMap.fullPlan {width:min(400px,45vw,calc(100vh - 100px));max-height:calc(100vh - var(--bar) - var(--foot) - 2 * var(--pad)); overflow:auto; background:#101a24f7}
+#floorPlan { display:block; width:100%; height:auto}
+#planSize {height:24px; font-size:12px;padding:0 6px}
+#planSize small {font:10px var(--mono);color:#94a6b6}
+#planClose {margin-left:auto;padding:0 6px;height:24px;font-size:18px}
+#roster {font:12px var(--mono);margin:4px 6px}
+#roster>div,#unitRows>div{display:grid;grid-template-columns:1fr 1fr 1fr 1fr 1fr;align-items:center; gap:3px; padding:6px 3px;border-top:1px solid var(--line)}
+#roster>div {color:var(--muted);font:11px Inter,Arial}
+#unitRows b {color:var(--teal)}
+#unitRows div[data-dock] b {color:#ffc16a}
+#unitRows .driven{background:#ffffff10}
+#unitRows .driven b{color:white!important}
+#roster :is(div,span)>span:nth-child(n+3){text-align:right}
+#roster p{font:11px Inter,Arial;line-height:1.5;color:#aebdca;margin:6px 2px 0}
+@media(max-width:1250px) {footer {gap:4px} #keys {font-size:0;gap:0} #changeCab,#planToggle {padding:0 4px}}
+@media(max-width:1100px) { #horn{font-size:0;gap:0} footer div:nth-child(8){display:none} }
+@media(max-width:895px) { #keys, #walkKeys .optional, #footSpeed{display:none} #walkKeys {gap:10px!important} }
+@media(max-width:740px) { #changeCab,#planToggle{font-size:0;gap:0} #walkKeys span{font-size:10px} }
+@media(max-height:775px) { #fleetMap.fullPlan{width:min(345px,44vw)} #fleetMap.fullPlan #floorPlan {width: min(100%,47vh);margin:auto} }
+@media(min-width:940px){body.walking header .model {display:flex!important} body.walking header .model small {display:block!important}}

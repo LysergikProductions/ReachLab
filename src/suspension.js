@@ -45,7 +45,8 @@ export function stepBed(s, contacts) {
   let activeRR = 0, activeRF = 0, activeFF = 0
   for (const box of s.stock) {
     const x = box.o.x
-    if (x >= joint.hinge) continue
+    // Loads parked on the overhead racks above the plate do not load the bed.
+    if (x >= joint.hinge || (x > van.mouth && box.p.y > .5)) continue
     const share = bedShare(s, x, box.o.z)
     if (!share) continue
     const m = box.p.mass, coupled = m * share * share
@@ -70,7 +71,7 @@ export function stepBed(s, contacts) {
     rf += coupled * r * f
     ff += coupled * f * f
   }
-  for (const w of s.wheels) {
+  for (const w of s.parkedWheels?.length ? s.wheels.concat(s.parkedWheels) : s.wheels) {
     if (!w.normal) continue
     const force = (w.surfaceN ?? w.normal) * bedShare(s, w.surfaceX, w.surfaceZ)
     if (!force) continue

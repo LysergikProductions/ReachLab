@@ -75,8 +75,8 @@ test('An independent pallet landing on concrete makes one wood hit, without adva
 
 test('Rear chassis hitting a wall produces a body thump after silent travel', () => {
   const s = new Sim({ height: 0.22, mass: 0 })
-  s.com.z += 11
-  s.o.z += 11
+  s.com.z += 73  // 2 m from the expanded south wall
+  s.o.z += 73
   run(s, 270, { drive: -1 })
   assert.equal(s.hitCount, 0)
   run(s, 110, { drive: -1 })
