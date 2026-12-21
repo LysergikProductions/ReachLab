@@ -1,19 +1,19 @@
 import { BatteryLeads } from './batteryLeads.js'
-// A parked machine keeps its actual Sim pose and carried load. Use one
-// merged exterior per parked pose, retaining the solver's fork profiles,
+// A parked machine keeps its actual Sim pose and carried load. Bake the
+// frame separately from the floating carriage, retaining the fork profiles,
 // flex, sleeves, attachment and head transforms. The nearest machine on
 // foot borrows the high-detail live Vehicle, including the real controls.
 import * as T from 'three'
 import { batch, box, cyl, decal, group, pi, radial, releaseBatch, rod, roundBox, sign, texture } from './art.js'
 import { bakeTrim } from './trim.js'
 import { logo } from './coachwork.js'
-import { dockPivot, face, forkRot, tiltPivot } from './inertia.js'
+import { dockPivot, face, forkRot, tiltPivot, up } from './inertia.js'
 import { mastExtension } from './mast.js'
 import { linkage, forkFinish } from './reachAssembly.js'
 import { makeGripper } from './gripper.js'
 import { forkMeshes } from './forkmesh.js'
 import { pocketBase } from './flex.js'
-import { floorHeight } from './dockSurface.js'
+import { floorTerrain } from './dockSurface.js'
 import { cargo, updateTankArt } from './depot.js'
 
 const red=0xcb1528, burgundy=0x911223, ink=0x171c21, steel=0x333a42,
@@ -158,7 +158,7 @@ function operatorBay(g,dock) {
   box(g,0x0f1e23,x,y,mz+.025,.196,.116,.003)
 }
 
-function mast(g,s,head) {
+function mast(g,s,head,carriage) {
   const dock=s.dock, extra=mastExtension(s), h=s.spec.collapsed
   const pivot=dock?dockPivot:new T.Vector3(0,0,-.745)
   const tilt=group(g,...pivot.toArray()), rails=group(tilt,...pivot.clone().negate().toArray())
@@ -191,31 +191,40 @@ function mast(g,s,head) {
     const x=(dock ? .126 : .307)*k, z=dock ? -1.449 : -.747
     cyl(rails,ink,x,h*.393,z,.029,h*.733)
     cyl(rails,wear,x,h*.759+extra*.25,z,.019,h*.319+extra*.5)
-    if(dock)rod(rails,steel,[.272*k,s.h+.43,-1.46],[.272*k,s.h+.43,-1.62],.079)
+    if(dock){
+      // The links travel with the carriage in the tilted slide.
+      const u=.272*k-s.shift
+      rod(carriage,steel,[u,.43,s.spec.head-1.46],[u,.43,s.spec.head-1.62],.079)
+    }
   }
   if(!dock){
+    // These dimensions are in chassis axes. Bake them in heel space
+    // so the pantograph rises with the head while tilt stays constant.
+    const arms=group(carriage)
+    arms.quaternion.copy(head.quaternion).invert()
+    arms.position.copy(head.position).negate().applyQuaternion(arms.quaternion)
     const pin=tiltPivot(s), p=linkage(s.reach,s.tilt)
     const y=pin.y+.171, rear=pin.z+.089+s.reach, front=rear-.001*p.span
     for(const k of both){
       for(const j of [0,1]){
         const x=k*(j ? .224 : .186)
-        const arm=rod(g,j?trim:steel,[x,y,j?front:rear],[x,y-.001*p.drop,j?rear:front],.085)
+        const arm=rod(arms,j?trim:steel,[x,y,j?front:rear],[x,y-.001*p.drop,j?rear:front],.085)
         arm.scale.x=.024
-        cyl(g,wear,x,y-.0005*p.drop,(front+rear)/2,.029,.03,'x')
+        cyl(arms,wear,x,y-.0005*p.drop,(front+rear)/2,.029,.03,'x')
       }
-      box(g,steel,.289*k,y-.362,rear+.085,.064,.78,.174)
-      box(g,dark,.259*k,y-.36,front-.065,.047,.738,.133)
+      box(arms,steel,.289*k,y-.362,rear+.085,.064,.78,.174)
+      box(arms,dark,.259*k,y-.36,front-.065,.047,.738,.133)
     }
   }
   const high=dock ? 1.219 : .892, low=dock ? .589 : .634, w=dock ? .899 : .876
   for(const k of both){
-    box(head,ink,k*(w-.034)/2,high*.51,.043,.034,high*.98,.042)
-    box(head,amber,k*(w-.034)/2,high-.184,.02,.018,.078,.005)
-    box(head,dock?trim:red,k*.271,.45,.055,.085,.127,.067)
+    box(carriage,ink,k*(w-.034)/2,high*.51,.043,.034,high*.98,.042)
+    box(carriage,amber,k*(w-.034)/2,high-.184,.02,.018,.078,.005)
+    box(carriage,dock?trim:red,k*.271,.45,.055,.085,.127,.067)
   }
-  for(const y of [.122,.461])box(head,steel,0,y,.065,w-.055,.069,.045)
-  for(const y of [low,high-.019])box(head,ink,0,y,.042,w,.034,.042)
-  for(let j=-3;j<=3;j++)box(head,dark,j*.105,(low+high)*.5,.043,.014,high-low-.028,.023)
+  for(const y of [.122,.461])box(carriage,steel,0,y,.065,w-.055,.069,.045)
+  for(const y of [low,high-.019])box(carriage,ink,0,y,.042,w,.034,.042)
+  for(let j=-3;j<=3;j++)box(carriage,dark,j*.105,(low+high)*.5,.043,.014,high-low-.028,.023)
 }
 
 function livery(root,s) {
@@ -265,16 +274,17 @@ function plateArt(ctx,id,s) {
 
 // Unit tags are fitted to the guard and power unit so they are visible
 // from either flank and the step. A fourth faces the forks.
-function identification(root) {
+function identification(root,front) {
   const panel=texture(640,160,()=>{})
   const surface=new T.MeshBasicMaterial({map:panel})
-  let last
+  let lastId, lastPercent
   return (id,s,refreshOnly=false)=>{
-    const key=id+'/'+Math.round(s.pack.charge)
-    if(last!==key) {
+    const percent=Math.round(s.pack.charge)
+    if(lastId!==id || lastPercent!==percent) {
       plateArt(panel.image.getContext('2d'),id,s)
       panel.needsUpdate=true
-      last=key
+      lastId=id
+      lastPercent=percent
     }
     if(refreshOnly)return
     releaseBatch(root)
@@ -287,16 +297,14 @@ function identification(root) {
     }
     box(mount,ink,0,y,d ? .187 : .344,.466,.122,.016)
     decal(root,surface,0,y,d ? .196 : .353,.457,.114)
-    const head=group(root)
-    head.position.copy(face(s))
-    head.quaternion.copy(forkRot(s))
+    batch(root,false)
+    front.clear()
     // The unit display sits within the frame, behind the bearing surface.
     if(!s.load){
       const height=d ? 1.143 : .82
-      box(head,ink,0,height,.018,.45,.108,.026)
-      decal(head,surface,0,height,.004,.432,.108,pi)
+      box(front,ink,0,height,.018,.45,.108,.026).castShadow=false
+      decal(front,surface,0,height,.004,.432,.108,pi)
     }
-    batch(root,false)
   }
 }
 
@@ -304,7 +312,9 @@ class Standby {
   constructor(parent) {
     this.node=group(parent)
     this.root=group(this.node)
-    this.tag=identification(group(this.root))
+    const fixedTags=group(this.root)
+    this.front=group(this.root)
+    this.tag=identification(fixedTags,this.front)
     this.body=group(this.root)
     this.frame=group(this.body)
     this.leads=new BatteryLeads(this.body)
@@ -312,34 +322,44 @@ class Standby {
     this.head=group(this.body)
     this.bend=forkMeshes(this.head)
     this.paint=forkFinish(this.head.children.slice())
+    this.carriage=group(this.head)
     this.grip=makeGripper(this.head)
     this.load=group(this.head)
     this.shade=decal(this.node,radial(),0,0,0,2.05,2.92,0,-pi/2)
     this.under=decal(this.node,this.shade.material.clone(),0,0,0,1.96,2.08,0,-pi/2)
+    this.normal=new T.Vector3()
+    this.grade=new T.Quaternion()
+  }
+  float(s){
+    // The passive solver changes h and slack together, leaving the
+    // cylinder stroke and the baked telescope extension unchanged.
+    this.height=s.h
+    this.head.quaternion.copy(forkRot(s))
+    this.head.position.copy(face(s,this.head.quaternion))
+    this.front.position.copy(this.head.position)
+    this.front.quaternion.copy(this.head.quaternion)
   }
   park({id,sim:s}){
     this.sim=s
     this.root.name=id+' · '+s.spec.name
-    this.root.position.copy(s.o)
-    this.root.quaternion.copy(s.q)
-    this.tag(id,s)
     livery(this.livery,s)
-    // All paint and steel below are baked to one owned, disposable mesh.
-    for(const m of this.frame.children){
-      if(m.isMesh){m.geometry.dispose();m.material.dispose()}
+    const {frame,carriage}=this
+    for(const part of [frame,carriage]){
+      for(const m of part.children){
+        if(m.isMesh){m.geometry.dispose();m.material.dispose()}
+      }
+      part.clear()
     }
-    const frame=this.frame
-    frame.clear()
     if(s.dock)dockBody(frame,s)
     else reachBody(frame,s)
     operatorBay(frame,s.dock)
-    this.head.position.copy(face(s))
-    this.head.quaternion.copy(forkRot(s))
-    const pose=group(frame)
-    pose.position.copy(this.head.position)
-    pose.quaternion.copy(this.head.quaternion)
-    mast(frame,s,pose)
+    this.float(s)
+    mast(frame,s,this.head,carriage)
     bakeTrim(frame)
+    bakeTrim(carriage)
+  }
+  setLoad(s){
+    this.cargo=s.load
     this.bend(s.flex)
     this.paint(s.dock)
     this.grip(s)
@@ -352,13 +372,46 @@ class Standby {
       this.load.position.copy(pocketBase(s.flex))
       this.load.quaternion.copy(s.flex.deck)
     }
-    const blob=(m,p,a)=>{
-      m.position.set(p.x,floorHeight(s,p.x,p.z)+.009,p.z)
-      m.rotation.y=s.yaw()
-      m.material.opacity=a
+  }
+  project(mesh,s){
+    const p=mesh.position
+    p.y=floorTerrain(s,p.x,p.z,this.normal)+.009
+    mesh.rotation.set(-pi/2,this.yaw,0,'YXZ')
+    if(this.normal.y!==1)mesh.quaternion.premultiply(this.grade.setFromUnitVectors(up,this.normal))
+  }
+  update(unit){
+    const s=unit.sim, first=this.sim!==s
+    if(first)this.park(unit)
+    const lifted=this.height!==s.h
+    if(lifted)this.float(s)
+    const changed=first || this.cargo!==s.load
+    if(changed)this.setLoad(s)
+    this.tag(unit.id,s,!changed)
+    this.leads.update(s)
+    // A bump can move a parked truck without changing its Sim, cargo or
+    // controls. Its tags, leads, carried load and chassis all share root.
+    const root=this.root, base=this.shade.position, load=this.under.position
+    const moved=changed || lifted || !root.position.equals(s.o) || !root.quaternion.equals(s.q)
+    if(moved){
+      root.position.copy(s.o)
+      root.quaternion.copy(s.q)
+      this.yaw=s.yaw()
+      base.set(0,0,s.dock ? -.672 : -.48).applyQuaternion(s.q).add(s.o)
+      if(s.load)load.copy(this.load.position).applyQuaternion(this.head.quaternion)
+        .add(this.head.position).applyQuaternion(s.q).add(s.o)
     }
-    blob(this.shade,s.world(new T.Vector3(0,0,s.dock ? -.672 : -.48)),s.tip ? 0 : .76)
-    if(s.load)blob(this.under,s.world(this.load.position.clone().applyQuaternion(this.head.quaternion).add(face(s))),Math.max(0,.62-s.h*.29))
+    // The trailer floor can settle independently of a resting truck.
+    const bed=s.dockBed
+    if(moved || this.bedY!==bed?.y || this.slope!==bed?.slope || this.drain!==s.cfg.slope){
+      this.bedY=bed?.y
+      this.slope=bed?.slope
+      this.drain=s.cfg.slope
+      this.project(this.shade,s)
+      if(s.load)this.project(this.under,s)
+    }
+    this.shade.material.opacity=s.tip ? 0 : .76
+    this.under.material.opacity=!s.tip && s.load?.mass ? Math.max(0,.62-s.h*.29) : 0
+    return moved
   }
 }
 
@@ -369,6 +422,7 @@ export class ParkedArt {
     this.vehicle=vehicle
     this.bays=[]
     this.forward=new T.Vector3()
+    this.cab=new T.Vector3()
   }
   update(units,active,eye,camera=null) {
     // The machine next to the walker gets the live controls and hardware.
@@ -381,14 +435,15 @@ export class ParkedArt {
         const s=unit.sim
         // Rank the cab midpoint. Prefer a visible machine over one that
         // is slightly closer but behind the operator in the next stall.
-        const depth=s.dock ? .69 : .48, yaw=s.yaw()
-        const dx=s.o.x-eye.x-Math.sin(yaw)*depth, dz=s.o.z-eye.z-Math.cos(yaw)*depth
+        const cab=this.cab.set(0,0,s.dock ? -.69 : -.48).applyQuaternion(s.q).add(s.o)
+        const dx=cab.x-eye.x, dz=cab.z-eye.z
         const d=Math.hypot(dx,dz)
         const bias=camera?1.36*(1-(dx*f.x+dz*f.z)/Math.max(.01,d)):0
         const distance=d+bias-(this.close===unit ? .22:0)
         if(distance<best){best=distance;closest=unit}
       }
     }
+    let closeMoved=false
     for(let i=0;i<units.length;i++){
       const unit=units[i]
       const slot=this.bays[i]??=new Standby(this.root)
@@ -397,19 +452,18 @@ export class ParkedArt {
         slot.sim=null
         continue
       }
-      if(slot.sim!==unit.sim)slot.park(unit)
-      else slot.tag(unit.id,unit.sim,true)
-      slot.leads.update(unit.sim)
-      slot.body.visible=slot.shade.visible=unit!==closest
-      slot.under.visible=unit!==closest&&!!unit.sim.load
+      if(slot.update(unit) && unit===closest)closeMoved=true
+      slot.body.visible=unit!==closest
+      slot.under.visible=!!unit.sim.load
     }
     for(let i=units.length;i<this.bays.length;i++)this.bays[i].node.visible=false
     const truck=this.vehicle
     if(!truck)return
     if(!active){
-      truck.g.visible=truck.shadow.visible=!!closest
-      truck.pshadow.visible=!!closest?.sim.load
-      if(closest&&(closest!==this.close || this.prevPct!==Math.round(closest.sim.pack.charge) ||
+      truck.g.visible=!!closest
+      // Keep one floor-aligned pair across the near/far model change.
+      truck.shadow.visible=truck.pshadow.visible=false
+      if(closest&&(closeMoved || closest!==this.close || this.prevPct!==Math.round(closest.sim.pack.charge) ||
           this.prevBay!==closest.sim.chargingBay)){
         this.prevPct=Math.round(closest.sim.pack.charge)
         this.prevBay=closest.sim.chargingBay

@@ -17,6 +17,11 @@ import { LoadMarker } from './loadMarker.js'
 import { captureContact, drawContact } from './bladeReadout.js'
 const up = new V(0, 1, 0),
   ahead = new V(0, 0, -1)
+// Side-on from the aisle, clear of the other mast and the charger.
+const endLiftView = s => s?.cfg?.spawn === 'endLift' && !s.dock &&
+  Math.hypot(s.o.x - 13.95, s.o.z - 14.50) < 1.2 && Math.sin(s.yaw()) > .92
+const rearLiftView = s => s?.cfg?.spawn === 'endLift' && !s.dock &&
+  Math.hypot(s.o.x - 3.25, s.o.z - 13.85) < 1.55 && Math.cos(s.yaw()) > .92
 export class View {
   constructor(canvas, overlay, low = false) {
     this.el = canvas
@@ -344,18 +349,27 @@ export class View {
     document.getElementById('headPosition').hidden = true
     this.az = this.mode === 'Overhead' ? 0 : 0.95
     this.elv = this.mode === 'Overhead' ? 1.566 : 0.226
-    if(this.mode === 'Orbit') this.batteryBayOrbit(this.current)
     const rear = this.mode === 'Cab' && this.autoLook && this.cabTurn.direction < 0
     this.eye = rear ? rearEye() : homeEye()
     this.look = rear ? Math.PI : 0
     this.tilt = rear ? rearPitch(this.cabFov) : this.mode === 'Cab' ? forwardPitch : -0.055
     this.zoom = 1
+    if (this.mode === 'Orbit') this.batteryBayOrbit(this.current)
     if (this.mode === 'Blades') {
-      this.az = 2.16
-      this.elv = 0.215
+      const side = endLiftView(this.current)
+      const rearLift = rearLiftView(this.current)
+      this.az = rearLift ? -1.40 : side ? 1.40 : 2.16
+      this.elv = side || rearLift ? .17 : .215
+      this.zoom = side || rearLift ? 1.15 : 1
     }
   }
   batteryBayOrbit(s) {
+    if (endLiftView(s) || rearLiftView(s)) {
+      this.az = (rearLiftView(s) ? -1.42 : 2.903) - s.yaw()
+      this.elv = .065
+      this.zoom = .84
+      return true
+    }
     const pos=s?.o
     if(pos && pos.x > 1.8 && pos.x < 14.7 && pos.z > 12 && pos.z < 16.1){
       // The standard rear three-quarter angle points through the charger.

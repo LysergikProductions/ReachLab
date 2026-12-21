@@ -1,8 +1,14 @@
-# ReachLab 2.7.2
+# ReachLab 2.7.3
 
 Drive a reach truck in a narrow aisle, place a pallet on a rack or unload a trailer with a Dockstocker. ReachLab is a 3D forklift simulator that runs offline in a desktop browser. The instruments show how steering, lift height and load position change the forces on the truck.
 
-[**Download ReachLab 2.7.2**](https://github.com/LysergikProductions/ReachLab/raw/refs/heads/main/ReachLab.html) · [Feature guide](features.md) · [Technical reference](REFERENCE.md) · [Cab and vehicle screenshots from 2.6](screenshots/)
+[**Download ReachLab 2.7.3**](https://github.com/LysergikProductions/ReachLab/raw/refs/heads/main/ReachLab.html) · [Feature guide](features.md) · [Technical reference](REFERENCE.md) · [Cab and vehicle screenshots from 2.6](screenshots/)
+
+## Lift one side of a parked truck
+
+Choose **O → End lift → Start run**. Press **5** to see the tips under D-05, then hold **Shift + ↑** for about a second. Use **2** to see which wheels leave the floor. Release Lift to hold the carriage, then lower with **Shift + ↓**.
+
+Every parked truck can move, rock and tip. How much force a lift takes depends on the contact point and what still touches the floor. Both blades share one hydraulic limit. Try [the rear lift](features.md#lift-a-parked-truck) to compare the effect of raising or lowering the other truck’s forks. These are simulated physics experiments. The dimensions and pressure settings are estimates and cannot establish safe operating limits.
 
 ## Plug in a truck
 

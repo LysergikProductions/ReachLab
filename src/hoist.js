@@ -1,4 +1,5 @@
 import { pressureGuide, settlePressure } from './pressure.js'
+import { parkedLoad, loadedRate, limitLift, projectLift, settleLift } from './liftLimit.js'
 // The hoist sets a lower bound on carriage travel. Grounded steel may move
 // above that bound. A sliding carriage has one extra velocity along the mast.
 // It is solved together with the tyres and contact patches, in SI units.
@@ -13,6 +14,8 @@ const slideAxis = (s) => s.cfg.truck === '4250' ? up.clone().applyQuaternion(for
 
 export function resetHoist(s) {
   s.slack = s.liftFlow = s.underForce = s.underMoment = 0
+  s.parkedLiftN = 0
+  s.liftRelief = false
   s.tiltStall = false
 }
 
@@ -21,6 +24,7 @@ export function resetHoist(s) {
 // command takes up slack gently before normal lift acceleration resumes.
 export function metered(s, velocity) {
   if (s.slack > 0.00015) return Math.min(Math.max(0, velocity), 0.15)
+  if (velocity > 0 && s.parkedLiftN > 0) return loadedRate(s, velocity)
   return velocity
 }
 
@@ -46,7 +50,9 @@ export function seatGoal(depth, relative) {
 export function guideRows(s, contacts, before) {
   s.underForce = s.underMoment = 0
   s.bladeNormal = s.bladeSlip = s.bladePan = 0
-  if (s.tip || (!s.gripTakeup && !s.slack && !contacts.some((c) => c.under || c.gripSeat))) return null
+  s.parkedLiftN = 0
+  s.liftRelief = false
+  if (s.tip || (!s.gripTakeup && !s.slack && !contacts.some((c) => c.under || c.gripSeat || parkedLoad(c, s)))) return null
   // With the linear and angular momentum of the assembly held fixed,
   // carriage motion also translates and rotates the chassis. Eliminate
   // those motions from the extra coordinate with a Schur complement.
@@ -94,11 +100,13 @@ export function guideRows(s, contacts, before) {
   }
   for (const c of contacts) {
     if (c.pair && c.normal.a !== s) continue
+    if (parkedLoad(c, s)) guide.parked = true
     const on = +(c.kind === 'fork' || c.kind === 'carriage' || c.kind === 'load' || c.kind === 'support')
     bind(c.normal, on)
     bind(c.pair ? c.t : c.sideways, on)
     bind(c.pair ? c.u : c.longitudinal, on)
   }
+  if (guide.parked) limitLift(s, guide)
   return guide
 }
 
@@ -108,7 +116,8 @@ export function guideRows(s, contacts, before) {
 export function slide(r, delta) {
   const g = r.guide
   g.free += r.gh * delta * g.inv
-  g.speed = Math.max(g.low, g.free)
+  if (g.capacity) projectLift(g)
+  else g.speed = Math.max(g.low, g.free)
 }
 
 export function settleGuide(s, guide, contacts) {
@@ -143,6 +152,7 @@ export function settleGuide(s, guide, contacts) {
   if (!guide.pressure) s.slack = Math.max(0, s.slack + DT * v)
   if (s.slack < 1e-10) s.slack = 0
   s.act.h += v
+  if (guide.parked) settleLift(s, guide, contacts)
   if (guide.pressure) settlePressure(s, contacts, v)
   if (s.slack > 0.00015 && s.liftFlow < 0) s.liftFlow = 0
   return v

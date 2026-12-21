@@ -1,10 +1,13 @@
 // One live freight inventory, one suspended trailer and a separate powertrain,
-// battery and attachment for every truck. Parked machines act as rigid obstacles.
+// battery and attachment for every truck. Each unattended chassis can move independently.
 import { pushContacts, advancePush } from './pushback.js'
 import { Sim } from './physics.js'
-import { fixed, truckBoxes } from './geometry.js'
+import { fixed } from './geometry.js'
+import { massProps, up } from './inertia.js'
+import { parkBody, installBodies } from './parkedBody.js'
+import { parkedRows, wakeParkStock, bindParked, advanceParked } from './parkedDynamics.js'
 import {station, available, plugIn, unplug, advanceCharger} from './charging.js'
-import { specFor, stalls, bays, DT } from './spec.js'
+import { specFor, stalls, bays, DT, DEG } from './spec.js'
 import { settleStart } from './circuit.js'
 import { stepBed } from './suspension.js'
 import { positionVan } from './trailerWorld.js'
@@ -41,15 +44,6 @@ function spare(first, i, ratio) {
   return {id:ident(s,i+1),sim:s}
 }
 
-function parkedHulls(unit){
-  return truckBoxes(unit.sim).map(b=>{
-    b.parked=unit.id
-    if (b.kind==='fork' || b.kind==='leg') b.pocketPart=b.kind
-    b.kind='parked truck'
-    return b
-  })
-}
-
 export class Fleet {
   constructor(first, ratio) {
     this.active={id:ident(first,0),sim:first}
@@ -65,13 +59,52 @@ export class Fleet {
   refresh(){
     const s=this.world
     const rest=this.units.filter(u=>u!==this.active)
-    s.parked=rest.flatMap(parkedHulls)
-    // Trailer geometry stays at the end so the sprung parts can be posed
-    // in place. A new list also invalidates the fixed-neighbour cache.
-    s.fixed=s.parked.concat(this.base)
+    installBodies(s,rest.map(u=>u.body??=parkBody(u)),this.base)
     s.parkedLots=rest.map(u=>u.sim.load?.lot).filter(Boolean)
-    s.parkedWheels=s.dockBed?rest.filter(u=>u.sim!==s && u.sim.o.x < -9)
-      .flatMap(u=>u.sim.wheels.map(({surfaceN,normal,surfaceX,surfaceZ})=>({surfaceN,normal,surfaceX,surfaceZ}))):[]
+    s.parkContact=null
+    s.onFoot=!this.active
+  }
+  syncParked(){
+    for(const u of this.units){
+      if(!u.body)continue
+      const b=u.body, s=u.sim
+      if(!b.awake && !u.moved)continue
+      u.moved=b.awake
+      s.h=b.initialH+b.slide
+      s.slack=Math.max(0,b.initialSlack+b.slide)
+      const normal=up.clone().applyQuaternion(b.q.clone().invert())
+      s.roll=-Math.atan2(normal.x,normal.y)/DEG
+      s.pitch=Math.atan2(-normal.z,Math.hypot(normal.x,normal.y))/DEG
+      s.angle=b.angle
+      s.lifted=b.lifted
+      s.tip=b.angle>22
+      s.fallen=b.angle>62
+      s.groundSpeed=Math.hypot(b.v.x,b.v.z)
+      s.com.copy(b.com)
+      s.v.copy(b.v)
+      s.omega.copy(b.omega)
+      s.L.copy(b.L)
+      s.totalNormal=b.wheels.reduce((sum,w)=>sum+w.normal,0)
+      for(let i=0;i<b.wheels.length;i++){
+        const w=b.wheels[i]
+        s.wheels[i].normal=w.normal
+        s.wheels[i].share=w.normal/Math.max(1,s.totalNormal)
+        s.wheels[i].gap=w.gap
+      }
+      // Model a breakaway connection if the truck moves outside the
+      // cable's reach. Never use the lead as a physical restraint.
+      if(s.chargingBay!=null){
+        const bay=bays[s.chargingBay]
+        if(Math.hypot(s.o.x-bay.x,s.o.z-bay.z)>1.18||b.angle>6||Math.abs(s.yaw())>Math.PI/6){
+          unplug(this.chargers[s.chargingBay])
+          this.chargeRevision++
+        }
+      }
+    }
+  }
+  canBoard(unit){
+    const b=unit?.body
+    return !!b && !b.lifted && b.angle<8 && b.v.lengthSq()<.055**2 && b.omega.lengthSq()<.08**2
   }
   candidate(){
     return available(this.chargers,this.active?.sim)
@@ -85,6 +118,7 @@ export class Fleet {
   // independent Sim copies without accumulating station current.
   step(input){
     this.world.step(input)
+    this.syncParked()
     this.charge(DT)
   }
   blocked(){
@@ -125,11 +159,16 @@ export class Fleet {
     const s=this.world
     s.clock+=DT
     this.charge(DT)
-    if (!s.awake.size && !s.dockBed && !s.pushMoving) return
+    if (!s.awake.size && !s.dockBed && !s.pushMoving && !s.parkBodies.some(b=>b.awake)) return
     const rows=[]
     const rolling=pushContacts(s,rows)
+    wakeParkStock(s)
     if(s.awake.size)stockContacts(s,rows)
-    if(rows.length)s.solveContacts(rows,rolling?92:Math.min(45,21+4*s.awake.size))
+    const passive=parkedRows(s,rows)
+    bindParked(passive,rows)
+    if(rows.length)s.solveContacts(rows,rolling?92:passive?60:Math.min(45,21+4*s.awake.size))
+    advanceParked(s,passive,rows)
+    this.syncParked()
     const bed=s.dockBed, y=bed?.y, slope=bed?.slope
     if(bed) stepBed(s,rows)
     if(s.awake.size) advanceStock(s,rows)
@@ -140,8 +179,20 @@ export class Fleet {
     }
   }
   board(unit) {
-    if(this.active || !this.units.includes(unit)) return null
+    if(this.active || !this.units.includes(unit) || !this.canBoard(unit)) return null
     const s=unit.sim, previous=this.world
+    const b=unit.body
+    if(b.awake||b.lifted!=null){
+      s.mass=massProps(s)
+      s.com=s.world(s.mass.c)
+      s.lastV.copy(b.v)
+      s.v.copy(b.v)
+      s.omega.copy(b.omega)
+      s.L.copy(b.L)
+      s.act.h=b.speed
+      s.measure()
+    }
+    unit.body=null
     if(s.chargingBay!=null){
       unplug(this.chargers[s.chargingBay])
       this.chargeRevision++

@@ -15,11 +15,33 @@ function remaining(seconds){
   return m<60 ? m+' min' : Math.floor(m/60)+'h '+two(m%60)+'m'
 }
 
+// Wheel clearance belongs to the other truck. The force is the vertical
+// component at the forks, not the total force from a collision.
+function contactReadout({id,wheels,lift,force,stalled}){
+  const panel=$('parkContact')
+  const [truck,values,warning]=panel.children
+  const height=Math.round(lift*1000), kN=Math.round(force/10)/100
+  const clear=wheels===1?'1 wheel clear':wheels+' wheels clear'
+  write(truck,id)
+  write(values,clear+' · '+height+' mm · Lift '+kN.toFixed(2)+' kN')
+  write(warning,stalled?'Hydraulic relief':'')
+  if(panel.hidden)panel.hidden=false
+}
+
 // Use the same eligibility test as the physical plug. The other cues
 // guide a driver towards a stall without indicating a false connection.
 function guide(fleet,x,z,yaw){
   const cue=$('parkCue')
-  if(x<left || x>right || z<11.25 || z>16.1 || fleet.world.tip){
+  if(fleet.world.parkContact){
+    if(!cue.hidden)cue.hidden=true
+    contactReadout(fleet.world.parkContact)
+    return
+  }
+  if(!$('parkContact').hidden)$('parkContact').hidden=true
+  // The end lift deliberately approaches the truck in bay 04 side-on.
+  const endLift=fleet.world.cfg.spawn==='endLift' &&
+    ((x>=bays.at(-2).x && Math.sin(yaw)>.9) || (Math.abs(x-bays[0].x)<.8 && z<14.25))
+  if(endLift || x<left || x>right || z<11.25 || z>16.1 || fleet.world.tip){
     if(!cue.hidden)cue.hidden=true
     return
   }
@@ -114,6 +136,7 @@ export class Wayfinding {
     this.walk=walk
     this.expanded=false
     $('parkCue').hidden=true
+    $('parkContact').hidden=true
     $('boardPrompt').hidden=true
     this.prompt=null
     this.display()
@@ -131,17 +154,20 @@ export class Wayfinding {
     const {x,z}=walker||s.o
     const yaw=walker?walker.yaw:s.yaw()
     if(walker){
-      const u=walker.nearest(fleet.units)
+      const nearest=walker.nearest(fleet.units)
+      const u=nearest && fleet.canBoard(nearest) ? nearest : null
       if(u!==this.prompt){
         this.prompt=u
         $('boardPrompt').hidden=!u
         if(u)$('boardId').textContent=u.id+'   ·   '+(u.sim.dock?'4250 Dockstocker':'7500 Reach')
-        $('boardCharge').hidden=!u || u.sim.chargingBay==null
       }
       if(u){
-        const c=chargerFor(fleet,u), p=u.sim.pack
+        const c=chargerFor(fleet,u), p=u.sim.pack, status=$('boardCharge')
         write($('boardPack'),percent(p.charge)+' charge   /   '+percent(p.health)+' health')
-        if(c)write($('boardCharge'),'Bay '+two(c.index+1)+(c.state==='full'?' · Full':' · Charging · '+Math.round(c.amps)+' A')+' · +'+c.addedAh.toFixed(2)+' Ah')
+        if(c){
+          if(status.hidden)status.hidden=false
+          write(status,'Bay '+two(c.index+1)+(c.state==='full'?' · Full':' · Charging · '+Math.round(c.amps)+' A')+' · +'+c.addedAh.toFixed(2)+' Ah')
+        }else if(!status.hidden)status.hidden=true
       }
       const zone=at(x,z)
       if ($('modelSub').textContent!==zone) $('modelSub').textContent=zone
@@ -160,7 +186,9 @@ export class Wayfinding {
       roster(fleet,x,z)
       this.rosterAt=s.clock
     }
-    const token=[x.toFixed(1),z.toFixed(1),yaw.toFixed(2),unit?.id,s.cfg.spawn].join('/')
+    // A parked truck can move even if the driver is standing still.
+    const positions=fleet.units.map(({sim:{o}})=>o.x.toFixed(1)+','+o.z.toFixed(1))
+    const token=[x.toFixed(1),z.toFixed(1),yaw.toFixed(2),unit?.id,s.cfg.spawn,...positions].join('/')
     if(this.last===token)return
     this.last=token
     const g=this.g, hi=this.expanded

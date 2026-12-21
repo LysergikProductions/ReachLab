@@ -1,0 +1,129 @@
+// A passive truck and the live truck share the same component inertia,
+// but the operator has stepped off. Keep the solver data transferable:
+// no Sim, fleet, mesh or battery references inside a passive body.
+import {Quaternion, Matrix3, Vector3 as V} from 'three'
+import {massProps, rotateTensor, up, right, forward, forkRot} from './inertia.js'
+import {DT} from './spec.js'
+import {obb} from './geometry.js'
+import {parkedShapes} from './parkedShapes.js'
+
+const slidePart=k=>['fork','shank','carriage','load'].includes(k)
+const axes=[right,up,forward]
+export function parkBody(unit){
+  const s=unit.sim
+  const {c,mass,inv,parts}=massProps({...s,cfg:{...s.cfg,operator:0}})
+  const moving=parts.filter(p=>['Carriage','Forks','Pallet','Extensions','Gripper'].includes(p.name))
+  const head=moving.reduce((m,p)=>m+p.m,0)
+  const axis=s.dock?up.clone().applyQuaternion(forkRot(s)):up.clone()
+  const moment=new V()
+  for(const p of moving)moment.addScaledVector(p.pos.clone().sub(c).cross(axis),p.m)
+  const b={
+    id:unit.id, mass, im:1/mass, localInv:inv, c, axis, moment, beta:head/mass,
+    reduced:head*(1-head/mass)-moment.dot(moment.clone().applyMatrix3(inv)),
+    slide:0, speed:0, initialH:s.h, initialSlack:s.slack, max:s.spec.lift-s.h,
+    o:s.o,q:s.q,com:s.world(c),v:new V(),omega:new V(),L:new V(),inv:rotateTensor(inv,s.q),
+    awake:!!s.lifted||!!s.parkContact||!!(s.dockBed&&s.o.x< -12), rest:0, angle:s.angle||0, wheels:s.wheels.map(w=>({
+      x:w.x,z:w.z,radius:w.radius,width:w.width,k:w.k,damping:w.damping,steer:w.steer,
+      powered:w.powered,mu:w.mu,rollingFactor:w.rollingFactor,gap:w.gap,
+      normal:w.normal,surfaceX:w.surfaceX??s.o.x,surfaceZ:w.surfaceZ??s.o.z,surfaceN:w.surfaceN,
+    })),
+  }
+  const back=s.q.clone().invert()
+  const shapes=parkedShapes(s)
+  b.kinds=shapes.map(a=>a.kind)
+  // Store each immutable hull once in chassis space. World boxes are
+  // derived and updated in place, even during a prediction branch.
+  b.shape=new Float64Array(shapes.length*15)
+  shapes.forEach((a,i)=>{
+    const j=i*15
+    a.o.clone().sub(s.o).applyQuaternion(back).toArray(b.shape,j)
+    for(let k=0;k<3;k++)a.e[k].clone().applyQuaternion(back).toArray(b.shape,j+3+3*k)
+    b.shape.set(a.l,j+12)
+  })
+  return b
+}
+function pose(b){
+  b.minX=b.minZ=Infinity
+  b.maxX=b.maxZ=-Infinity
+  for(let i=0;i<b.boxes.length;i++){
+    const a=b.boxes[i], j=i*15
+    a.o.fromArray(b.shape,j)
+    if(a.head)a.o.addScaledVector(b.axis,b.slide)
+    a.o.applyQuaternion(b.q).add(b.o)
+    for(let k=0;k<3;k++)a.e[k].fromArray(b.shape,j+3+3*k).applyQuaternion(b.q)
+    a.a=a.radius(axes[0]); a.b=a.radius(axes[1]); a.c=a.radius(axes[2])
+    b.minX=Math.min(b.minX,a.o.x-a.a); b.maxX=Math.max(b.maxX,a.o.x+a.a)
+    b.minZ=Math.min(b.minZ,a.o.z-a.c); b.maxZ=Math.max(b.maxZ,a.o.z+a.c)
+  }
+}
+export function installBodies(s,bodies,base){
+  s.parkBodies=bodies
+  s.parked=[]
+  for(const [i,b] of bodies.entries()){
+    if(!b.boxes)b.boxes=b.kinds.map((kind,k)=>{
+      const j=k*15+12
+      const a=obb(new V(),new Quaternion(),2*b.shape[j],2*b.shape[j+1],2*b.shape[j+2],'parked truck')
+      a.parked=b.id
+      a.component=kind
+      a.head=slidePart(kind)
+      if(kind==='fork'||kind==='leg')a.pocketPart=kind
+      return a
+    })
+    for(const a of b.boxes)a.parkIndex=i
+    pose(b)
+    s.parked.push(...b.boxes)
+  }
+  s.fixed=s.parked.concat(base)
+  s.parkedWheels=s.dockBed?bodies.flatMap(b=>b.wheels):[]
+}
+export function packBodies(s){
+  return s.parkBodies?.map(({boxes,...b})=>b)
+}
+export function unpackBodies(raw){
+  return raw.map(d=>{
+    const b={...d,wheels:d.wheels.map(w=>({...w}))}
+    for(const k of ['com','c','v','L','o','omega','moment','axis'])b[k]=new V().copy(d[k])
+    b.q=new Quaternion(d.q._x,d.q._y,d.q._z,d.q._w)
+    for(const k of ['localInv','inv'])b[k]=new Matrix3().fromArray(d[k].elements)
+    return b
+  })
+}
+export function wakeParked(s,box){
+  const b=s.parkBodies[box.parkIndex]
+  b.awake=true
+  return b
+}
+// Passive carriage motion has one degree of freedom along the guides.
+// Project it at fixed total linear and angular momentum. The chain can
+// slacken as the low forks meet the ground, but cannot push them down.
+export function passiveGuide(b){
+  const axis=b.axis.clone().applyQuaternion(b.q)
+  const spin=b.moment.clone().applyQuaternion(b.q).applyMatrix3(b.inv)
+  return {axis,spin,free:b.speed,speed:b.speed,inv:1/b.reduced,beta:b.beta,
+    low:-(b.initialSlack+b.slide)/DT, high:(b.max-b.slide)/DT}
+}
+export function bindPassive(c,g,onHead,second=false){
+  for(const r of [c.normal,c.t,c.u]){
+    const coeff=(second?-1:1)*((Number(!!onHead)-g.beta)*r.n.dot(g.axis)-(second?r.tb:r.ta).dot(g.spin))
+    r.k=1/(1/r.k+coeff*coeff*g.inv)
+    if(second){r.passiveB=g; r.pb=coeff}
+    else {r.passiveA=g; r.pa=coeff}
+  }
+}
+export function moveGuide(g,impulse){
+  g.free+=impulse*g.inv
+  g.speed=Math.min(g.high,Math.max(g.low,g.free))
+}
+export function advanceBody(b,g){
+  b.slide+=g.speed*DT
+  b.speed=g.speed
+  b.com.addScaledVector(b.v,DT)
+  b.omega.copy(b.L).applyMatrix3(b.inv).addScaledVector(g.spin,-b.speed)
+  const speed=b.omega.length()
+  if(speed>1e-12)b.q.premultiply(new Quaternion().setFromAxisAngle(b.omega.clone().divideScalar(speed),speed*DT)).normalize()
+  b.inv=rotateTensor(b.localInv,b.q)
+  b.omega.copy(b.L).addScaledVector(b.moment.clone().applyQuaternion(b.q),-b.speed).applyMatrix3(b.inv)
+  b.o.copy(b.com).sub(b.c.clone().addScaledVector(b.axis,b.slide*b.beta).applyQuaternion(b.q))
+  b.angle=Math.acos(Math.max(-1,Math.min(1,1-2*(b.q.x*b.q.x+b.q.z*b.q.z))))*180/Math.PI
+  pose(b)
+}

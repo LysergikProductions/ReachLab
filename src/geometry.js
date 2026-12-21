@@ -99,10 +99,19 @@ export function fixedNear(s, x, z, halfX, halfZ) {
   let subset = grid.get(key)
   if (!subset) {
     const r = radius + 1.000001, cx = ix * 2 + 1, cz = iz * 2 + 1
-    subset = list.filter(b => Math.abs(b.o.x - cx) <= r + b.a + (b.sprung ? 0.18 : 0) && Math.abs(b.o.z - cz) <= r + b.c)
+    subset = list.filter(b => !b.parked && Math.abs(b.o.x - cx) <= r + b.a + (b.sprung ? 0.18 : 0) && Math.abs(b.o.z - cz) <= r + b.c)
     grid.set(key, subset)
   }
-  return subset
+  // The cell cache contains only fixed scenery. Test moving parked hulls
+  // against their current bounds, preserving the fleet's solver order.
+  if(!s.parkBodies)return subset
+  let moving
+  for(const b of s.parkBodies){
+    if(b.minX>x+halfX||b.maxX<x-halfX||b.minZ>z+halfZ||b.maxZ<z-halfZ)continue
+    for(const a of b.boxes)if(Math.abs(a.o.x-x)<=halfX+a.a&&Math.abs(a.o.z-z)<=halfZ+a.c)
+      (moving??=[]).push(a)
+  }
+  return moving?moving.concat(subset):subset
 }
 // Stock hulls are updated in place. The centre of the enclosure is distinct
 // from the base origin used for rendering and from the actual centre of mass.

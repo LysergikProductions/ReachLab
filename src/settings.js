@@ -99,6 +99,7 @@ const briefs = {
   tip: 'Start with the tips just below the pallet deck. Hold Shift + ↑ to lift slowly. Watch which edge rises first, then compare one blade with two at the same depth.',
   rack: 'Start over the first beam. Hold Shift + ↓ to place the pallet, then Q to retract. This starting pose keeps the forks aligned with the shelf.',
   charging: 'Bay 05 · Back in with Shift + S. Stop with Space when the bay prompt appears, then press Tab to step off and connect. F2 shows the charging current and time remaining.',
+  endLift: 'Side lift · The tips start under D-05. Press 5, then hold Shift + ↑ for about a second. Lower with Shift + ↓. Select Dockstocker above for the rear lift.',
   pushback: 'Dock 09 · Level 1 · Centre. Press F4. Ease forward with Shift + W, brake near 790 mm of cart travel, then nudge to 1,200 mm. Lower onto the fixed rails.',
   aisle: 'Start between two racks with the forks pointing down the aisle. Try the cab or overhead view here.',
   drain:
@@ -387,7 +388,8 @@ export function setup(onApply) {
     Object.assign(draft, modelDrafts.get(truck) || {
       battery: T.battery, carriage: T.carriage, tillerRatio: savedTillerRatio(truck),
     })
-    if (draft.testSide || draft.spawn === 'rack' || draft.spawn === 'pushback') draft.extension = T.reach
+    if (draft.testSide || ['rack', 'pushback', 'endLift'].includes(draft.spawn)) draft.extension = T.reach
+    if (draft.spawn === 'endLift') draft.height = truck === '4250' ? .30 : T.minLift
     if (draft.testSide && draft.kind === 'cartons' && draft.mass === previous.cap) draft.mass = T.cap
     if (refresh) paint()
   }
@@ -571,6 +573,8 @@ export function setup(onApply) {
       : loc === 'rack' && !specFor(draft).reach
         ? 'Start over the first beam. Hold Shift + ↓ to set down the pallet. With the blades clear inside the pockets, reverse to withdraw the forks.'
         : briefs[loc]
+    if (loc === 'endLift' && draft.truck === '4250')
+      $('brief').textContent = 'Rear lift · Press Tab to leave D-01. Walk around to R-02 in bay 01 and board. Press L to level, then ease the tips under the rear sill of D-01. Use 5 and Shift + ↑.'
     $('tipSetup').hidden = !tip
     $('hydro').hidden = tip || drum
     $('loads').querySelector('[data-kg="0"]').hidden = tip
@@ -600,15 +604,19 @@ export function setup(onApply) {
     })
   }
   function scene(loc) {
-    if (loc === 'charging') {
+    if (loc === 'charging' || loc === 'endLift') {
       if (draft.spawn === 'turn') draft.limits = true
       delete draft.testSide
       delete draft.testInsertion
+      const endLift = loc === 'endLift'
+      if (endLift) selectTruck('7500', false)
       Object.assign(draft, {
-        spawn: 'charging', attachment: 'forks', kind: 'cartons', mass: 0,
-        depth: .6, lateral: 0, cargoY: .6, shift: 0, extension: 0, tilt: 0, height: .17,
-        drumStack: false, drumSide: false, charge: draft.charge>0 && draft.charge<100 ? draft.charge : 37,
+        spawn: loc, attachment: 'forks', kind: 'cartons', mass: 0,
+        depth: .6, lateral: 0, cargoY: .6, shift: 0, tilt: 0, drumStack: false, drumSide: false,
+        extension: endLift ? truck.reach : 0, height: endLift ? truck.minLift : .17,
       })
+      if (endLift && draft.charge < 10) draft.charge = def.charge
+      if (!endLift && (draft.charge <= 0 || draft.charge >= 100)) draft.charge = 37
       paint()
       return
     }
@@ -645,7 +653,7 @@ export function setup(onApply) {
     delete draft.testSide
     delete draft.testInsertion
     if (was === 'turn' && loc !== 'turn') draft.limits = true
-    if (['pick', 'rack', 'turn', 'push', 'pushback'].includes(was))
+    if (['pick', 'rack', 'turn', 'push', 'pushback', 'endLift'].includes(was))
       Object.assign(draft, { height: 0.34, tilt: 0, extension: 0, shift: 0 })
     if (loc === 'push')
       Object.assign(draft, { height: 0.22, tilt: 0, extension: 0, shift: 0, mass: draft.mass || 1100 })

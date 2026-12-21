@@ -2,6 +2,7 @@
 // graph on send, preserving IEEE doubles, typed arrays and object aliases.
 // Keep the solver's stock and awake orders distinct. The latter determines
 // impulse order and cannot be reconstructed from a set of active flags.
+import {installBodies,packBodies,unpackBodies} from './parkedBody.js'
 import {packPush, unpackPush} from './pushback.js'
 import { Matrix3, Quaternion, Vector3 } from 'three'
 import { Sim } from './physics.js'
@@ -40,6 +41,8 @@ export function snapshot(s) {
   return {
     ...s,
     push:packPush(s),
+    parkBodies:packBodies(s), parked:s.parkBodies?null:s.parked,
+    parkedWheels:s.parkBodies?null:s.parkedWheels,
     fixed: s.parked ? 'fleet' : s.fixed === undefined ? undefined : (s.dockBed || s.fixed === trailerWorld()) ? 'van' : s.fixed,
     stock: s.stock.map(encodeBox),
     awake: Array.from(s.awake, index),
@@ -93,7 +96,8 @@ export function restore(data) {
   if (data.flex instanceof ForkFlex) data = structuredClone(data)
   const s = { __proto__: Sim.prototype, ...data }
   s.push=unpackPush(data.push)
-  if (data.fixed === 'fleet') {
+  if(data.parkBodies)installBodies(s,unpackBodies(data.parkBodies),s.dockBed?trailerWorld(s.dockBed):fixed)
+  else if (data.fixed === 'fleet') {
     const methods=Object.getPrototypeOf(rack[0])
     s.parked=data.parked.map(b => ({__proto__:methods,...b,o:vector(b.o),e:b.e.map(vector)}))
     s.fixed=s.parked.concat(s.dockBed?trailerWorld(s.dockBed):fixed)

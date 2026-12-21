@@ -1,3 +1,5 @@
+import {installBodies,packBodies,unpackBodies} from './parkedBody.js'
+import {fixed} from './geometry.js'
 import {packPush, unpackPush} from './pushback.js'
 import { trailerWorld } from './trailerWorld.js'
 import { floorHeight } from './dockSurface.js'
@@ -45,6 +47,7 @@ export function branch(s) {
     b.dockBed = { ...s.dockBed }
     b.fixed = (s.parked || []).concat(trailerWorld(b.dockBed))
   }
+  if(s.parkBodies)installBodies(b,unpackBodies(packBodies(s)),s.dockBed?trailerWorld(b.dockBed):fixed)
   b.pack = { ...s.pack }
   b.jaws = s.jaws ? { ...s.jaws } : null
   b.act = { ...s.act }

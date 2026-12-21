@@ -236,6 +236,7 @@ function changeCab(){
   } else {
     const unit=walker.nearest(fleet.units)
     if(!unit) return toast('Move beside the rear cab step to board')
+    if(!fleet.canBoard(unit))return toast('Wait until all four wheels are down and the truck stops')
     releaseControls()
     sim=fleet.board(unit)
     cfg=sim.cfg
@@ -616,7 +617,7 @@ function error(e) {
     (window.self !== window.top ? 'Download the HTML and open it directly in Chrome or Edge. ' : '') +
     (graphics
       ? 'This simulator needs WebGL 2. Check graphics acceleration and restart the browser.'
-      : 'If this repeats, share this message with the simulator version (2.7.2).')
+      : 'If this repeats, share this message with the simulator version (2.7.3).')
   $('error').hidden = false
 }
 function frame(now) {

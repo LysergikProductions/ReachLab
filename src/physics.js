@@ -1,3 +1,4 @@
+import {trimPatches,truckParked,parkedRows,wakeParkStock,bindParked,advanceParked} from './parkedDynamics.js'
 import {bladeRows, bladeSpeed, finishBlades} from './bladeContact.js'
 import {initPush, truckCart, pushContacts, advancePush} from './pushback.js'
 import { configureTurnBands, resetTurnLimit, stepTurnLimit, governGroundSpeed } from './dockSpeed.js'
@@ -37,6 +38,7 @@ import {
   clamp,
   corners,
 
+  stalls,
   positions,
   depot,
   hoistRate,
@@ -155,7 +157,10 @@ export class Sim {
     if (!Number.isFinite(cfg.deadmanDelay) || cfg.deadmanDelay < 0 || cfg.deadmanDelay > 60)
       cfg.deadmanDelay = def.deadmanDelay
     this.coastMeter = new CoastMeter()
-    const loc = positions[cfg.spawn]
+    // The 4250 option lets the operator leave D-01 in line with the
+    // reach truck in bay 01 for a rear lift. All spares keep their bays.
+    const loc = this.dock && cfg.spawn === 'endLift'
+      ? [stalls[0].x,positions.charging[1],0] : positions[cfg.spawn]
     this.dockBed = trailer ? createBed(cfg) : null
     this.o = new V(loc[0], floorHeight(this, loc[0], loc[1]), loc[1])
     if (trailer) this.o.z = laneZ(cfg.lane === 'right')
@@ -679,7 +684,7 @@ export class Sim {
         }
         // Movable steel exchanges impulse with the attachment. A rigid
         // hydraulic stop applies only to the fixed structure behind it.
-        if (b.cart!=null) continue
+        if (b.cart!=null || b.parked) continue
         const depth = intrudes(a, b)
         const tol = b.p && (this.act.reach || this.act.shift) ? 0.003 : 0.0012
         if (depth > tol) {
@@ -963,6 +968,7 @@ export class Sim {
     const changing = this.command(u, things)
     finishStage(this, stageStart, changing)
     this.liftFlow = this.act.h
+    this.liftDemand=Math.max(0,u.lift||0)*(u.fine?.23:1)
     hydraulicDraw(this)
     const old = this.mass
     const oldFlex = this.load && (things.length || !hullsClearOfFloor(this)) ? this.flex.clone() : null
@@ -1032,11 +1038,19 @@ export class Sim {
       const nose = a.kind === 'fork' && !this.flex.clamp && a.forkAt > this.flex.length - .03
         ? Math.min(.095, .002 + DT * (this.groundSpeed + this.omega.length() * a.o.distanceTo(this.com))) : 0
       const advance = nose || (a.kind === 'load' && !this.jaws && things.some(b => !b.p) ? DT * this.groundSpeed : 0)
+      // Allow the deformed tip to regain its shape without losing
+      // contact just because its elastic travel exceeds the skin.
+      const gapToTruck = a.kind==='fork' ?
+        Math.max(.004,nose,Math.abs(a.forkSide<0?this.flex.left.tip:this.flex.right.tip)*DT/(DT+.012)+.001) : .004
       // Only sweep towards the dock beam faces. No vertical inflation of
       // the beam opening, even at the highest approach speed at 60 TPS.
       const beamTravel = a.kind === 'mast' || a.kind === 'carriage' || a.kind === 'guard'
         ? Math.min(.1, DT * (this.groundSpeed + .08 + this.omega.length() * (a.o.distanceTo(this.com) + a.b))) : 0
       for (const b of things) {
+        if(b.parked){
+          if(broad(a,b,gapToTruck))pairs.push(b)
+          continue
+        }
         const beam = beamTravel && b.kind === 'pushback beam'
         if (Math.abs(a.o.x-b.o.x) > a.a+b.a+(beam ? beamTravel : advance) || Math.abs(a.o.z-b.o.z) > a.c+b.c+advance ||
             Math.abs(a.o.y-b.o.y) > a.b+b.b+(beam ? 0 : sweep)) continue
@@ -1111,12 +1125,14 @@ export class Sim {
         const beam = beamTravel && b.kind === 'pushback beam'
         const padding = beam ? beamTravel : nose ? Math.max(.003, nose) : advance && b.p && b.p.kind !== 'drum' ? advance : runner ? Math.max(0.003, DT * 0.8) :
           drumTop || held || (underside && (b.kind === 'shelf' || (b.p && a.o.y > b.o.y + b.b - 0.006))) ? 0.003 : 0
-        if (Math.abs(a.o.y - b.o.y) > a.b + b.b + padding) continue
+        if (!b.parked && Math.abs(a.o.y - b.o.y) > a.b + b.b + padding) continue
         if (b.cart!=null) {
           truckCart(this,a,b,dv,contacts,spin)
           continue
         }
-        if (b.p) {
+        if (b.parked) {
+          if(!truckParked(this,a,b,dv,contacts,spin,gapToTruck))continue
+        } else if (b.p) {
           const start = contacts.length
           const touched = truckStock(this, a, b, dv, contacts, padding, spin, nose)
           for (let i = start; i < contacts.length; i++) {
@@ -1183,9 +1199,13 @@ export class Sim {
         this.lastImpact = this.clock
       }
     }
+    if(this.parkBodies)trimPatches(contacts,firstHull)
     const beams = supports(this, things, boxes, rel, contacts)
     const rolling=pushContacts(this,contacts)
+    wakeParkStock(this)
     if (this.awake.size) stockContacts(this, contacts)
+    const passive=parkedRows(this,contacts)
+    bindParked(passive,contacts)
     const guide = guideRows(this, contacts, beforeLift)
     if (contacts.length > firstHull) incoming(this, contacts, firstHull, rel)
     // The high mass ratio in a fast pallet impact can leave large
@@ -1197,7 +1217,7 @@ export class Sim {
     const passes = rapidImpact ? 65 : guide?.pressure ? 40 :
       this.awake.size ? Math.min(45, 21 + 4 * this.awake.size) : 13
     const steelRows=bladeRows(this,contacts)
-    this.solveContacts(contacts, rolling?Math.max(passes,92):passes)
+    this.solveContacts(contacts, rolling?Math.max(passes,92):passive?Math.max(passes,guide?.parked?80:35):passes)
     for (const a of contacts)
       if (a.w) {
         const r = a.longitudinal
@@ -1256,6 +1276,7 @@ export class Sim {
     if (this.jaws) supportedDrum(this, contacts)
     results(this, beams, contacts)
     this.flexUpdated = finishBlades(this,steelRows) || rebounding || !!(this.flex.left.profile || this.flex.right.profile)
+    if(this.parkBodies)advanceParked(this,passive,contacts)
     stepScale(this, contacts, old)
     if (this.dockBed) {
       const { y, slope } = this.dockBed

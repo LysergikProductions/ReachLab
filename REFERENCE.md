@@ -1,4 +1,4 @@
-# ReachLab 2.7.2 technical reference
+# ReachLab 2.7.3 technical reference
 
 Open **ReachLab.html** in desktop Chrome or Edge. See the [feature guide](features.md) for a tour of the controls. The simulator starts in the empty ReachWorks 4250-C40TT Dockstocker, in Cab view with the forks at 170 mm. The 7500-R45TT reach truck is available in **Setup** with **O**. Both trucks, the warehouse, the audio and the controls run offline. The static model references remain at 2.6.4 for the 4250 and 2.6.2 for the 7500. Live video, instrument logic and camera controls run in the HTML.
 
@@ -12,15 +12,26 @@ Each of the 15 aisle centrelines has two banks of 9 bays on each side. The clear
 | --- | --- |
 | Geometry, dock apertures, fixtures and stock | spec.js, geometry.js, warehouseArt.js, depot.js, dockPlates.js, trailerWorld.js |
 | Cab changes, parked vehicles and battery bays | fleet.js, parked.js, charging.js, chargerArt.js, chargeCord.js, batteryLeads.js, battery.js |
+| Parked dynamics and shared lift pressure | parkedBody.js, parkedShapes.js, parkedDynamics.js, hoist.js, liftLimit.js |
 | Walking, view and footsteps | walking.js, main.js, view.js, sound.js |
 | Map, unit IDs and boarding prompt | wayfinding.js, fleet.css, template.html |
 | Freight, suspension, prediction | stock.js, shipment.js, suspension.js, forecast.js, snapshot.js |
 
-Each parked truck keeps its own pose, controls, attached load and battery. The operator's travel and hydraulic commands are cleared on exit. Parked trucks act as fixed obstacles. A collision cannot push them or knock a load off their forks. Packs charge in occupied bays and hold their charge elsewhere. On a fresh run each spare has its own battery, minimum hoist position, −3° tilt and a contact solve for blade flex and chain slack. Changing cabs preserves the actual tilt. A shared inventory and trailer suspension carry over between operators. While on foot, loose loads can settle and the trailer can move. The walking model uses a 0.22 m radius, 1.72 m standing clearance and a 1.59 m eye height. No wear, looseness or lubrication changes are applied.
+Each parked truck keeps its own pose, controls, attached load and battery. The operator's travel and hydraulic commands are cleared on exit. A parked chassis can slide, roll, pitch, yaw and overturn. Cargo already attached when parking stays attached. Loose freight keeps its own motion. Packs charge in occupied bays and hold their charge elsewhere. On a fresh run each spare has its own battery, minimum hoist position, −3° tilt and a contact solve for blade flex and chain slack. Changing cabs preserves the actual tilt. A shared inventory and trailer suspension carry over between operators. While on foot, supported trucks, loose loads, pushback carts and the trailer continue to respond to gravity and contact. The walking model uses a 0.22 m radius, 1.72 m standing clearance and a 1.59 m eye height. No wear, looseness or lubrication changes are applied.
+
+### Parked trucks and hydraulic relief
+
+**Load path.** Each parked truck has its own mass, centre of mass, inertia, linear momentum and angular momentum. The calculation excludes the operator and includes that truck’s battery, installed equipment and any attached load. For example, a standard empty 4250 weighs 4,490 kg in the model. Tread contacts use compliant normal forces, a locked drive brake, lateral friction and rolling resistance on free wheels. The support point shifts towards the tyre shoulder as the truck leans. The passive carriage can rise on chain slack. Steering, reach, tilt and the blade shape at parking are retained.
+
+**Contact.** Separate collision shapes represent the rollers, tyres, baselegs, battery runners, steps, mast and steelwork. The underbody dimensions follow the visual models and are estimates. The tyre shapes approximate the curved tread with chord segments. Each blade can load a different surface. Equal and opposite impulses act at the contact points in the same solve as the wheels, loose cargo, floor and fixed structures. The lifting truck’s blades use the [elastic contact model](#blade-contact). A truck can rotate about a wheel or its grounded forks without being attached to the lifting truck. Its weight transfers as those supports unload. The passive inertia tensor uses the parked configuration during small carriage movements. Permanent bending, connector tension and separation of cargo secured to an unattended carriage are outside this model.
+
+**Pressure.** For a powered lift against another truck, the estimated maximum chain tension at the carriage is the sum of carriage mass, bare fork mass and rated capacity, multiplied by 9.80665 m/s². The 7500 uses a rated capacity of 2,041 kg and the 4250 uses 1,814 kg. Both blades, existing payload and tools share that budget. Contact leverage and tilt determine the force required to unload each wheel. The hoist can slow, reach relief and stall. A holding valve can retain a static load after lift is released. Pump demand includes bypass flow during relief. These are model choices, without measured valve pressures or manufacturer load charts for this manoeuvre.
+
+**Checking the result.** The [rear lift test](test/parkedEnd.test.js) raises both rear wheels of D-01 with R-02 while the front wheels carry the balance. The [side lift and relief tests](test/parkedLift.test.js) check a supported hold, lowering and a stalled 4250 at 60, 120 and 240 ticks per second. The [world tests](test/parkedWorld.test.js) cover single-blade contact, withdrawal, walking, reboarding and matching forecast and live poses. Run `python qa/end-lift-browser.py` after building to check the side lift through the offline controls.
 
 ### Charging model
 
-Back the power unit into a free stall. The bay checks the rear axle against the painted space, aligns the power unit within 0.70 m of the centreline and allows up to 25° yaw with the forks pointing out. The rear step needs clearance. A truck remains connected to its drive controller until the operator steps off. The charger takes the place of the vehicle plug on the battery. The station releases the battery as the operator boards. Parked truck geometry remains fixed. The simulated cable curves follow the connector positions with estimated slack and have no collision or tensile model.
+Back the power unit into a free stall. The bay checks the rear axle against the painted space, aligns the power unit within 0.70 m of the centreline and allows up to 25° yaw with the forks pointing out. The rear step needs clearance. A truck remains connected to its drive controller until the operator steps off. The charger takes the place of the vehicle plug on the battery. The station releases the battery as the operator boards. A simulated breakaway disconnects the cable beyond 1.18 m from the bay centre, 6° of lean or 30° of yaw. The charger returns to standby. The simulated cable curves follow the connector positions with estimated slack and have no collision or tensile model.
 
 The electrical model represents an 18-cell flooded lead-acid pack. Rated capacity is 875 Ah on the 7500 and 1,240 Ah on the 4250. Usable capacity is rated capacity multiplied by battery health. The simulator sets initial charger current to 0.16 times usable ampere-hours. This gives 140 A and 198.4 A respectively on fresh packs. Current tapers linearly with state of charge between 80% and 90%, holds at 0.045 times usable ampere-hours until 100%, then drops to zero. A constant 90% coulombic efficiency gives 4 h 10 min from 20% to 80% and 7 h 52 min from 20% to full. Cabinet current is positive. The pack records charge current with the opposite sign. The integrator uses the exact time integral of each segment in simulation seconds. Pausing, generating a prediction or closing the HTML adds no charge.
 
@@ -233,7 +244,7 @@ node qa/sight-motion.mjs
 node qa/sight-motion.mjs --down
 ```
 
-The build writes offline HTML launchers for 60, 120 and 240 physics ticks per second. ReachLab.html and the distributed ReachLab-2.7.2.html are copies of the 240 TPS build. The audio and model data, fonts and renderer are packaged into each launcher.
+The build writes offline HTML launchers for 60, 120 and 240 physics ticks per second. ReachLab.html and the distributed ReachLab-2.7.3.html are copies of the 240 TPS build. The audio and model data, fonts and renderer are packaged into each launcher.
 
 The browser check and both static exports also use Python Playwright and Chromium. Run the following from the source root. Set the CHROMIUM environment variable if you use a system browser for the check. Pass the same executable path as an optional argument to the export script.
 

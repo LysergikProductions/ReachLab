@@ -27,7 +27,8 @@ export function vertical(c) {
     c.sideways.axis.y * c.sideways.lambda + c.longitudinal.axis.y * c.longitudinal.lambda
 }
 function onCarriage(c) {
-  return c.kind === 'load' || c.kind === 'support' ||
+  return (c.parked && !c.under && (c.kind==='fork'||c.kind==='carriage')) ||
+    c.kind === 'load' || c.kind === 'support' ||
     (c.stock && c.bearingFace && !c.under && (c.kind === 'fork' || c.kind === 'carriage'))
 }
 

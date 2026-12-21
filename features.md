@@ -24,6 +24,21 @@ Walk to the rear step of another truck. Its ID, model and battery readings appea
 
 The four spares start connected to chargers near Dock 03. Their forks are fully lowered and tilted forward to −3°. The undersides contact the slab near the start of the taper. The thin noses sit slightly higher. Press **L** after boarding to level the blades. Leaving a truck during a run keeps the fork position you chose. A spare value close to your configured starting value is reduced by three percentage points so the gauges stay distinct. Battery health affects usable capacity and voltage under load. Mechanical wear is outside this version.
 
+### Lift a parked truck
+
+**Side lift.** Choose **O → End lift → Start run**. The 7500 starts with the tips just under D-05. Press **5** and hold **Shift + ↑** for about a second. The two blades can bend by different amounts. Press **2** to see the truck lean, release Lift to hold, then lower with **Shift + ↓**. The wheels settle under gravity if the support slips away.
+
+**Rear lift.** Choose **O → End lift**, then select **Dockstocker** above the scene buttons and start the run. D-01 starts in front of bay 01 with its own forks 300 mm up.
+
+1. Press **Tab** to step off. Walk around to the rear step of R-02 in bay 01 and board with **Tab**.
+2. Press **L** and let the blades level. Leave reach retracted. Use **5** to watch the tips. Hold **Shift + W** until the tips just enter under D-01’s rear sill, about 2.5 seconds in the default setup. Stop with **Space** and release it.
+3. Hold **Shift + ↑** briefly. Switch to **2** to see the two rear tyres clear the floor. Lower with **Shift + ↓**.
+4. Repeat with D-01’s own forks fully lowered and tilted forward before stepping off. Watch how contact with the slab changes the load that R-02 must support.
+
+The contact panel shows the other truck’s ID, the number of wheels clear, the largest gap in mm and the instantaneous vertical force on the attachment in kN. The carriage scale uses a moving average, so the readings can differ in a transient. **Hydraulic relief** means there is insufficient pressure to maintain the requested lift speed. The hoist can slow or stop. The simulation keeps solving wheel loads on both trucks.
+
+A raised, moving or badly tilted truck cannot be boarded. If a parked truck moves too far from its charger or leans too much, the simulated plug releases. Park it in the bay again to resume charging.
+
 ### Charge a battery
 
 1. Choose **O → Charging → Start run**. This lines either truck up with the empty fifth bay. The preset uses 37% if Setup began at 0% or 100%. You can set another starting percentage before applying it.
@@ -65,6 +80,7 @@ Press **O** to open Setup. The scene sets the initial position, load and task. R
 | Aisle | Check steering clearance from the cab, then switch to Overhead to see the path of the rear end. |
 | Trailer | Use the 4250 at Dock 02. Remove pallets and observe bed height and pitch as cargo leaves the trailer. |
 | Dock | Toggle snow on the dock plates. Compare individual tread speeds and wetness with ground speed. |
+| End lift | Try the 7500 side lift or select Dockstocker after End lift to set up the rear lift. |
 | Charging | Back into bay 05, leave the cab and check the charger and the battery in F2. |
 | Turn test | Run the same steering and braking sequence with different lift heights or load centres. |
 

@@ -1,3 +1,4 @@
+import { wakeParked, moveGuide } from './parkedBody.js'
 import { bladeSpeed } from './bladeContact.js'
 import { halfDepth } from './palletDims.js'
 import { drumFeet, rollRow, solveRoll } from './drum.js'
@@ -149,13 +150,16 @@ function row(a, b, ra, rb, n, dv, target) {
 function change(c, r) {
   const { n } = r
   const v = c.av.dot(n) + c.aw.dot(r.ta) - (c.bv ? c.bv.dot(n) + c.bw.dot(r.tb) : 0)
-  return (r.goal - v - r.shell - (r.bending ? bladeSpeed(r) : 0) - (r.guide ? r.gh * r.guide.speed : 0)) * r.k
+  const slip=(r.passiveA?r.pa*r.passiveA.speed:0)+(r.passiveB?r.pb*r.passiveB.speed:0)
+  return (r.goal - v - r.shell - slip - (r.soft?r.soft*r.p:0) - (r.bending ? bladeSpeed(r) : 0) - (r.guide ? r.gh * r.guide.speed : 0)) * r.k
 }
 function apply(c, r, p) {
   const { n } = r
   const d = p - r.p
   if (!d) return
   if (r.guide) slide(r, d)
+  if (r.passiveA) moveGuide(r.passiveA, r.pa*d)
+  if (r.passiveB) moveGuide(r.passiveB, r.pb*d)
   r.p = p
   c.av.addScaledVector(n, d * c.ai)
   c.aw.addScaledVector(r.ja, d)
@@ -166,11 +170,11 @@ function apply(c, r, p) {
     c.bl.addScaledVector(r.tb, -d)
   }
 }
-export function patch(a, b, hit, mu, dv = zero) {
+export function patch(a, b, hit, mu, dv = zero, lateral = null) {
   const { point, n, depth } = hit
   const ra = point.clone().sub(a.com),
     rb = b ? point.clone().sub(b.com) : null
-  const dir = cross(n, Math.abs(n.y) > 0.85 ? right : up).normalize()
+  const dir = lateral || cross(n, Math.abs(n.y) > 0.85 ? right : up).normalize()
   const sep = depth <= 0 ? depth / DT : clamp(((depth - 0.00025) * 0.18) / DT, 0, 0.55)
   return {
     pair: true, point,
@@ -222,7 +226,7 @@ export function solvePair(c) {
   // Project both tangents on the friction circle, without preferring one
   // sliding direction. The contacts beneath a pallet also resist yaw.
   const p = t.p + change(c, t),
-    q = u.p + change(c, u)
+    q = c.freeRoll ? clamp(u.p + change(c, u), -normal.p*c.freeRoll, normal.p*c.freeRoll) : u.p + change(c, u)
   const sq = p * p + q * q
   const scale = sq > lim * lim ? lim / Math.sqrt(sq) : 1
   apply(c, t, p * scale)
@@ -365,10 +369,12 @@ export function stockContacts(s, contacts) {
       for (const part of (f.parked ? stockShapes(f,b) : [b])) {
         const hit = overlap(part, f, skin)
         if (!hit) continue
-        for (const q of manifold(part, f, hit, skin))
-          contacts.push(f.sprung
-            ? fixturePatch(s, a, q, 0.3, f)
-            : patch(a, null, q, f.kind === 'shelf' ? 0.34 : 0.3))
+        for (const q of manifold(part, f, hit, skin)) {
+          const c=f.sprung ? fixturePatch(s, a, q, 0.3, f)
+            : patch(a, f.parked?wakeParked(s,f):null, q, f.kind === 'shelf' ? 0.34 : 0.3)
+          if(f.parked)c.headB=f.head
+          contacts.push(c)
+        }
       }
     }
     for (const other of s.stock) {

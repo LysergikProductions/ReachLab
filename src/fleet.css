@@ -27,16 +27,27 @@ body.walking:not(.clean) #boardPrompt:not([hidden]) {
 #boardPrompt small {color:#beccd7;font:11px var(--mono)}
 #boardPrompt strong {color:var(--teal); font-size:13px}
 #boardPrompt #boardCharge {color:#8eedc0}
-#parkCue {
+.parkNotice {
+ --parkLeft:var(--pad); --parkRight:var(--cw);
  position:fixed; display:flex; align-items:center; gap:9px; padding:9px 12px; font-size:12px;
- bottom:calc(var(--foot) + var(--pad) + 107px); left:var(--pad);
+ bottom:calc(var(--foot) + var(--pad) + 107px); left:var(--parkLeft);
+ max-width:calc(100vw - var(--parkLeft) - var(--parkRight) - 2 * var(--pad));
  pointer-events:none; background:#101a24f5; border-radius:8px
 }
-#parkCue b {color:#ffd589; border-right:1px solid var(--line); padding-right:9px}
+.parkNotice b {color:#ffd589; border-right:1px solid var(--line); padding-right:9px; white-space:nowrap}
+body.cabview .parkNotice {--parkLeft:calc(4vw + clamp(126px, min(14.2vw,24vh), 206px) + 15px)}
+#fleetMap.fullPlan ~ .parkNotice {--parkRight:var(--planWidth)}
+#parkContact {border-color:#ffbc5c80; flex-wrap:wrap; row-gap:5px}
+#parkContact em {color:#ffbe89; font-style:normal; font-weight:600}
+#parkContact em:empty {display:none}
+@media(max-width:1050px){#parkContact{font-size:11px; column-gap:6px; padding:7px 9px}}
+body:has(#hint:not([hidden])) #parkContact {bottom:calc(var(--foot) + var(--pad) + 157px)}
+body:has(#inspector:not([hidden])) #parkContact {
+ --parkLeft:min(510px,47vw); top:calc(var(--bar) + var(--pad) + 58px); bottom:auto
+}
 #parkCue[data-ready] {border-color:#67e8d588}
 #parkCue[data-ready] b {color:var(--teal)}
-body.cabview #parkCue {left:calc(4vw + clamp(126px, min(14.2vw,24vh), 206px) + 15px)}
-body:is(.clean,.walking,.modelInspect) #parkCue,
+body:is(.clean,.walking,.modelInspect) .parkNotice,
 body:has(#hint:not([hidden]),#inspector:not([hidden])) #parkCue {display:none}
 :root {--planWidth:min(408px, max(328px,45vw), calc(100vw - 2 * var(--pad)))}
 #fleetMap { right:var(--pad);top:calc(var(--bar) + var(--pad));z-index:4;width:min(215px,29vw,36vh);

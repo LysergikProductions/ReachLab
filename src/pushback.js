@@ -7,6 +7,7 @@ import {DT,G,clamp} from './spec.js'
 import {rotateTensor, up} from './inertia.js'
 import {floorTerrain, floorVelocity} from './dockSurface.js'
 import {obb, overlap, broad, manifold, fixedNear, palletBox} from './geometry.js'
+import {wakeParked} from './parkedBody.js'
 import {patch,wake} from './stock.js'
 import {seatGoal} from './hoist.js'
 import {freight} from './freight.js'
@@ -183,7 +184,14 @@ function surroundings(s,c,i,rows){
     for(const f of near){
       if(!broad(b,f,sweep))continue
       if(f.lane===i && c.mode!=='free')continue
-      manifoldRows(rows,a,null,b,f,.32,sweep)
+      if(f.parked){
+        const hit=overlap(b,f,sweep)
+        if(hit)for(const h of manifold(b,f,hit,sweep)){
+          const row=patch(a,wakeParked(s,f),h,.32)
+          row.headB=f.head
+          rows.push(row)
+        }
+      }else manifoldRows(rows,a,null,b,f,.32,sweep)
     }
     if(b.o.y-b.b>.32+sweep)continue
     for(const x of sides)for(const y of sides)for(const z of sides) {

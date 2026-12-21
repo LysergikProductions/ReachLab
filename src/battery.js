@@ -74,7 +74,7 @@ function movingKg(s) {
     s.h - s.slack >= stageHeight(truck)
       ? ((s.dock ? 180 + 220 / 2 : 198 + 247 / 2) * railTravel(truck)) / (truck.lift - stageHeight(truck))
       : 0
-  const payload = payloadKg(s)
+  const payload = payloadKg(s) + (s.parkedLiftN||0) / G
   return s.cfg.carriage + truck.forks + s.toolKg + payload + rails
 }
 export function availableLift(s, speed) {
@@ -102,7 +102,11 @@ export function hydraulicDraw(s) {
   p.aux = electronics + 460 * steering + (jaw ? 680 : 0)
   // Lowering is gravity-fed. Take flow, not the carriage float, as the
   // powered vertical speed. Include rail take-up during the mast handoff.
-  const lift = Math.max(0, s.liftFlow)
+  // A relief valve diverts pump flow even with a stalled carriage.
+  // Use the commanded metering fraction at rated load, independent of
+  // the small velocity increments used to retry the lift each tick.
+  const bypass=s.liftRelief && s.liftFlow>0 ? (s.dock?.3302:.41)*s.liftDemand : 0
+  const lift = Math.max(0, s.liftFlow, bypass||0)
   const work = (lift * G * movingKg(s)) / 0.78 + Math.max(0, s.stageFlow) * 4800
   const shift =
     (1650 * Math.abs(a.reach)) / 0.26 + (820 * Math.abs(a.shift)) / 0.105 + (740 * Math.abs(a.tilt)) / 3.8

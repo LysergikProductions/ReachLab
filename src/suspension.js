@@ -71,7 +71,7 @@ export function stepBed(s, contacts) {
     rf += coupled * r * f
     ff += coupled * f * f
   }
-  for (const w of s.parkedWheels?.length ? s.wheels.concat(s.parkedWheels) : s.wheels) {
+  for (const w of s.onFoot ? s.parkedWheels : s.parkedWheels?.length ? s.wheels.concat(s.parkedWheels) : s.wheels) {
     if (!w.normal) continue
     const force = (w.surfaceN ?? w.normal) * bedShare(s, w.surfaceX, w.surfaceZ)
     if (!force) continue

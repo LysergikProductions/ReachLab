@@ -45,7 +45,7 @@ test('Custom start still has five distinct meters and retains each parked pack a
   assert.equal(first.load,load)
 })
 
-test('Active truck contacts the parked reach and cannot drive through it', () => {
+test('Rear impact moves a parked reach truck and both settle against the charger guards', () => {
   const s=new Sim({truck:'4250',spawn:'open',mass:0})
   s.o.x=3.25
   s.o.z=10
@@ -60,8 +60,10 @@ test('Active truck contacts the parked reach and cannot drive through it', () =>
     s.step({drive:-.43})
     if(s.contact==='Parked truck contact')contacted=true
   }
-  assert.ok(contacted && s.o.z<14 && s.groundSpeed<.02)
-  assert.deepEqual(other.o,at)
+  assert.ok(contacted && s.groundSpeed<.02)
+  assert.ok(other.o.z>at.z+.05 && other.o.z<at.z+.35)
+  assert.ok(other.o.z-s.o.z>1.25 && other.o.z-s.o.z<1.55)
+  assert.ok(s.parkBodies[0].v.length()<.02)
 })
 
 test('Stepping off with forks in a floor pallet does not eject it', () => {

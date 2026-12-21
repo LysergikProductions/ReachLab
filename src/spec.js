@@ -196,6 +196,7 @@ export const positions = {
   pick: [-0.68, 5, 0],
   push: [-0.68, 7, 0],
   rack: [19.62, -10.32, 0],
+  endLift: [13.95,14.50,Math.PI/2],
   charging: [13.25, 11.5, 0],
   pushback: [-11.55, 54, Math.PI / 2],
   drain: [6.9, 10.8, 0],
