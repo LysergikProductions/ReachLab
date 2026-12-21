@@ -36,22 +36,22 @@ test('Loaded datum moves the rear sill, nose, cargo, deck and roof together with
     near(floorVelocity(s,-32,5),.045-14*.0015)
   }
 })
-test('Tyres bridge the hinge, side and end slots by radius. Opposite edges produce opposite gradients',()=>{
+test('Tyres bridge the closed Dock 03 hinge, side and end slots by radius. Opposite edges produce opposite gradients',()=>{
   const s=new Sim({spawn:'dock',truck:'4250'})
   for(const r of [.0635,.127,.206375]){
     const sag=d=>Math.sqrt(r*r-d*d)-r
-    near(wheelTerrain(s,-13,5,n,r),sag(.018))
-    near(wheelTerrain(s,-16,6.3,n,r),sag(.016))
+    near(wheelTerrain(s,-13,12,n,r),sag(.018))
+    near(wheelTerrain(s,-16,13.3,n,r),sag(.016))
     near(wheelTerrain(s,joint.closedEnd,12,n,r),sag(.014))
     near(wheelTerrain(s,-13,-10,n,r),0)
-    wheelTerrain(s,-13.009,5,n,r)
+    wheelTerrain(s,-13.009,12,n,r)
     assert.ok(n.x>0)
-    wheelTerrain(s,-12.991,5,n,r)
+    wheelTerrain(s,-12.991,12,n,r)
     assert.ok(n.x<0)
     near(n.length(),1)
     s.cfg.dockJoints=false
-    near(wheelTerrain(s,-13,5,n,r),0)
-    near(wheelTerrain(s,-16,6.3,n,r),0)
+    near(wheelTerrain(s,-13,12,n,r),0)
+    near(wheelTerrain(s,-16,13.3,n,r),0)
     s.cfg.dockJoints=true
   }
 })

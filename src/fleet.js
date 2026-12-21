@@ -1,6 +1,6 @@
 import { fragmentRows,advanceFragments } from './fragment.js'
 import { separateBlades } from './separation.js'
-// One live freight inventory, one suspended trailer and a separate powertrain,
+// One live freight inventory, two suspended trailers and a separate powertrain,
 // battery and attachment for every truck. Each unattended chassis can move independently.
 import { pushContacts, advancePush } from './pushback.js'
 import { Sim } from './physics.js'
@@ -11,9 +11,8 @@ import { parkedRows, wakeParkStock, bindParked, advanceParked } from './parkedDy
 import {station, available, plugIn, unplug, advanceCharger} from './charging.js'
 import { specFor, stalls, bays, DT, DEG } from './spec.js'
 import { settleStart } from './circuit.js'
-import { stepBed } from './suspension.js'
-import { positionVan } from './trailerWorld.js'
-import { stockContacts, advanceStock, syncBedCargo } from './stock.js'
+import { stepDocks } from './dockStep.js'
+import { stockContacts } from './stock.js'
 
 const roster = [
   ['7500', 91, 96], ['7500', 44, 71], ['4250', 69, 85], ['4250', 24, 59],
@@ -36,10 +35,11 @@ function spare(first, i, ratio) {
   s.trail.length=0
   s.trailTime=-1
   settleStart(s)
-  // A trailer is now a property of the run. The normal constructor only
-  // requires a 4250 at launch, never when boarding a second machine.
+  // Share both beds and all freight. Boarding changes the operator's
+  // machine without applying the Trailer starting preset to the spare.
   s.cfg.spawn=cfg.spawn
   s.dockBed=first.dockBed
+  s.mixedBed=first.mixedBed
   s.push=first.push
   s.stock=first.stock
   s.fragments=first.fragments
@@ -64,6 +64,7 @@ export class Fleet {
     const rest=this.units.filter(u=>u!==this.active)
     installBodies(s,rest.map(u=>u.body??=parkBody(u)),this.base)
     s.parkedLots=rest.map(u=>u.sim.load?.lot).filter(Boolean)
+    s.parkedMixedLots=rest.map(u=>u.sim.load?.mixedLot).filter(Boolean)
     s.parkContact=null
     s.onFoot=!this.active
   }
@@ -163,13 +164,11 @@ export class Fleet {
     this.refresh()
     return true
   }
-  // While walking, let released cargo finish settling and let the bed
-  // respond. The station feeds only plugged-in packs.
+  // Cargo, both beds and the plugged-in trucks stay live while walking.
   idle(){
     const s=this.world
     s.clock+=DT
     this.charge(DT)
-    if (!s.fragments.length && !s.awake.size && !s.dockBed && !s.pushMoving && !s.parkBodies.some(b=>b.awake)) return
     const rows=[]
     if(s.fragments.length)fragmentRows(s,rows,[])
     const rolling=pushContacts(s,rows)
@@ -179,17 +178,11 @@ export class Fleet {
     bindParked(passive,rows)
     if(rows.length)s.solveContacts(rows,rolling?92:passive?60:Math.min(45,21+4*s.awake.size))
     advanceParked(s,passive,rows)
-    const bed=s.dockBed, y=bed?.y, slope=bed?.slope
-    if(bed) stepBed(s,rows)
-    if(s.awake.size) advanceStock(s,rows)
+    stepDocks(s,rows)
     if(rolling)advancePush(s,rows)
     if(s.fragments.length)advanceFragments(s,rows)
     separateBlades(s,false)
     this.syncParked()
-    if(bed && (y!==bed.y || slope!==bed.slope)){
-      syncBedCargo(s,{y,slope})
-      positionVan(s.fixed,bed)
-    }
   }
   board(unit) {
     if(this.active || !this.units.includes(unit) || !this.canBoard(unit)) return null
@@ -210,7 +203,7 @@ export class Fleet {
       unplug(this.chargers[s.chargingBay])
       this.chargeRevision++
     }
-    for(const key of ['clock','revision','motion','push','pushMoving','pushRevision','stock','awake','dockBed','fragments']) s[key]=previous[key]
+    for(const key of ['clock','revision','motion','push','pushMoving','pushRevision','stock','awake','dockBed','mixedBed','fragments']) s[key]=previous[key]
     if(s.focusBox && !s.stock.includes(s.focusBox)) s.focusBox=null
     s.near=null
     s.cfg.assist=previous.cfg.assist

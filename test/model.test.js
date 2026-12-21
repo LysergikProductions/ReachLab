@@ -207,7 +207,10 @@ test('export contains finite measurements and consistent columns before and afte
 })
 test('closed dock obstructs travel before the building perimeter', () => {
   // A bare 4250 can reach the shutter under the pushback rack.
-  const s = run(new Sim({ truck:'4250', spawn:'dock', mass:0 }), 6, { drive:1 })
+  const s = new Sim({ truck:'4250', spawn:'dock', mass:0 })
+  s.o.z = 12 // Dock 03 keeps its shutter down.
+  s.com.copy(s.world(s.mass.c))
+  run(s, 6, { drive:1 })
   assert.ok(s.events.some((e) => e.msg === 'Dock contact'))
   const nose = s.o.x - s.spec.head - s.spec.forkLength
   assert.ok(Math.abs(nose - (-17.195)) < .01)

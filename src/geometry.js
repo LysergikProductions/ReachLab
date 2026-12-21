@@ -1,6 +1,6 @@
 import {addPushFixtures} from './pushSpec.js'
 import { heelRise } from './pivot.js'
-import { floorHeight, joint } from './dockSurface.js'
+import { floorHeight, joint, bedAt } from './dockSurface.js'
 import { van } from './shipment.js'
 import { halfDepth, halfWidth, insertionHalf, entrySkew, sideEntry, pocketTolerance, sole, bearerThickness, blockX, blockZ } from './palletDims.js'
 import { drumSideHit, drumPairHit } from './drum.js'
@@ -223,9 +223,10 @@ const floorProbe = 0.012
 // A conservative upper bound for the van, ramp and raised lip. An
 // enclosure wholly inside the trailer only needs to test its local grade.
 export function floorCeiling(b,s) {
-  const d = s?.dockBed
-  if (!d || b.o.x-b.a > joint.hinge || Math.abs(b.o.z-van.centre)>joint.halfWidth+b.c) return floorProbe
-  if (b.o.x+b.a < joint.toe && b.o.x-b.a > van.mouth-van.length && Math.abs(b.o.z-van.centre)+b.c < joint.halfWidth)
+  if (!s || b.o.x-b.a > joint.hinge) return floorProbe
+  const d = bedAt(s,b.o.z,b.c)
+  if (!d) return floorProbe
+  if (b.o.x+b.a < joint.toe && b.o.x-b.a > van.mouth-van.length && Math.abs(b.o.z-(d.centre??van.centre))+b.c < joint.halfWidth)
     return floorProbe+d.y+(b.o.x-van.mouth)*d.slope+Math.abs(d.slope)*b.a
   return floorProbe+Math.max(0,d.y,d.frontY)+0.013
 }

@@ -84,7 +84,9 @@ test('a raised load clears a floor pallet without phantom contact', () => {
 })
 test('a pallet pressed against the dry dock stops the truck and releases when reversing', () => {
   const s = new Sim({ spawn: 'dock', height: 0.22, snow: false })
-  const b = stock(s, -16.594, 0, 5, Math.PI / 2)
+  s.o.z = 12 // Dock 03 keeps its shutter down.
+  s.com.copy(s.world(s.mass.c))
+  const b = stock(s, -16.594, 0, s.o.z, Math.PI / 2)
   run(s, 6, { drive: 1 })
   assert.ok(Math.abs(s.speed) < 0.01 && s.pushN > 2000)
   assert.ok(fixed.every((o) => (overlap(b, o)?.depth || 0) < 0.003))

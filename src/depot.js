@@ -1,7 +1,7 @@
 import {pushFrame} from './pushFrame.js'
 import {PushArt} from './pushArt.js'
 import * as T from 'three'
-import { TrailerArt } from './trailerArt.js'
+import { trailers } from './trailerArt.js'
 import { DockPlates, dockTiles } from './dockPlates.js'
 import { floorTerrain } from './dockSurface.js'
 import { drawFreight, updateStockTank, tankMesh } from './freightArt.js'
@@ -74,7 +74,7 @@ export class Depot {
     this.rackBounds = new T.Box3()
     this.racks = group(scene)
     this.wall = group(scene)
-    this.gate = steelwork(this.wall)
+    this.trailers = trailers(scene, steelwork(this.wall))
     this.rackSections = racking(this.racks)
     for (const r of this.rackSections) this.rackBounds.union(r.bounds)
     // Cut the dock pits out of the slab so lowered ramps remain visible.
@@ -118,12 +118,14 @@ export class Depot {
     const groups = new Map()
     this.items = []
     this.transfer = new T.Matrix4()
-    // Batches for reserve stock should not submit the whole warehouse
-    // whenever a single pallet comes into view. Recompute bounds when a
-    // body moves, including inventory that has been taken off a shelf.
+    // Keep each trailer manifest in its own cullable batch. Moving a
+    // pallet off the truck or a shelf expands that batch's live bounds.
     const sections=new Map()
     const sectionFor=p=>{
-      const key=p.uid?.startsWith('bay-') ? 'rack-'+Number(p.x>45)+'-'+Math.floor((p.z+13)/30) : 'floor'
+      let key='floor'
+      if(p.lot) key='salt'
+      else if(p.mixedLot) key='mixed'
+      else if(p.uid?.startsWith('bay-')) key='rack-'+Number(p.x>45)+'-'+Math.floor((p.z+13)/30)
       if(!sections.has(key)){
         const root=group(this.stockRoot)
         root.name='stock'
@@ -178,7 +180,7 @@ export class Depot {
     // Keep the truck, load and contact geometry unchanged. On the
     // simplified preset use diffuse-only lighting on static scenery.
     const low=this.low
-    for(const root of [this.racks,this.wall,this.floor]) root.traverse(m=>{
+    for(const root of [this.racks,this.wall,this.floor,...this.trailers.map(t=>t.root)]) root.traverse(m=>{
       if(!m.isMesh)return
       const base=m.userData.originalMaterial || m.material
       if(!base?.isMeshStandardMaterial||base.transparent||base.onBeforeCompile!==T.Material.prototype.onBeforeCompile)return
@@ -237,15 +239,12 @@ export class Depot {
     }
     return !s.load || spare.some(item=>matches(item,s.load))
   }
+  frameTrailers(mode, eye, target) {
+    this.wall.visible = mode !== 'Overhead'
+    for (const trailer of this.trailers) trailer.frame(mode, eye, target)
+  }
   update(s, hidden = null) {
-    const trailer = !!s.dockBed
-    this.gate.shutter.visible = !trailer
-    this.gate.portal.visible = true
-    if (trailer) {
-      this.trailer ??= new TrailerArt(this.scene)
-      this.trailer.update(s)
-    }
-    if (this.trailer) this.trailer.root.visible = trailer
+    for (const trailer of this.trailers) trailer.update(s)
     this.pushArt.update(s)
     this.docks.update(s)
     if (this.slope !== s.cfg.slope) {

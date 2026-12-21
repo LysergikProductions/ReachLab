@@ -467,10 +467,10 @@ function draw() {
   wayfinding.update(fleet,walker)
   pushReadout.update(sim,walker)
   if (walker) {
-    showReceipt(sim,toast)
+    showReceipt(sim,toast,walker)
     $('runNotice').hidden=!paused
     $('runNotice').textContent='Paused · P to resume'
-    const key=[walker.x,walker.z,walker.floor,walker.yaw,walker.pitch,walker.gait,walker.phase,fleet.chargeRevision,sim.motion,sim.dockBed?.y].map(v=>(v||0).toFixed(5)).join('|')
+    const key=[walker.x,walker.z,walker.floor,walker.yaw,walker.pitch,walker.gait,walker.phase,fleet.chargeRevision,sim.motion,sim.dockBed?.y,sim.dockBed?.frontY,sim.mixedBed?.y,sim.mixedBed?.frontY].map(v=>(v||0).toFixed(5)).join('|')
     if (lastVisual!==key || view.dirty) {
       lastVisual=key
       view.dirty=false
@@ -490,7 +490,7 @@ function draw() {
       sim.o.x,
       sim.o.y,
       sim.o.z,
-      sim.dockBed?.y ?? 0, sim.dockBed?.frontY ?? 0,
+      sim.dockBed?.y ?? 0, sim.dockBed?.frontY ?? 0, sim.mixedBed?.y ?? 0, sim.mixedBed?.frontY ?? 0,
       ...sim.q.toArray(),
       sim.h,
       sim.slack,
@@ -622,7 +622,7 @@ function error(e) {
     (window.self !== window.top ? 'Download the HTML and open it directly in Chrome or Edge. ' : '') +
     (graphics
       ? 'This simulator needs WebGL 2. Check graphics acceleration and restart the browser.'
-      : 'If this repeats, share this message with the simulator version (2.8.0-alpha.1).')
+      : 'If this repeats, share this message with the simulator version (2.8.1).')
   $('error').hidden = false
 }
 function frame(now) {

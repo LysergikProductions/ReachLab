@@ -13,6 +13,8 @@ const run = (s, n, u = {}) => {
 }
 const testPallet = (s, az, offset) => {
   const p = saltFreight(s.cfg)[0]
+  p.uid = 'isolated-pallet'
+  delete p.lot
   p.x = s.o.x
   p.z = s.o.z - s.spec.head - offset
   p.yaw = az

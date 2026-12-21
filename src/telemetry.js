@@ -1,7 +1,8 @@
-import { manifest, receipt } from './shipment.js'
+import { manifest, mixedManifest, mixedVan, receipt } from './shipment.js'
 import { mastExtension } from './mast.js'
 import { driveIndex } from './wheels.js'
 import { G, DEG, DT, payloadKg } from './spec.js'
+const mixedKg = mixedManifest().total
 const columns = [
   's',
   'x_m',
@@ -347,7 +348,10 @@ const surfaceColumns = ['truck','snow_enabled',
 const shippingColumns=['salt_pallet_kg','salt_bag_g','salt_wrap_kg','unit_gross_kg','shipment_gross_kg',
   'pallets_in_trailer','pallets_in_transit','pallets_received','received_salt_kg','received_gross_kg','active_lot',
   'suspension_enabled','dock_joints_enabled','trailer_set_mm','trailer_door_mm','trailer_nose_mm',
-  'trailer_pitch_deg','trailer_truck_N','trailer_cargo_N']
+  'trailer_pitch_deg','trailer_truck_N','trailer_cargo_N',
+  'mixed_shipment_gross_kg','mixed_pallets_in_trailer','mixed_pallets_in_transit','mixed_pallets_received',
+  'mixed_received_gross_kg','mixed_active_lot','mixed_trailer_door_mm','mixed_trailer_nose_mm',
+  'mixed_trailer_pitch_deg','mixed_trailer_truck_N','mixed_trailer_cargo_N']
 const engineeringColumns = ['physics_tps','usb_input','mast_right_mm','mast_aft_mm','baseleg_left_N',
   'baseleg_right_N','baseleg_strikes','last_baseleg_impact_mps','valve_rise_ms','valve_priming',
   ...['left','right'].flatMap(side=>['right_N','up_N','aft_N','right_mm','up_mm','aft_mm']
@@ -366,12 +370,15 @@ export function runSample(s, u, preview, win) {
   const right = s.dock && s.wheels[1]
   if (right) row.push(right.driveForce * right.radius,right.brakeMode,right.brakeTorque)
   else row.push(undefined,undefined,undefined)
-  if(s.cfg.spawn==='trailer') {
+  {
     const m=manifest(s.cfg), r=receipt(s), bed=s.dockBed
     row.push(m.pallet,m.bagG,m.wrap,m.gross,m.total,r.inside,r.moving,r.received,r.net,r.gross,r.active||undefined)
     // Pitch is positive when the door is above the nose (rising toward +X).
     row.push(+(s.cfg.suspension!==false),+(s.cfg.dockJoints!==false),s.cfg.trailerHeight??0,
       bed.y*1000,bed.frontY*1000,Math.atan(bed.slope)/DEG,bed.truckN,bed.cargoN)
+    const mixed=receipt(s,mixedVan), b=s.mixedBed
+    row.push(mixedKg,mixed.inside,mixed.moving,mixed.received,mixed.gross,mixed.active||undefined,
+      b.y*1000,b.frontY*1000,Math.atan(b.slope)/DEG,b.truckN,b.cargoN)
   }
   row.push(Math.round(1/DT),+!!u.usb,1000*s.mastDX,1000*s.mastDZ,s.legLeftN,
     s.legRightN,s.legHitCount,s.legImpactSpeed,1000*s.spool,s.priming)
@@ -406,7 +413,7 @@ export function csv(data) {
     : columns
   return (
     [
-      (live ? labels.concat(surfaceColumns, data[0].length>columns.length+surfaceColumns.length+engineeringColumns.length ? shippingColumns : [],engineeringColumns) : labels).join(','),
+      (live ? labels.concat(surfaceColumns, shippingColumns,engineeringColumns) : labels).join(','),
       ...data.map((row) => row.map((v) => (typeof v === 'number' ? +v.toFixed(6) : (v ?? ''))).join(',')),
     ].join('\r\n') + '\r\n'
   )
@@ -415,7 +422,7 @@ export function save(data, cfg) {
   const a = document.createElement('a')
   a.href = URL.createObjectURL(new Blob([csv(data)], { type: 'text/csv;charset=utf-8;' }))
   a.download =
-    'ReachLab-2.8.0-alpha.1-' + Math.round(1/DT) + 'TPS-' +
+    'ReachLab-2.8.1-' + Math.round(1/DT) + 'TPS-' +
     cfg.spawn +
     '-' +
     (cfg.spawn==='trailer' ? manifest(cfg).total : cfg.mass) +

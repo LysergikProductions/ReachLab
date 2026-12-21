@@ -8,10 +8,11 @@ import {initPush, truckCart, pushContacts, advancePush} from './pushback.js'
 import { configureTurnBands, resetTurnLimit, stepTurnLimit, governGroundSpeed } from './dockSpeed.js'
 import { resetDriveRpm, sampleDriveRpm, steeringRate, baseRate } from './steeringRate.js'
 import { keyboardStep, rampSeconds } from './steeringKeys.js'
-import { configureTrailer, saltFreight, laneZ, van } from './shipment.js'
-import { createBed, stepBed } from './suspension.js'
+import { configureDocks, configureTrailer, saltFreight, mixedFreight, mixedVan, laneZ, van } from './shipment.js'
+import { createBed } from './suspension.js'
 import { floorHeight, floorTerrain, floorVelocity, wheelTerrain, joint } from './dockSurface.js'
-import { trailerWorld, positionVan } from './trailerWorld.js'
+import { stepDocks } from './dockStep.js'
+import { trailerWorld } from './trailerWorld.js'
 import { halfDepth, halfWidth, insertionHalf } from './palletDims.js'
 import { roadGrip, advanceWet } from './snow.js'
 import { gripFlow } from './pressure.js'
@@ -51,7 +52,7 @@ import {
   steerDelay,
 } from './spec.js'
 import { carriageVelocity, mastOmega, dockPivot, massProps, rotateTensor, up, right, forward, face, loadBase, loadRot, forkRot } from './inertia.js'
-import { solvePair, truckStock, stockContacts, advanceStock, syncBedCargo, wake } from './stock.js'
+import { solvePair, truckStock, stockContacts, syncBedCargo, wake } from './stock.js'
 import {
   nearby,
   truckBoxes,
@@ -133,7 +134,7 @@ export class Sim {
   constructor(conf = {}) {
     const draft = { ...def, ...conf }
     const trailer = draft.spawn === 'trailer'
-    const cfg = this.cfg = configure(trailer ? configureTrailer(draft) : draft)
+    const cfg = this.cfg = configure(trailer ? configureTrailer(draft) : configureDocks(draft))
     this.spec = specFor(cfg)
     this.corners = cornersFor(cfg)
     this.dock = cfg.truck === '4250'
@@ -165,7 +166,8 @@ export class Sim {
     // reach truck in bay 01 for a rear lift. All spares keep their bays.
     const loc = this.dock && cfg.spawn === 'endLift'
       ? [stalls[0].x,positions.charging[1],0] : positions[cfg.spawn]
-    this.dockBed = trailer ? createBed(cfg) : null
+    this.dockBed = createBed(cfg)
+    this.mixedBed = createBed(cfg, mixedVan)
     this.o = new V(loc[0], floorHeight(this, loc[0], loc[1]), loc[1])
     if (trailer) this.o.z = laneZ(cfg.lane === 'right')
     if (this.dock && cfg.spawn === 'rack') this.o.z -= 0.063
@@ -213,14 +215,14 @@ export class Sim {
     this.hAccel = 0
     this.stock = depot.pallets.map((p, i) => palletBox(rackFreight(p, i)))
     initPush(this)
-    if (trailer) {
-      this.fixed = trailerWorld(this.dockBed)
-      for (const p of saltFreight(cfg)) this.stock.push(palletBox(p))
-    }
+    this.fixed = trailerWorld(this.dockBed, this.mixedBed)
+    for (const p of mixedFreight(cfg)) this.stock.push(palletBox(p))
+    for (const p of saltFreight(cfg)) this.stock.push(palletBox(p))
     this.revision = 0
     this.motion = 0
     this.awake = new Set()
-    if (trailer) syncBedCargo(this)
+    syncBedCargo(this)
+    syncBedCargo(this, undefined, this.mixedBed)
     this.pushAt = -Infinity
     this.pushText = ''
     this.pushN = this.pushSpeed = this.pushMass = 0
@@ -1171,7 +1173,7 @@ export class Sim {
           for (const hp of beamFace ? manifold(a,b,hit,padding) : [hit]) {
             let v = spin ? dv.clone().add(cross(hinge, hp.point.clone().sub(a.o))) : dv
             if (b.sprung) {
-              const bed = this.dockBed
+              const bed = b.bedCentre === mixedVan.centre ? this.mixedBed : this.dockBed
               v = v.clone()
               v.y -= bed.vy + bed.slopeV * (hp.point.x - van.mouth)
               if (b.kind !== 'header') v.x += bed.slopeV * (hp.point.y - bed.y)
@@ -1180,7 +1182,7 @@ export class Sim {
             // The attachment displacement is already in the hull pose.
             // Allow all remaining travel up to the beam within this tick.
             if ((beamFace || toeFace) && hp.depth <= 0) c.normal.goal = hp.depth / DT
-            if (b.sprung) { c.bedX = hp.point.x; c.bedZ = hp.point.z }
+            if (b.sprung) { c.bedX = hp.point.x; c.bedZ = b.bedCentre ?? hp.point.z }
             c.kind = a.kind
             c.side = a.forkSide
             c.steel = b.kind === 'pushback beam' || b.kind === 'frame' || b.kind === 'shelf' || b.kind === 'post' || b.kind === 'door'
@@ -1293,15 +1295,7 @@ export class Sim {
     this.flexUpdated = finishBlades(this,steelRows,beams) || rebounding || !!(this.flex.left.profile || this.flex.right.profile)
     if(this.parkBodies)advanceParked(this,passive,contacts)
     stepScale(this, contacts, old)
-    if (this.dockBed) {
-      const { y, slope } = this.dockBed
-      stepBed(this, contacts)
-      advanceStock(this, contacts)
-      if (y !== this.dockBed.y || slope !== this.dockBed.slope) {
-        syncBedCargo(this, { y, slope })
-        positionVan(this.fixed, this.dockBed)
-      }
-    } else advanceStock(this, contacts)
+    stepDocks(this, contacts)
     if(rolling)advancePush(this,contacts)
     if(this.fragments.length)advanceFragments(this,contacts)
     stepPack(this)

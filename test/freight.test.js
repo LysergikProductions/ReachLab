@@ -17,7 +17,7 @@ test('Mixed receiving and rack stock have unique identities, varied weights, env
   const s = new Sim({ spawn: 'mixed', kind: 'ibc', fill: 50 })
   const all = [...s.stock.map((b) => b.p), s.load]
   assert.equal(all.length, new Set(all.map((p) => p.uid)).size)
-  assert.deepEqual(new Set(all.map((p) => p.kind)), new Set(['ibc', 'cartons', 'crate', 'drums']))
+  assert.deepEqual(new Set(all.map((p) => p.kind)), new Set(['ibc', 'cartons', 'crate', 'drums', 'salt']))
   for (const b of s.stock) {
     // The cartons over the door stand on a sloping deck. For level
     // stock the normal's Y component is 1 and the projection is unchanged.

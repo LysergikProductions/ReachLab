@@ -3,7 +3,7 @@
 import * as T from 'three'
 import { box, cyl, rod, group, batch, pi, texture, decal, sign, rng } from './art.js'
 import { warehouse, depot, drain, aisleCentres, bayWidth, levels, rackRuns as runs, door as opening } from './spec.js'
-import { van } from './shipment.js'
+import { van, mixedVan } from './shipment.js'
 
 const { west, east, north, south } = warehouse
 const width = east - west, depth = south - north
@@ -111,7 +111,7 @@ export function floorTexture(low) {
       for(const s of [-1,1]) line(west,z+1.95*s,-11.5,z+1.95*s,yellow,.105)
       for(let j=0;j<12;j++) line(-11.5,z-1.83+j*.308,-11.86,z-1.62+j*.308,yellow,.127)
       print(number(i+1),-12.4,z,1.08,-pi/2)
-      // Leave the training area and the 24 optional trailer spaces clear.
+      // Leave the training area and the 24 salt staging spaces clear.
       if (i<3) continue
       for(const x of [-4.8,-3.14,-1.48,.18]) for(const dz of [-2.2,-.65,.9]) {
         for(const e of [0,1]) for(const k of [0,1]) {
@@ -161,12 +161,10 @@ export function floorTexture(low) {
   })
 }
 
-// A common dock surround with a removable curtain at the loaded van.
+// The two receiving bays use the open shelters and lights in TrailerArt.
 // Door dimensions are the clear panel, excluding guides and rubber seals.
 const { width:doorWidth, height:doorHeight, post }=opening
-function dock(g, shutter, z, index) {
-  const frame=group(g,-17.54,0,z)
-  const door=group(shutter,-17.54,0,z)
+function curtain(door, index) {
   box(door,0x1b2731,-.018,doorHeight/2,0,.586,doorHeight,doorWidth)
   for(let j=0;j<7;j++) {
     const h=doorHeight/7,y=(j+.5)*h
@@ -191,7 +189,7 @@ function dock(g, shutter, z, index) {
   box(door,charcoal,.309,.029,0,.073,.055,doorWidth)
   box(door,amber,.345,.093,0,.014,.072,doorWidth-.042)
   box(door,charcoal,.03,doorHeight+.08,0,.706,.16,doorWidth+.44)
-  // Guides, interlock lights, leveler controls and guard bollards.
+  // Guides and red interlock lights on the ten closed doors.
   for(const side of [-1,1]) {
     box(door,0x27333e,.02,doorHeight/2,side*(doorWidth/2+.112),.65,doorHeight,.224)
     box(door,0x728397,.35,doorHeight/2,side*(doorWidth/2+.07),.044,doorHeight,.116)
@@ -202,6 +200,12 @@ function dock(g, shutter, z, index) {
       cyl(door,on?0xfc3732:0x0b483d,.453,y,side*1.53,.063,.018,'x',on?'lit':'')
       box(door,0x172939,.457,y+.079,side*1.53,.093,.015,.164)
     }
+  }
+}
+function dock(g, z, index, open) {
+  const frame=group(g,-17.54,0,z)
+  if (!open) curtain(frame,index)
+  for(const side of [-1,1]) {
     cyl(frame,amber,.31,.53,side*post,.11,1.06)
     cyl(frame,steel,.31,.02,side*post,.172,.04)
     for(const h of [.748,.902]) cyl(frame,charcoal,.31,h,side*post,.112,.063)
@@ -260,7 +264,7 @@ function wayfinding(g) {
 }
 
 export function steelwork(o) {
-  const g=group(o), portal=group(o), shutter=group(portal), frame=group(portal)
+  const g=group(o), portals=new Map()
   const cladding=0xd7dcdb, skirt=0x475e6e
   const westPanel=(o,a,b,cut=false) => {
     const mid=(a+b)/2,d=b-a
@@ -272,14 +276,23 @@ export function steelwork(o) {
       box(o,charcoal,west+.041,.145,mid,.081,.29,d)
     }
   }
-  const mid=van.centre
-  westPanel(g,north,mid-3.5)
-  westPanel(frame,mid-3.5,mid-1.66)
-  westPanel(frame,mid+1.66,mid+3.5)
-  westPanel(frame,mid-1.66,mid+1.66,true)
-  westPanel(g,mid+3.5,south)
-  // The rear wall behind the removable curtain exists on closed starts.
-  box(shutter,cladding,west-.12,2.005,mid,.24,4.01,3.32)
+  // Batch each open doorway independently. Only its own surround should
+  // disappear if the orbit camera passes through the receiving wall.
+  let start=north
+  for(const {centre:z} of [van,mixedVan]) {
+    const portal=group(o)
+    portals.set(z,portal)
+    westPanel(g,start,z-3.5)
+    westPanel(portal,z-3.5,z-1.66)
+    westPanel(portal,z+1.66,z+3.5)
+    westPanel(portal,z-1.66,z+1.66,true)
+    start=z+3.5
+  }
+  westPanel(g,start,south)
+  function surround(z,half=3.51) {
+    for(const [centre,portal] of portals) if(Math.abs(z-centre)<half) return portal
+    return g
+  }
   box(g,cladding,east+.12,6.15,cz,.24,12.3,depth)
   box(g,skirt,east,1.12,cz,.068,2.24,depth)
   box(g,amber,east-.037,2.24,cz,.015,.096,depth)
@@ -291,13 +304,13 @@ export function steelwork(o) {
     box(g,amber,cx,2.24,z-side*.037,width,.096,.015)
     box(g,charcoal,cx,.145,z-side*.041,width,.29,.081)
     for(let i=north+.24;i<south;i+=.469) {
-      const bay=side<0 && Math.abs(i-mid)<3.5
-      const bottom=bay&&Math.abs(i-mid)<1.66 ? 4.01 : 2.29
-      box(bay?frame:g,0xb8c5c8,x,7.23+bottom/2-1.145,i,.05,12.17-bottom,.047)
+      const bay=side<0 ? surround(i) : g
+      const bottom=bay!==g && surround(i,1.66)!==g ? 4.01 : 2.29
+      box(bay,0xb8c5c8,x,7.23+bottom/2-1.145,i,.05,12.17-bottom,.047)
     }
     for(let i=west+.24;i<east;i+=.469) box(g,0xb8c5c8,i,7.23,z,.047,9.88,.05)
     for(let i=-12.5;i<79;i+=7) {
-      const sector=side<0 && Math.abs(i-mid)<3.51?frame:g
+      const sector=side<0 ? surround(i) : g
       box(sector,steel,x-side*.147,6.09,i,.299,12.18,.236)
       box(sector,zinc,x-side*.302,6.09,i,.044,12.18,.293)
       box(sector,amber,x-side*.284,.618,i,.14,1.236,.32)
@@ -307,7 +320,7 @@ export function steelwork(o) {
         if(i+7>south)continue
         const sign=Math.round((i+12.5)/7)%2?1:-1
         const lo=i+3.5+sign*3.32, hi=i+3.5-sign*3.32
-        const f=Math.abs(i+3.5-mid)<.1?frame:g
+        const f=portals.get(i+3.5) || g
         rod(f,0x3b424a,[x+.12,2.43,lo],[x+.12,12.02,hi],.147)
         for(const [y,v] of [[2.46,lo],[11.99,hi]]) {
           box(f,steel,x+.2,y,v,.029,.383,.38)
@@ -342,12 +355,11 @@ export function steelwork(o) {
   }
   for(let x=west+1;x<east;x+=2) box(g,0x899da6,x,12.157,cz,.09,.147,depth)
   for(let x=west+4;x<east;x+=13) cyl(g,0xab3f32,x,10.574,cz,.052,depth,'z')
-  for(const [i,z] of depot.docks.entries()) dock(z===mid?frame:g,z===mid?shutter:g,z,i)
+  for(const [i,z] of depot.docks.entries()) dock(portals.get(z) || g,z,i,portals.has(z))
   wayfinding(g)
   batch(g,false)
-  batch(frame,false)
-  batch(shutter,false)
-  return { portal,shutter }
+  for(const portal of portals.values()) batch(portal,false)
+  return portals
 }
 
 // Each set of enamel plates uses one atlas. Repeated beam numbers and

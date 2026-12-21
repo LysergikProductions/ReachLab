@@ -437,15 +437,18 @@ export class View {
       yaw = this.stableYaw,
       cab = this.mode === 'Cab',
       fork = this.mode === 'Forks',
-      top = this.mode === 'Overhead',
-      trailer = s.cfg.spawn === 'trailer'
+      top = this.mode === 'Overhead'
     // Keep the cab sight line fixed on the viewport when instruments open.
     const inset = cab ? 0 : document.querySelector('#telemetry').getBoundingClientRect().width
     const left = cab ? 0 : document.getElementById('inspector').getBoundingClientRect().width
     const right = inset > 0 ? inset + 12 : 0
     const bias = right - left
     cam.near=.026
-    if(this.detail>=0 && this.mode==='Orbit') return aimDetail(this,s,bias,left,right)
+    if(this.detail>=0 && this.mode==='Orbit') {
+      aimDetail(this,s,bias,left,right)
+      this.depot.frameTrailers(this.mode,cam.position,this.detailTarget)
+      return
+    }
     const dock = s.cfg.truck === '4250'
     const height = Math.max(dock ? Math.max(2.235, s.h + s.spec.extended - s.spec.lift) : 0, (s.spec || spec).collapsed + mastExtension(s))
     let target
@@ -497,7 +500,7 @@ export class View {
       const delta = new V(Math.sin(a) * Math.cos(el), Math.sin(el), Math.cos(a) * Math.cos(el))
       if (!top) {
         // Shorten the orbit arm before a wall or a rack crosses the view.
-        const atBay = trailer && Math.abs(target.z - 5) < 3.2 && target.x < -12
+        const atBay = target.x < -12 && this.depot.trailers.some(t => Math.abs(target.z - t.centre) < 3.2)
         for (let i = 0; i < 100; i++) {
           const d = (distance * i) / 100,
             p = target.clone().addScaledVector(delta, d)
@@ -528,8 +531,7 @@ export class View {
     const insetY = cab && !dock ? (this.lcdInset || 0) * Math.max(0, Math.cos(this.look)) : 0
     cam.setViewOffset(this.w, this.h, bias * 0.5, cab ? -insetY : -2, this.w, this.h)
     cam.updateMatrixWorld()
-    this.depot.wall.visible = !top
-    if (trailer) this.depot.trailer.frame(this.mode, cam.position, target, this.depot.gate.portal)
+    this.depot.frameTrailers(this.mode, cam.position, target)
   }
   project(p) {
     const pt = p.clone().project(this.cam)
@@ -685,7 +687,6 @@ export class View {
     const cam=this.cam
     this.depot.update(s)
     cam.near=.026
-    this.depot.wall.visible=true
     this.monitor.rig.visible=false
     if (this.monitor.inset) this.monitor.inset.visible=false
     cam.up.set(0,1,0)
@@ -695,7 +696,7 @@ export class View {
     this.walker.camera(cam)
     cam.updateProjectionMatrix()
     cam.updateMatrixWorld()
-    if (s.dockBed) this.depot.trailer.frame('Walk',cam.position,null,this.depot.gate.portal)
+    this.depot.frameTrailers('Walk',cam.position,null)
     this.chargers.update(this.fleet)
     this.parked.update(this.fleet.units,null,cam.position,cam)
     const pos=this.sun.target.position

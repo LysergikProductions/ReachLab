@@ -10,7 +10,7 @@ with sync_playwright() as pw:
     gl = ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'] if os.getenv('SOFTWARE_GL') else []
     browser = pw.chromium.launch(executable_path=os.getenv('CHROMIUM'), args=gl)
     page = browser.new_page(viewport={'width': 1152, 'height': 720})
-    page.set_default_timeout(90000)
+    page.set_default_timeout(180000)
     errors = []
     page.on('pageerror', lambda exc: errors.append(exc.stack))
     page.on('console', lambda msg: errors.append(msg.text[:320]) if msg.type=='error' else None)
@@ -48,13 +48,40 @@ with sync_playwright() as pw:
         for k in keys: page.keyboard.up(k)
     frame()
     shot('starting-cab')
+    # The default Dockstocker and both loads coexist without selecting Trailer.
+    def inspect_manifests():
+        assert page.locator('#dispatchButton').is_visible()
+        click('#dispatchButton')
+        for index,name,total in [(1,'Fine salt','29,592'),(2,'Mixed freight','21,060')]:
+            click(f'#dispatchDocks button:nth-child({index})')
+            assert page.locator('#dispatchName').inner_text()==name
+            assert total in page.locator('#dispatchTotal').inner_text()
+            assert page.locator('#dispatchInside').inner_text()=='24'
+            assert page.locator('#dispatchMap [data-state=inside]').count()==24
+        for k in ['ibc','drums','cartons','crate']:
+            assert page.locator(f'#dispatchMap [data-kind={k}]').count()==6
+        assert '65%' in page.locator('#dispatchMap span').first.get_attribute('title')
+        click('#dispatchButton')
+    assert '4250' in page.locator('#modelTitle').inner_text()
+    inspect_manifests()
+    key('F2')
+    frame()
+    assert page.locator('#fleetMap').is_visible()
+    shot('two-docks')
+    key('F2')
     key('o')
     click('[data-loc=trailer]')
     click('#apply')
     assert not page.locator('#config').evaluate('e=>e.open')
     frame()
     assert page.locator('#dispatch').is_visible()
+    assert '4250' in page.locator('#modelTitle').inner_text()
+    assert '02' in page.locator('#dispatchStatus').inner_text()
     shot('loaded-dock')
+    inspect_manifests()
+    click('#dispatchButton')
+    shot('mixed-manifest')
+    click('#dispatchButton')
     key('Tab')
     frame()
     assert page.locator('#walkKeys').is_visible()

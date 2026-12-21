@@ -1,14 +1,13 @@
-// Use the deployed plate footprint for the trailer and the parked footprint elsewhere.
-import { joint } from "./dockSurface.js"
-import { van } from "./shipment.js"
+// Use deployed plate footprints at occupied doors and parked footprints elsewhere.
+import { bedAt, joint } from './dockSurface.js'
 import { depot, DT, clamp } from './spec.js'
 
-export const plate = { door: -17.19, lip: -13, halfWidth: 1.3 }
+export const plate = { door: joint.closedEnd, lip: joint.hinge, halfWidth: joint.halfWidth }
 
 function onPlate(x, z) {
   if (x > plate.lip || x < plate.door) return false
-  for (let i = 0; i < depot.docks.length; i++)
-    if (Math.abs(z - depot.docks[i]) <= plate.halfWidth) return true
+  for (const centre of depot.docks)
+    if (z >= centre - plate.halfWidth && z <= centre + plate.halfWidth) return true
   return false
 }
 
@@ -16,7 +15,7 @@ function onPlate(x, z) {
 // Return one coefficient for the combined longitudinal/lateral friction cone.
 // Do not change cfg.mu, which is the clean, dry concrete reference.
 export function roadGrip(s, w, x, z) {
-  w.onPlate = onPlate(x, z) || Boolean(s.dockBed && x < plate.door && x >= joint.toe && Math.abs(z-van.centre)<=plate.halfWidth)
+  w.onPlate = onPlate(x, z) || Boolean(x < plate.door && x >= joint.toe && bedAt(s, z))
   w.onSnow = w.onPlate && !!s.cfg.snow
   const scale = w.onSnow ? 0.18 : w.onPlate ? 0.86 - 0.44 * w.wet : 1 - 0.48 * w.wet
   return (w.mu = s.cfg.mu * scale)

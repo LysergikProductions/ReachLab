@@ -1,6 +1,8 @@
 // All labels and markers use the same coordinates as the physics geometry.
 import { aisleCentres, rackRuns, depot, warehouse, bays } from './spec.js'
-import { van } from './shipment.js'
+import { van, mixedVan } from './shipment.js'
+
+const trailers=[van,mixedVan]
 
 const $=id=>document.getElementById(id)
 const two=n=>String(n).padStart(2,'0')
@@ -99,7 +101,7 @@ function roster(fleet,x,z){
 }
 
 const at=(x,z)=>{
-  if (x<van.mouth) return 'Inside trailer'
+  if (x<van.mouth) return Math.abs(z-van.centre)<van.inside/2 ? 'Dock 02 · Salt' : 'Dock 05 · Mixed freight'
   if (x>left-1 && x<right+1 && z>11.5 && z<18) return 'Battery bays'
   if (x<12) {
     const i=Math.min(11,Math.max(0,Math.round((z+2)/7)))
@@ -194,8 +196,8 @@ export class Wayfinding {
     const g=this.g, hi=this.expanded
     g.setTransform(2,0,0,2,0,0)
     g.clearRect(0,0,400,370)
-    const scale=s.dockBed?3.12:3.35
-    const X=x=>s.dockBed?115+x*scale:82+x*scale, Z=z=>185+(z-32.5)*scale
+    const scale=3.12
+    const X=x=>122+x*scale, Z=z=>185+(z-32.5)*scale
     const rect=(x,z,w,d,c)=>{g.fillStyle=c;g.fillRect(X(x),Z(z),w*scale,d*scale)}
     const text=(t,x,z,c,size=11,align='center')=>{
       g.textAlign=align
@@ -205,11 +207,19 @@ export class Wayfinding {
       g.fillText(t,X(x),Z(z))
     }
     rect(warehouse.west,warehouse.north,100,101,'#344453')
-    if(s.dockBed)rect(van.mouth-van.length,van.centre-van.inside/2,van.length,van.inside,'#efb85a')
+    const used=[]
     for(const [i,d] of depot.docks.entries()){
-      const active=i===1 && s.dockBed
-      rect(-18,d-1.3,5,2.6,active?'#ffc15f':'#7c8d9b')
-      if(hi||active||i%3===0||i===11)text(two(i+1),active?-29:-21.8,active?d-4.6:d,active?'#ffc15f':'#d1dae0',hi?10:15)
+      const trailer=trailers.find(t=>t.centre===d)
+      const colour=trailer===mixedVan?'#8ac9ff':'#ffc15f'
+      rect(-18,d-1.3,5,2.6,trailer?colour:'#7c8d9b')
+      if(trailer) {
+        const t=trailer, mid=t.mouth-t.length/2
+        rect(t.mouth-t.length,d-t.inside/2,t.length,t.inside,colour)
+        const label=two(i+1)+(hi?(t===van?' Salt':' Mixed'):'')
+        text(label,mid-2,d-3.7,colour,hi?11:15)
+        // Leave the trailer name clear when a truck is parked inside.
+        used.push([X(mid-2)-11,Z(d-3.7)],[X(mid-2)+11,Z(d-3.7)])
+      } else if(hi||i%3===0||i===11)text(two(i+1),-21.8,d,'#d1dae0',hi?10:15)
     }
     for (const [i,c] of aisleCentres.entries()){
       for(const [a,b] of rackRuns) for (const side of [-1,1])
@@ -226,7 +236,6 @@ export class Wayfinding {
       g.arc(X(8),Z(5),11,0,Math.PI*2)
       g.stroke()
     }
-    const used=[]
     const line=fleet.units.filter(u=>u.sim.o.x>left&&u.sim.o.x<right&&Math.abs(u.sim.o.z-bays[0].z)<1)
       .sort((a,b)=>a.sim.o.x-b.sim.o.x)
     for(const u of fleet.units){

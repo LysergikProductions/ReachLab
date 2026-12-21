@@ -1,8 +1,14 @@
-# ReachLab 2.8.0-alpha.1
+# ReachLab 2.8.1
 
 Drive a reach truck in a narrow aisle, place a pallet on a rack or unload a trailer with a Dockstocker. ReachLab is a 3D forklift simulator that runs offline in a desktop browser. The instruments show how steering, lift height and load position change the forces on the truck.
 
-[**Download ReachLab 2.8.0-alpha.1**](https://github.com/LysergikProductions/ReachLab/raw/refs/heads/main/ReachLab.html) · [Feature guide](features.md) · [Technical reference](REFERENCE.md) · [Cab and vehicle screenshots from 2.6](screenshots/)
+[**Download ReachLab 2.8.1**](https://github.com/LysergikProductions/ReachLab/raw/refs/heads/main/ReachLab.html) · [Feature guide](features.md) · [Technical reference](REFERENCE.md) · [Cab and vehicle screenshots from 2.6](screenshots/)
+
+## Unload either trailer from any start
+
+**Dock 02** holds 24 pallets of fine salt. **Dock 05** holds 24 pallets of mixed freight, with water totes and a pair of drums in the first row. Press **F2** to find the trailers or click the receiving counter beside the ReachLab logo to inspect a load. Hover over a mixed pallet to check its weight.
+
+Start anywhere and drive a 4250 to either door. **O → Trailer → Start run** puts you in an empty 4250 lined up with the left or right lane at Dock 02. A 7500 can move staged pallets into the racks, but its mast is too tall to enter either trailer.
 
 ## Break a fork in the experimental build
 
@@ -47,7 +53,7 @@ All twelve doors have three levels of three lanes. The lowered 4250 fits under t
 3. Walk to the rear step of **R-02** or **R-03**. Press **Tab** when the boarding prompt appears. The truck opens in Cab view.
 4. Return to your pallet in the 7500 and choose an empty rack position. **F2** shows the 15 aisles, cross aisle and parked fleet.
 
-The trailer, stock, truck positions and batteries stay in the same run. Applying a new Setup or restarting resets the warehouse. The earlier 2.6 truck screenshots below illustrate the vehicle controls. The building and fleet have changed.
+Both trailers, the stock, truck positions and batteries stay in the same run. Applying a new Setup or restarting resets the warehouse. The earlier 2.6 truck screenshots below illustrate the vehicle controls. The building and fleet have changed.
 
 ## Start driving
 
@@ -86,7 +92,7 @@ To see the difference, press **6**, select **Console → Operator view**, and ho
 
 ![Operator view from the 4250 facing a loaded trailer at Dock 02 with the fork camera, steering and stability instruments visible](screenshots/trailer-cab.jpg)
 
-Select **Trailer** in Setup to start at Dock 02 with 24 pallets. Press **K** to enlarge the camera preview. Press **V** to compare ground speed with the speed of each tyre while crossing the dock plate.
+Select **Trailer** in Setup to line up with the salt at Dock 02. Press **K** to enlarge the camera preview. Press **V** to compare ground speed with the speed of each tyre while crossing the dock plate.
 
 See [features.md](features.md) for more scenes, cameras, input options and instruments.
 

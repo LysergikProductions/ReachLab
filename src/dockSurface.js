@@ -1,39 +1,50 @@
 // World metres. A leveler pivots on the warehouse side, with an articulated
 // lip supported by the rear of the van. No simulation state lives in the map.
 import { ground, terrain, depot, clamp } from './spec.js'
-import { van } from './shipment.js'
+import { van, mixedVan } from './shipment.js'
 
 export const joint=Object.freeze({hinge:-13,end:-17.84,toe:-18.22,halfWidth:1.3,
   sideGap:.032,hingeGap:.036,lipGap:.022,closedEnd:-17.19,closedGap:.028})
 const {hinge,end,toe,halfWidth,closedEnd}=joint
 const length=hinge-toe, main=hinge-end, lip=end-toe
 
-export function deckProfile(s) {
-  const b=s.dockBed
+// Both vans face west with the same sill x. Resolve the strip from world z,
+// including the footprint margin when probing an edge with a wheel or box.
+const inStrip=(z,centre,width)=>z>=centre-width && z<=centre+width
+const centreOf=(s,b)=>b.centre ?? (b===s.mixedBed ? mixedVan.centre : van.centre)
+export function bedAt(s,z,margin=0) {
+  if(!s) return null
+  const width=halfWidth+margin
+  if(s.dockBed && inStrip(z,centreOf(s,s.dockBed),width)) return s.dockBed
+  if(s.mixedBed && inStrip(z,centreOf(s,s.mixedBed),width)) return s.mixedBed
+  return null
+}
+export function deckProfile(s,b=s.dockBed) {
   const bedY=b ? b.y+b.slope*(toe-van.mouth) : 0
   const joints=b && s.cfg.dockJoints!==false
   return {hingeY:0,endY:bedY*main/length+(joints ? .013 : 0),toeY:bedY+(joints ? .006 : 0),bedY}
 }
-export function bedShare(s,x,z) {
-  return !s.dockBed || x>=hinge || Math.abs(z-van.centre)>halfWidth || x<van.mouth-van.length-.05 ?
+export function bedShare(s,x,z,b=bedAt(s,z)) {
+  return !b || x>=hinge || x<van.mouth-van.length-.05 || !inStrip(z,centreOf(s,b),halfWidth) ?
     0 : clamp((hinge-x)/length,0,1)
 }
 export function floorVelocity(s,x,z) {
-  const f=bedShare(s,x,z)
-  return f ? f*(s.dockBed.vy+s.dockBed.slopeV*(Math.min(x,toe)-van.mouth)) : 0
+  if(x>=hinge) return 0
+  const b=bedAt(s,z), f=bedShare(s,x,z,b)
+  return f ? f*(b.vy+b.slopeV*(Math.min(x,toe)-van.mouth)) : 0
 }
 // Solid hulls and broad pallet feet bridge narrow clearances. The smaller
 // rolling contact probes below also resolve the slot edges and the lip step.
 function surface(s,x,z,n) {
-  if (!s.dockBed || x>hinge || Math.abs(z-van.centre)>halfWidth || x<van.mouth-van.length-.05)
+  const b=x<=hinge && x>=van.mouth-van.length-.05 && bedAt(s,z)
+  if (!b)
     return n ? terrain(x,z,s.cfg.slope,n) : ground(x,z,s.cfg.slope)
-  const b=s.dockBed
   let y,g
   if (x<toe) {
     g=b.slope
     y=b.y+g*(x-van.mouth)
   } else {
-    const p=deckProfile(s)
+    const p=deckProfile(s,b)
     if (x>=end) {
       g=-p.endY/main
       y=(x-hinge)*g
@@ -58,7 +69,7 @@ export function wheelTerrain(s,x,z,n,r) {
   for(const c of depot.docks) if(Math.abs(z-c)<Math.abs(side)) side=z-c
   const dist=Math.abs(side)-halfWidth
   if(dist>r) return y
-  const active=!!s.dockBed && Math.abs(z-van.centre)<halfWidth+r
+  const active=bedAt(s,z,r)
   const finish=active?toe:closedEnd
   if (x<finish-r) return y
   if (active && x < toe+.04 && dist<=0) {
@@ -68,7 +79,7 @@ export function wheelTerrain(s,x,z,n,r) {
     // This preserves the work needed to climb the lip in either direction.
     const half = Math.sqrt(2*r*.003), t=x-toe
     if(t < -half-Math.sqrt(2*r*.006) || t>half) return y
-    const p=deckProfile(s), grade=(p.endY-p.toeY)/lip, slope=s.dockBed.slope
+    const p=deckProfile(s,active), grade=(p.endY-p.toeY)/lip, slope=active.slope
     let sum=0
     const width=2*half
     for(let i=0;i<8;i++) sum+=edgeProfile(t+width*((i+.5)/8-.5),r,slope,grade)
@@ -83,7 +94,7 @@ export function wheelTerrain(s,x,z,n,r) {
     const steelD=Math.max(0,dist+hw), floorD=Math.max(0,hw-dist)
     const a=Math.sqrt(Math.max(0,r*r-steelD*steelD))
     const b=Math.sqrt(Math.max(0,r*r-floorD*floorD))
-    const steel=active?surface(s,x,van.centre,n):0
+    const steel=active?surface(s,x,centreOf(s,active),n):0
     if(a && (!b || steel+a>=b)) {
       y=steel+(a-r)
       n.set(n.x/n.y,1,Math.sign(side)*steelD/a).normalize()

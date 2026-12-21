@@ -2,8 +2,10 @@
 // All truck, door, cargo and trailer contacts live in the physics world.
 import * as T from 'three'
 import { group, box, cyl, decal, sign, texture, batch, rng, pi } from './art.js'
-import { van } from './shipment.js'
-import { joint } from './dockSurface.js'
+import { van, mixedVan } from './shipment.js'
+import { depot, warehouse } from './spec.js'
+import { REAR_X } from './pushSpec.js'
+import { joint, bedAt } from './dockSurface.js'
 
 const {mouth, centre, length:depth, inside, opening:rearClear, ceiling:headroom} = van
 const length = 16.1544
@@ -161,7 +163,6 @@ function landing(g, yard) {
   decal(g,floor,mid-seat/2,0,centre,depth-seat,inside,0,-pi/2)
   box(g,0x3b4b5b,mouth-length/2,-0.154,centre,length,0.216,2.6)
   // The axles and feet stay on the apron while the sprung box heaves.
-  box(yard,0x808990,-38,-1.39,0,40,0.09,62)
   for(const sign of [-1,1]) {
     const z=centre+sign*1.29
     box(g,zinc,mouth-seat/2,-0.028,centre+sign*(inside+2.44)/4,seat,0.056,(inside-2.44)/2)
@@ -210,6 +211,8 @@ function facade(g, sill) {
     cyl(g,0x46f6a0,-17.06,2.29,centre+side*1.74,0.065,0.08,'x','lit')
     box(g,0xe7a132,-17.17,3.02,centre+side*1.38,0.12,0.38,0.24)
   }
+  // Bolt the cargo board to the rear push-back beam above the opening.
+  box(g,dark,REAR_X+.074,3.27,centre,.018,.264,2.304)
   const header=texture(1088,182,(ctx,w,h)=>{
     ctx.fillStyle='#ffc245'
     ctx.fillRect(0,0,w,h)
@@ -238,56 +241,85 @@ function facade(g, sill) {
   batch(sill,false)
 }
 
-export class TrailerArt {
-  constructor(scene) {
-    const root=this.root=group(scene)
-    this.entrance=group(root)
-    this.yard=group(root)
-    const body=this.body=group(root)
-    this.sill=group(body)
-    this.shell=group(body)
-    this.roof=group(body)
-    this.nose=group(body)
-    this.side=[group(body),group(body)]
-    for(const row of [0,1]) for(const half of [0,1]) bank(root,row,half)
-    landing(this.shell,this.yard)
-    facade(this.entrance,this.sill)
-    ceiling(this.roof)
-    const map=texture(96,512,liner)
-    map.wrapS=T.RepeatWrapping
-    map.repeat.x=32
-    const linerMaterial=paint(map)
-    sideWall(this.side[0],-1,linerMaterial)
-    sideWall(this.side[1],1,linerMaterial)
-    const end=this.nose
-    box(end,0xb5c4cd,nose-0.076,headroom/2,centre,0.152,headroom,2.60)
-    box(end,0x647787,nose+0.002,0.201,centre,0.011,0.402,inside)
-    for(let i=-2;i<=2;i++) box(end,zinc,nose,1.588,centre+0.491*i,0.009,2.37,0.044)
-    decal(end,sign('53   /   002','#2c3b49','#fafcff',3.6),nose+0.008,2.254,centre,1.06,0.292,pi/2)
-    batch(end,false)
+// Build and batch one complete 53 ft shell. The second copy reuses the
+// geometry, timber floor, liner and lighting materials.
+function shell() {
+  const template=new T.Group(), yard=group(template), entrance=group(template)
+  const sill=group(template), deck=group(template), roof=group(template), end=group(template)
+  const left=group(template), right=group(template)
+  landing(deck,yard)
+  facade(entrance,sill)
+  ceiling(roof)
+  const map=texture(96,512,liner)
+  map.wrapS=T.RepeatWrapping
+  map.repeat.x=32
+  const linerMaterial=paint(map)
+  sideWall(left,-1,linerMaterial)
+  sideWall(right,1,linerMaterial)
+  box(end,0xb5c4cd,nose-0.076,headroom/2,centre,0.152,headroom,2.60)
+  box(end,0x647787,nose+0.002,0.201,centre,0.011,0.402,inside)
+  for(let i=-2;i<=2;i++) box(end,zinc,nose,1.588,centre+0.491*i,0.009,2.37,0.044)
+  batch(end,false)
+  return {entrance,yard,sill,deck,roof,end,left,right}
+}
+
+class TrailerArt {
+  constructor(scene, spec, portal, model) {
+    // Mesh coordinates are relative to the original salt bay. Only the
+    // local shell and running gear are repeated, never the staging lanes.
+    const root=this.root=group(scene,0,0,spec.centre-centre)
+    this.centre=spec.centre
+    this.portal=portal
+    const {entrance,yard,sill,deck,roof,end,left,right}=model
+    this.entrance=entrance
+    this.yard=yard
+    this.body=group(root)
+    root.add(entrance,yard)
+    this.body.add(sill,deck,roof,end,left,right)
+    this.sill=sill
+    this.roof=roof
+    this.nose=end
+    this.side=[left,right]
+    const door=number(depot.docks.indexOf(spec.centre)+1)
+    const salt=spec===van
+    const label=door+'   /   '+(salt?'SALT':'MIXED FREIGHT')
+    root.name='Dock '+label
+    const board=sign(label,salt?'#075b65':'#254778','#fafcff',9.4,'900')
+    decal(this.entrance,board,REAR_X+.085,3.27,centre,2.256,.24,pi/2)
+    decal(end,sign('53   /   0'+door,'#2c3b49','#fafcff',3.6),nose+0.008,2.254,centre,1.06,0.292,pi/2)
   }
   update(s) {
-    // All meshes were authored in warehouse coordinates. Pitch about the
-    // rear sill, not the global origin, to match the moving floor contact.
-    const { y, slope } = s.dockBed
+    // Pitch about this van's rear sill to match its moving floor contact.
+    const { y, slope } = bedAt(s, this.centre)
     const angle = Math.atan(slope)
     this.yard.position.y = (s.cfg.trailerHeight || 0) * 0.001
     this.body.rotation.z = angle
     this.body.position.set(mouth * (1 - Math.cos(angle)), y - mouth * Math.sin(angle), 0)
   }
-  frame(mode, eye, target, portal) {
+  frame(mode, eye, target) {
     const top = mode === 'Overhead'
-    const outside = top || mode === 'Blades' || mode === 'Orbit'
-    const atDoor = outside && target && Math.abs(target.z-centre)<3.2 &&
+    const outside = top || ((mode === 'Blades' || mode === 'Orbit') &&
+      target.x < -12 && Math.abs(target.z-this.centre)<3.2)
+    const atDoor = outside && !top &&
       ((target.x < -16.05 && eye.x > -19.3) || (eye.x < -17 && target.x > -19.3))
-    portal.visible = !atDoor
-    this.sill.visible = this.entrance.visible = !top && !atDoor
-    this.roof.visible = !outside || (!atDoor && target.x > -15.5 && !top)
+    this.portal.visible = this.sill.visible = this.entrance.visible = !top && !atDoor
+    this.roof.visible = !outside || (!top && !atDoor && target.x > -15.5)
     this.nose.visible = !outside || (!top && eye.x > nose+0.05)
     for (let i=0;i<2;i++) {
       const side=i===0?-1:1
       this.side[i].visible = !outside ||
-        (!top && (eye.z-centre)*side < 1.21)
+        (!top && (eye.z-this.centre)*side < 1.21)
     }
   }
+}
+export function trailers(scene, portals) {
+  const model=shell()
+  const copy=Object.fromEntries(Object.entries(model).map(([key,g])=>[key,g.clone()]))
+  // A single apron spans the yard. Its height follows the common dock datum.
+  box(model.yard,0x808990,-38,-1.39,(warehouse.north+warehouse.south)/2,40,.09,warehouse.south-warehouse.north).castShadow=false
+  for(const row of [0,1]) for(const half of [0,1]) bank(scene,row,half)
+  return [
+    new TrailerArt(scene,van,portals.get(van.centre),model),
+    new TrailerArt(scene,mixedVan,portals.get(mixedVan.centre),copy),
+  ]
 }

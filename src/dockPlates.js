@@ -1,12 +1,13 @@
 import * as T from 'three'
 import { batch, box, cyl, group, rng, texture } from './art.js'
 import { depot, clamp, warehouse } from './spec.js'
-import { van } from './shipment.js'
-import { joint, floorHeight, deckProfile, bedShare } from './dockSurface.js'
+import { van, mixedVan } from './shipment.js'
+import { joint, floorHeight, deckProfile, bedShare, bedAt } from './dockSurface.js'
 
 const { hinge, end, toe, halfWidth, sideGap, hingeGap, lipGap, closedEnd, closedGap } = joint
 const frame = 0.062, cut = hinge + hingeGap / 2, edge = halfWidth + sideGap / 2
 const lipU = 70 / 896
+const openBays = [van.centre, mixedVan.centre]
 
 // Preserve the global concrete UVs. The steel curb sits inside the cutout,
 // so neither the ramp nor the lip ever has a concrete plane underneath.
@@ -23,26 +24,29 @@ export function dockTiles(tile) {
 
 function pits(scene) {
   const g = group(scene), mid = (van.mouth + cut) / 2, length = cut - van.mouth
-  const shutter = group(scene)
-  // Concrete apron face, recessed at the open bay. Rubber bumpers are
+  // Concrete apron face, recessed at both open bays. Rubber bumpers are
   // bolted to this wall, so they never pitch with the trailer.
   box(g, 0x646e75, van.mouth + 0.15, -1.16, (warehouse.north + warehouse.south) / 2, 0.30, 0.94, warehouse.south - warehouse.north)
-  for (const side of [-1, 1]) {
-    const a = van.centre + side * (edge + frame), b = side < 0 ? warehouse.north : warehouse.south
-    box(g, 0x717b82, van.mouth + 0.15, -0.346, (a + b) / 2, 0.30, 0.689, Math.abs(b - a))
-    const z = van.centre + side * 1.563
+  const face = (a, b) => box(g, 0x717b82, van.mouth + 0.15, -0.346, (a + b) / 2, 0.30, 0.689, b - a)
+  let start = warehouse.north
+  for (const centre of openBays) {
+    face(start, centre - edge - frame)
+    start = centre + edge + frame
+  }
+  face(start, warehouse.south)
+  for (const centre of openBays) for (const side of [-1, 1]) {
+    const z = centre + side * 1.563
     box(g, 0x35404a, van.mouth - 0.023, -0.249, z, 0.046, 0.51, 0.36)
     for (let i = -4; i <= 4; i++)
       box(g, i % 2 ? 0x232a31 : 0x191e26, van.mouth - 0.102, -0.241, z + i * 0.032, 0.125, 0.469, 0.031)
   }
   for (const z of depot.docks) {
     box(g, 0x0f1720, mid, -0.72, z, length, 0.06, edge * 2)
-    // Overhead mode hides the shutters. Keep their fixed sill behind the
-    // narrow front slot, except when the centre leveler extends over it.
-    const back = closedEnd - closedGap / 2
-    const sill = box(z === van.centre ? shutter : g, 0x56636c, (back + van.mouth) / 2, -0.09, z,
-      back - van.mouth, 0.18, edge * 2)
-    if (z === van.centre) sill.castShadow = false
+    // Only the ten closed bays have a fixed sill behind the front slot.
+    if (!openBays.includes(z)) {
+      const back = closedEnd - closedGap / 2
+      box(g, 0x56636c, (back + van.mouth) / 2, -0.09, z, back - van.mouth, 0.18, edge * 2)
+    }
     box(g, 0x28333d, cut + frame / 2, -0.368, z, frame, 0.704, edge * 2)
     box(g, 0x73828c, cut + frame / 2, -0.009, z, frame, 0.019, edge * 2)
     box(g, 0x121a21, hinge, -0.076, z, 0.08, 0.07, edge * 2)
@@ -61,7 +65,6 @@ function pits(scene) {
     }
   }
   batch(g, false)
-  return shutter
 }
 
 // Share one baked checker deck. The first strip is the short hinged lip.
@@ -178,6 +181,7 @@ class WetTracks {
     this.strength = new Float32Array(capacity)
     this.share = new Float32Array(capacity * 4)
     this.base = new Float32Array(capacity * 4)
+    this.centre = new Float32Array(capacity * 4)
     for (let i = 0; i < capacity; i++) {
       const k = i * 4
       indices.push(k, k + 1, k + 2, k + 1, k + 3, k + 2)
@@ -208,33 +212,39 @@ class WetTracks {
   vertex(s, i, x, z) {
     const y = floorHeight(s, x, z) + 0.004
     this.pos.setXYZ(i, x, y, z)
-    const f = this.share[i] = bedShare(s, x, z)
-    if (f) this.base[i] = y - f * (s.dockBed.y + s.dockBed.slope * (Math.min(x, toe) - van.mouth))
+    const bed = bedAt(s, z)
+    const f = this.share[i] = bedShare(s, x, z, bed)
+    if (f) {
+      this.centre[i] = bed.centre
+      this.base[i] = y - f * (bed.y + bed.slope * (Math.min(x, toe) - van.mouth))
+    }
+  }
+  // Reproject only prints on this bed or its ramp. A wheel can cross the
+  // side gap mid-ribbon, so ownership is resolved for every vertex.
+  move(bed) {
+    let moved = false
+    for (let i = 0; i < this.count * 4; i++) {
+      if (!this.share[i] || this.centre[i] !== bed.centre) continue
+      const dx = Math.min(this.pos.getX(i), toe) - van.mouth
+      this.pos.setY(i, this.base[i] + this.share[i] * (bed.y + bed.slope * dx))
+      moved = true
+    }
+    if (moved) this.pos.needsUpdate = true
   }
   update(s) {
-    if (this.wheels !== s.wheels || s.clock < this.clock) {
+    const restart = this.stock !== s.stock || s.clock < this.clock
+    if (this.wheels !== s.wheels || restart) {
       this.wheels = s.wheels
       this.previous = s.wheels.map(() => new T.Vector3(NaN, 0, 0))
+    }
+    // A truck swap starts new strips in the same warehouse.
+    if (restart) {
+      this.stock = s.stock
       this.count = this.next = 0
       this.mesh.visible = false
     }
     this.clock = s.clock
     let changed = false
-    const bed = s.dockBed
-    // Reproject wet prints with the moving steel and timber. Cache their
-    // static heights and influence factors once per new ribbon vertex.
-    if (bed && (this.y == null || Math.abs(this.y - bed.y) + van.length * Math.abs(this.slope - bed.slope) > 0.0002)) {
-      this.y = bed.y
-      this.slope = bed.slope
-      let moved = false
-      for (let i = 0; i < this.count * 4; i++) {
-        if (!this.share[i]) continue
-        const dx = Math.min(this.pos.getX(i), toe) - van.mouth
-        this.pos.setY(i, this.base[i] + this.share[i] * (bed.y + bed.slope * dx))
-        moved = true
-      }
-      if (moved) this.pos.needsUpdate = true
-    }
     for (let i = 0; i < s.wheels.length; i++) {
       const w = s.wheels[i], a = this.previous[i]
       if (w.normal <= 1 || !(w.wet > 0.06)) {
@@ -302,8 +312,8 @@ function lipAssembly(scene, material) {
   return root
 }
 
-function lipJoint(scene) {
-  const g = group(scene, end, 0, van.centre)
+function lipJoint(scene, centre) {
+  const g = group(scene, end, 0, centre)
   box(g, 0x141d23, 0, -0.026, 0, 0.046, 0.022, 2.45)
   for (let i = -5; i <= 5; i++) {
     const z = i * 0.22
@@ -315,7 +325,7 @@ function lipJoint(scene) {
 
 export class DockPlates {
   constructor(scene) {
-    this.shutter = pits(scene)
+    pits(scene)
     this.steel = texture(896, 560, steelDeck)
     this.mat = new T.MeshStandardMaterial({
       map: this.steel, metalness: 0.26, roughness: 0.72,
@@ -328,8 +338,10 @@ export class DockPlates {
     this.plates.receiveShadow = true
     this.plates.frustumCulled = this.skirts.frustumCulled = false
     scene.add(this.plates, this.skirts)
-    this.lip = lipAssembly(scene, this.mat)
-    this.knuckles = lipJoint(scene)
+    this.levelers = openBays.map(centre => ({
+      centre, index: depot.docks.indexOf(centre),
+      lip: lipAssembly(scene, this.mat), knuckles: lipJoint(scene, centre),
+    }))
     this.pose = new T.Matrix4()
     this.scale = new T.Vector3()
     this.marks = new WetTracks(scene)
@@ -345,33 +357,35 @@ export class DockPlates {
       .setPosition((a + b) / 2, (ya + yb) / 2, z)
   }
   position(s) {
-    const bed = s.dockBed, deployed = !!bed, gaps = s.cfg.dockJoints !== false
-    const layout = this.deployed !== deployed || this.gaps !== gaps
-    if (!layout && (!bed || (bed.y === this.y && bed.slope === this.slope))) return
-    this.deployed = deployed
+    const gaps = s.cfg.dockJoints !== false
+    const layout = this.gaps !== gaps
     this.gaps = gaps
-    this.lip.visible = deployed
-    this.shutter.visible = !deployed
-    this.knuckles.visible = deployed && gaps
     const rear = gaps ? hinge - hingeGap / 2 : hinge
     const width = gaps ? 2 * halfWidth - sideGap : 2 * edge - 0.004
-    for (let i = 0; i < depot.docks.length; i++) {
-      const z = depot.docks[i]
-      if (deployed && z === van.centre) {
-        const p = deckProfile(s), gap = gaps ? lipGap / 2 : 0.001
-        const begin = end + gap, finish = end - gap
-        this.plates.setMatrixAt(i, this.panel(begin, rear, floorHeight(s, begin, z), floorHeight(s, rear, z), z, width))
-        this.lip.matrix.copy(this.panel(toe, finish, p.toeY, floorHeight(s, finish, z), z, 2.44))
-        this.lip.matrixWorldNeedsUpdate = true
-        this.knuckles.position.y = p.endY
-        this.y = bed.y
-        this.slope = bed.slope
-      } else if (layout) {
-        const begin = closedEnd + (gaps ? closedGap / 2 : 0.001)
-        this.plates.setMatrixAt(i, this.panel(begin, rear, 0, 0, z, width))
+    if (layout) {
+      const begin = closedEnd + (gaps ? closedGap / 2 : 0.001)
+      for (const [i, z] of depot.docks.entries()) {
+        if (!openBays.includes(z)) this.plates.setMatrixAt(i, this.panel(begin, rear, 0, 0, z, width))
       }
     }
-    this.plates.instanceMatrix.needsUpdate = true
+    let changed = layout
+    for (const leveler of this.levelers) {
+      const { centre: z, index, lip, knuckles } = leveler
+      const bed = bedAt(s, z)
+      if (!layout && bed.y === leveler.y && bed.slope === leveler.slope) continue
+      const p = deckProfile(s, bed), gap = gaps ? lipGap / 2 : 0.001
+      const begin = end + gap, finish = end - gap
+      this.plates.setMatrixAt(index, this.panel(begin, rear, floorHeight(s, begin, z), floorHeight(s, rear, z), z, width))
+      lip.matrix.copy(this.panel(toe, finish, p.toeY, floorHeight(s, finish, z), z, 2.44))
+      lip.matrixWorldNeedsUpdate = true
+      knuckles.visible = gaps
+      knuckles.position.y = p.endY
+      leveler.y = bed.y
+      leveler.slope = bed.slope
+      this.marks.move(bed)
+      changed = true
+    }
+    if (changed) this.plates.instanceMatrix.needsUpdate = true
   }
   update(s) {
     this.position(s)

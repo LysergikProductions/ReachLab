@@ -1,10 +1,10 @@
-# ReachLab 2.8.0-alpha.1 technical reference
+# ReachLab 2.8.1 technical reference
 
 Open **ReachLab.html** in desktop Chrome or Edge. See the [feature guide](features.md) for a tour of the controls. The simulator starts in the empty ReachWorks 4250-C40TT Dockstocker, in Cab view with the forks at 170 mm. The 7500-R45TT reach truck is available in **Setup** with **O**. Both trucks, the warehouse, the audio and the controls run offline. The static model references remain at 2.6.4 for the 4250 and 2.6.2 for the 7500. Live video, instrument logic and camera controls run in the HTML.
 
 ## Shared warehouse and fleet
 
-The slab measures 100 × 101 m. The twelve dock centres are 7 m apart. Each door measures 2.550 × 2.840 m. These openings are 53 mm wider and 46 mm higher than the modelled dry van aperture of 2.497 × 2.794 m. The latter is consistent with the swing-door trailer in the [Premier Trailer Leasing dry van specifications](https://info.premiertrailerleasing.com/hubfs/Dry%20Van%20Specs-1.pdf?hsLang=en). The building dimensions, bay layout, stock mix, walking speeds and battery assignments are design choices. Only Dock 02 opens for the Trailer scenario.
+The slab measures 100 × 101 m. The twelve dock centres are 7 m apart. Each door measures 2.550 × 2.840 m. These openings are 53 mm wider and 46 mm higher than the modelled dry van aperture of 2.497 × 2.794 m. The latter is consistent with the swing-door trailer in the [Premier Trailer Leasing dry van specifications](https://info.premiertrailerleasing.com/hubfs/Dry%20Van%20Specs-1.pdf?hsLang=en). The building dimensions, bay layout, stock mix, walking speeds and battery assignments are design choices. Docks 02 and 05 open into loaded dry vans in every scenario. The other ten doors retain their shutters.
 
 Each of the 15 aisle centrelines has two banks of 9 bays on each side. The clear width between opposing frames is 3.51 m. The floor and beams at 1.72, 3.44, 5.16 and 6.88 m provide 5,400 nominal positions. The aisle banks start with 517 rack pallets from a fixed seed. A 5.8 m centre cross aisle splits the runs. The starts, worker and main physics loop use the same rack geometry and stock identities.
 
@@ -15,9 +15,22 @@ Each of the 15 aisle centrelines has two banks of 9 bays on each side. The clear
 | Parked dynamics and shared lift pressure | parkedBody.js, parkedShapes.js, parkedDynamics.js, hoist.js, liftLimit.js |
 | Walking, view and footsteps | walking.js, main.js, view.js, sound.js |
 | Map, unit IDs and boarding prompt | wayfinding.js, fleet.css, template.html |
-| Freight, suspension, prediction | stock.js, shipment.js, suspension.js, forecast.js, snapshot.js |
+| Freight, suspension, prediction | stock.js, shipment.js, dockSurface.js, dockStep.js, suspension.js, forecast.js, snapshot.js |
 
-Each parked truck keeps its own pose, controls, attached load and battery. The operator's travel and hydraulic commands are cleared on exit. A parked chassis can slide, roll, pitch, yaw and overturn. Cargo already attached when parking stays attached. Loose freight keeps its own motion. Packs charge in occupied bays and hold their charge elsewhere. On a fresh run each spare has its own battery, minimum hoist position, −3° tilt and a contact solve for blade flex and chain slack. Changing cabs preserves the actual tilt. A shared inventory and trailer suspension carry over between operators. While on foot, supported trucks, loose loads, pushback carts and the trailer continue to respond to gravity and contact. The walking model uses a 0.22 m radius, 1.72 m standing clearance and a 1.59 m eye height. No wear, looseness or lubrication changes are applied.
+Each parked truck keeps its own pose, controls, attached load and battery. The operator's travel and hydraulic commands are cleared on exit. A parked chassis can slide, roll, pitch, yaw and overturn. Cargo already attached when parking stays attached. Loose freight keeps its own motion. Packs charge in occupied bays and hold their charge elsewhere. On a fresh run each spare has its own battery, minimum hoist position, −3° tilt and a contact solve for blade flex and chain slack. Changing cabs preserves the actual tilt. The shared inventory and both trailer suspensions carry over between operators. While on foot, supported trucks, loose loads, pushback carts and both trailers continue to respond to gravity and contact. The walking model uses a 0.22 m radius, 1.72 m standing clearance and a 1.59 m eye height. No wear, looseness or lubrication changes are applied.
+
+### Inbound trailers
+
+Every start builds the same two 16.002 m interiors and 48 pallets. The Trailer preset selects the 4250 with empty forks at the chosen Dock 02 lane. The other presets keep their own practice freight. Starting a fresh simulation restores both manifests. A cab change shares the same bodies and suspension states, including the reactions under parked trucks.
+
+* Dock 02 carries 28,800 kg of fine salt, plus the pallets, bags and wrap. Default gross mass is 29,592 kg.
+* Dock 05 carries 21,060 kg in 12 rows of two. The [fixed manifest](src/shipment.js) uses six water totes at 50–95% fill, six pallets of paired drums, six carton loads and six timber crates. The mix, weights and order are design choices, independent of the practice load. Totes use the existing water model.
+
+The loaded height setting applies to both trailers. The two springs on each trailer use the corresponding manifest's initial forces and moments for preload. Each tick, wheel and freight reactions are assigned by world position. Walls and roofs retain the identity of their trailer. Both suspensions read the same solved contacts before loose freight advances once. Each new bed pose then moves its sleeping cargo, collision surfaces and visible body. Each plate and lip follows its own sill. This model estimates vertical motion and pitch. It omits roll, frame flex and longitudinal movement.
+
+The receiving ledger follows each pallet's original shipment, even while another cab holds it. Resting a pallet on the plate does not count as delivery. Each live CSV includes the original salt and bed fields for Dock 02 and the `mixed_` fields for Dock 05 before the engineering measurements. Read fields by name when comparing with older exports.
+
+The [warehouse checks](test/warehouseTrailers.test.js) cover all starting positions, walking, shutters and isolated forecast copies. The [bed tests](test/twinBed.test.js) check load transfer, height, slope, joints, snow and contact. The [two unloading routes](test/twoTrailers.test.js) cover both starts, including a loaded Dockstocker parked on the Dock 05 plate through a cab change.
 
 ### Parked trucks and hydraulic relief
 
@@ -291,7 +304,7 @@ node qa/sight-motion.mjs
 node qa/sight-motion.mjs --down
 ```
 
-The build writes offline HTML launchers for 60, 120 and 240 physics ticks per second. ReachLab.html and the distributed ReachLab-2.8.0-alpha.1.html are copies of the 240 TPS build. The audio and model data, fonts and renderer are packaged into each launcher.
+The build writes offline HTML launchers for 60, 120 and 240 physics ticks per second. ReachLab.html and the distributed ReachLab-2.8.1.html are copies of the 240 TPS build. The audio and model data, fonts and renderer are packaged into each launcher.
 
 The browser check and both static exports also use Python Playwright and Chromium. Run the following from the source root. Set the CHROMIUM environment variable if you use a system browser for the check. Pass the same executable path as an optional argument to the export script.
 

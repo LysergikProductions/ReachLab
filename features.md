@@ -6,7 +6,20 @@
 
 Every run begins in the chosen truck. Twelve numbered doors face a wide receiving floor. Aisles **A through O** run 58 m from end to end, with a 5.8 m cross aisle halfway along. Each side has 18 bays with two pallet positions across. Four beam heights plus the floor give 5,400 nominal positions. The top beams are 6.88 m above the floor.
 
-In **Trailer**, Dock 02 has a loaded dry van and the other doors stay closed. Stage freight on the slab with the 4250, change cabs and put it away with the 7500. Opening a fresh run in Setup clears the previous run.
+### Unload the two trailers
+
+Both trailers are at the dock in every run. Press **F2** to find them. You can start in any truck, step off with **Tab**, and board a 4250 to unload. Keep the carriage low enough to clear the beam. Even with the carriage lowered, the 7500 mast cannot pass underneath.
+
+| Door | Freight | Pallets | Starting gross mass |
+| --- | --- | ---: | ---: |
+| 02 | Fine salt, 60 bags of 20 kg per pallet | 24 | 29,592 kg with the default packaging |
+| 05 | Six pallets each of water totes, drum pairs, cartons and timber crates | 24 | 21,060 kg |
+
+The **Trailer** start selects the 4250 and lines up the empty forks with the selected lane at Dock 02. The ordinary **Dock** start keeps your chosen truck and faces the centre of the door. The other ten shutters stay closed.
+
+Click the receiving counter next to the ReachLab logo and choose a door to see the pallet positions, live suspension loads and bed heights. Hover over a tile at Dock 05 for its weight and, for a tote, its fill level. Each trailer moves independently when a truck crosses its plate or a pallet leaves the floor.
+
+Stage a pallet upright on the receiving floor, clear of the plate, and withdraw the forks. The counter updates when the pallet settles. Lifting it again for putaway temporarily moves it back into transit. Returning it to the trailer reverses the count. Changing trucks preserves the freight and both trailers. Restarting or applying a new Setup resets the warehouse.
 
 ### Change cabs
 
@@ -110,7 +123,7 @@ Press **O** to open Setup. The scene sets the initial position, load and task. R
 | Rack | Start above a beam with the 7500. Lower the pallet, watch the scale unload and retract with Q. |
 | Pushback | Put away a second pallet on the fixed rails and retrieve it to let the rear load return. |
 | Aisle | Check steering clearance from the cab, then switch to Overhead to see the path of the rear end. |
-| Trailer | Use the 4250 at Dock 02. Remove pallets and observe bed height and pitch as cargo leaves the trailer. |
+| Trailer | Line up the empty 4250 with the left or right salt lane at Dock 02. |
 | Dock | Toggle snow on the dock plates. Compare individual tread speeds and wetness with ground speed. |
 | Tip test | Compare Yield test and Fracture test, change the initial right heel crack or load both blades. |
 | End lift | Try the 7500 side lift or select Dockstocker after End lift to set up the rear lift. |

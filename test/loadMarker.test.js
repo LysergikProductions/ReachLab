@@ -48,7 +48,7 @@ test('Sleeve guides reach both long tips and the gripper view fits an entire dru
         cam: new PerspectiveCamera(42, w / h, 0.026, 95),
         w,
         h,
-        depot: { wall: {} },
+        depot: { trailers: [], frameTrailers() {} },
       })
       v.reset()
       const visible = (pt) => {

@@ -13,7 +13,7 @@ import { linkage, forkFinish } from './reachAssembly.js'
 import { makeGripper } from './gripper.js'
 import { forkMeshes } from './forkmesh.js'
 import { pocketBase } from './flex.js'
-import { floorTerrain } from './dockSurface.js'
+import { floorTerrain, bedAt } from './dockSurface.js'
 import { cargo, updateTankArt } from './depot.js'
 
 const red=0xcb1528, burgundy=0x911223, ink=0x171c21, steel=0x333a42,
@@ -404,7 +404,7 @@ class Standby {
         .add(this.head.position).applyQuaternion(s.q).add(s.o)
     }
     // The trailer floor can settle independently of a resting truck.
-    const bed=s.dockBed
+    const bed=bedAt(s,s.o.z,2)
     if(moved || this.bedY!==bed?.y || this.slope!==bed?.slope || this.drain!==s.cfg.slope){
       this.bedY=bed?.y
       this.slope=bed?.slope

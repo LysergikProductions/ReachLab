@@ -106,8 +106,8 @@ const briefs = {
   aisle: 'Start between two racks with the forks pointing down the aisle. Try the cab or overhead view here.',
   drain:
     'Drive straight ahead to cross one side of the sloped drain. Adjust its grade below and compare wheel reactions.',
-  trailer: 'Unload 24 pallets at Dock 02 with the 4250. Set the starting height with all pallets aboard. With suspension on, the bed responds as the truck moves and cargo comes off.',
-  dock: 'Dock 02 · The 4250 clears the 3.14 m beam with its mast and carriage lowered. The 7500 mast is too tall. Press V to watch wheel slip and tyre wetness.',
+  trailer: 'Start the 4250 Dockstocker facing your chosen lane at Dock 02. Both trailers use the loaded height below. With suspension on, their beds move independently.',
+  dock: 'Face Dock 02 in your chosen truck. The lowered 4250 clears the 3.14 m beam at both trailers. The 7500 mast is too tall. Press V to watch wheel slip and tyre wetness.',
   turn: 'Automatic 10 s comparison. The model reverses, steers, then brakes. Try a low and a high lift with the same mass. Travel limits start off here. Any driving key takes over.',
 }
 // Setup only. In plan view the near edge is y = 0 and the tips point up.
@@ -437,7 +437,7 @@ export function setup(onApply) {
     if (dock) draft.carriage = T.carriage
     const atDock = draft.spawn === 'dock'
     $('dockStart').disabled = atDock
-    $('dockAction').textContent = atDock ? 'Dock selected' : draft.spawn === 'trailer' ? 'Closed dock' : 'Use Dock start'
+    $('dockAction').textContent = atDock ? 'Dock selected' : 'Use Dock start'
     for (const id of ['snow', 'dockJoints', 'suspension']) $(id).checked = draft[id]
   }
   function showPack() {

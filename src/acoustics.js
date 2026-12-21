@@ -1,8 +1,7 @@
 import { bladeSpeed } from './bladeContact.js'
 // Passive contact microphones. All measurements use the existing 240 Hz
 // contact rows. Never inject a force or evaluate the Web Audio graph here.
-import { joint } from './dockSurface.js'
-import { van } from './shipment.js'
+import { bedAt, joint } from './dockSurface.js'
 import { DT, G, DEG, clamp, depot } from './spec.js'
 import { right } from './inertia.js'
 
@@ -116,7 +115,7 @@ export function jointSound(s,w,x,z,load) {
   for (const centre of depot.docks) {
     const side=Math.abs(z-centre)-joint.halfWidth
     if (side>.07) continue
-    const deployed=s.dockBed && centre===van.centre
+    const deployed=!!bedAt(s,centre)
     const end=deployed ? joint.end : joint.closedEnd
     if (side<=0) {
       lip=deployed && (x<joint.toe)!==(px<joint.toe)

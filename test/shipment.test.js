@@ -4,7 +4,7 @@ import { Sim } from '../src/physics.js'
 import { fixed, overlap, palletBox } from '../src/geometry.js'
 import { G, palletPocket } from '../src/spec.js'
 import { runSample, csv } from '../src/telemetry.js'
-import { manifest, saltFreight, receipt, laneZ, van, palletSpec } from '../src/shipment.js'
+import { manifest, mixedManifest, saltFreight, receipt, laneZ, van, palletSpec } from '../src/shipment.js'
 const salt = b => b.p?.kind === 'salt'
 const scene = (opts={}) => new Sim({spawn:'trailer',...opts})
 
@@ -66,7 +66,7 @@ test('Warehouse staging holds the whole shipment. The count reverses on re-lift 
   assert.equal(receipt(s).received,23)
 })
 
-test('The trailer run exports live shipment and bed values and both formats append rate, contact, plasticity and fracture channels',()=>{
+test('All starts log both shipments, both beds, rate, contact, plasticity and fracture channels',()=>{
   const s=scene({palletKg:40,trailerHeight:-75,suspension:true,dockJoints:false})
   s.step({})
   const row=runSample(s,{})
@@ -84,7 +84,7 @@ test('The trailer run exports live shipment and bed values and both formats appe
       else assert.ok(Number.isFinite(data[i]),keys[i])
     }
   }
-  verify(row,227)
+  verify(row,238)
   assert.equal(row[header.indexOf('physics_tps')],240)
   assert.equal(header.length,row.length)
   assert.equal(row[header.indexOf('pallets_in_trailer')],24)
@@ -104,7 +104,14 @@ test('The trailer run exports live shipment and bed values and both formats appe
   assert.ok(empty[header.indexOf('trailer_door_mm')]>empty[header.indexOf('trailer_nose_mm')])
   assert.ok(empty[header.indexOf('trailer_pitch_deg')]>0)
   assert.equal(empty[header.indexOf('trailer_cargo_N')],0)
-  const closed=new Sim({spawn:'dock'})
-  closed.step({})
-  verify(runSample(closed,{}),208)
+  const dock=new Sim({spawn:'dock'})
+  dock.step({})
+  const other=runSample(dock,{})
+  verify(other,238)
+  assert.equal(other[header.indexOf('pallets_in_trailer')],24)
+  assert.equal(other[header.indexOf('mixed_pallets_in_trailer')],24)
+  assert.equal(other[header.indexOf('mixed_shipment_gross_kg')],mixedManifest().total)
+  assert.equal(byName('mixed_trailer_door_mm'),-75)
+  assert.equal(byName('mixed_trailer_pitch_deg'),0)
+  assert.ok(Math.abs(empty[header.indexOf('mixed_trailer_cargo_N')]-mixedManifest().total*G)<1e-6)
 })

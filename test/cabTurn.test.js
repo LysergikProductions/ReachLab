@@ -10,7 +10,7 @@ import { DT } from '../src/spec.js'
 function cab() {
   return Object.assign(Object.create(View.prototype), {
     mode: 'Cab', cam: new PerspectiveCamera(42, 16/9, .026, 95),
-    w: 1366, h: 768, depot: { wall: {} }, eye: homeEye(),
+    w: 1366, h: 768, depot: { trailers: [], frameTrailers() {} }, eye: homeEye(),
     zoom: 1, look: 0, tilt: forwardPitch, cabFov: 85, cabTurn: new CabTurn(), autoLook: true,
   })
 }

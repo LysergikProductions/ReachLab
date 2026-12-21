@@ -3,7 +3,7 @@
 // Spring rates, support stations, tare distribution and damping are estimates.
 // No axle levelling, deck flex, longitudinal creep or side-to-side roll.
 import { DT, G, clamp } from './spec.js'
-import { saltFreight, van } from './shipment.js'
+import { saltFreight, mixedFreight, van, mixedVan } from './shipment.js'
 import { vertical } from './loadScale.js'
 import { bedShare, joint } from './dockSurface.js'
 
@@ -19,17 +19,18 @@ const bareRR = 7400 * ((1 - mean) ** 2 + variance)
 const bareFF = 7400 * (mean ** 2 + variance)
 const bareRF = 7400 * (mean * (1 - mean) - variance)
 
-export function createBed(cfg) {
+export function createBed(cfg, model = van) {
   const y = (cfg.trailerHeight ?? 0) / 1000
   // Configured height is the even, fully laden datum. Preload includes the
   // tare implicitly and follows this manifest's actual package weights.
   let referenceN = 0, referenceFrontN = 0
-  for (const p of saltFreight(cfg)) {
+  const freight = model.centre === mixedVan.centre ? mixedFreight(cfg) : saltFreight(cfg)
+  for (const p of freight) {
     referenceN += p.mass * G
     referenceFrontN += p.mass * G * lever(p.x)
   }
   return {
-    y, frontY: y, slope: 0, vy: 0, slopeV: 0,
+    centre: model.centre, y, frontY: y, slope: 0, vy: 0, slopeV: 0,
     referenceN, referenceFrontN, loadN: referenceN, cargoN: referenceN, truckN: 0,
     rear: 0, front: 0, rearV: 0, frontV: 0, rearDV: 0, frontDV: 0,
   }
@@ -38,8 +39,7 @@ export function createBed(cfg) {
 // Called once after the contact solve, before any cargo is put to sleep.
 // Sum force and moment together, including the share transmitted through
 // the hinged plate at its bearing on the trailer. No per-tick allocations.
-export function stepBed(s, contacts) {
-  const b = s.dockBed
+export function stepBed(s, contacts, b = s.dockBed) {
   let cargo = 0, truck = 0, front = 0
   let rr = bareRR, rf = bareRF, ff = bareFF
   let activeRR = 0, activeRF = 0, activeFF = 0
@@ -47,7 +47,7 @@ export function stepBed(s, contacts) {
     const x = box.o.x
     // Loads parked on the overhead racks above the plate do not load the bed.
     if (x >= joint.hinge || (x > van.mouth && box.p.y > .5)) continue
-    const share = bedShare(s, x, box.o.z)
+    const share = bedShare(s, x, box.o.z, b)
     if (!share) continue
     const m = box.p.mass, coupled = m * share * share
     const f = lever(Math.min(x, joint.toe)), r = 1 - f
@@ -71,9 +71,12 @@ export function stepBed(s, contacts) {
     rf += coupled * r * f
     ff += coupled * f * f
   }
-  for (const w of s.onFoot ? s.parkedWheels : s.parkedWheels?.length ? s.wheels.concat(s.parkedWheels) : s.wheels) {
+  const driving = s.onFoot ? 0 : s.wheels.length
+  const total = driving + (s.parkedWheels?.length ?? 0)
+  for (let i = 0; i < total; i++) {
+    const w = i < driving ? s.wheels[i] : s.parkedWheels[i - driving]
     if (!w.normal) continue
-    const force = (w.surfaceN ?? w.normal) * bedShare(s, w.surfaceX, w.surfaceZ)
+    const force = (w.surfaceN ?? w.normal) * bedShare(s, w.surfaceX, w.surfaceZ, b)
     if (!force) continue
     truck += force
     front += force * lever(Math.min(w.surfaceX, joint.toe))
@@ -84,7 +87,9 @@ export function stepBed(s, contacts) {
     const loose = c.cargoX != null
     const x = loose ? c.cargoX : c.bedX
     if (x == null || c.w) continue
-    const force = vertical(c) / DT * bedShare(s, x, loose ? c.cargoZ : c.bedZ)
+    const share = bedShare(s, x, loose ? c.cargoZ : c.bedZ, b)
+    if (!share) continue
+    const force = vertical(c) / DT * share
     if (loose) cargo += force
     else truck += force
     front += force * lever(Math.min(x, joint.toe))

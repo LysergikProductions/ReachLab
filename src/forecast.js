@@ -45,11 +45,11 @@ export function branch(s) {
   b.fragments=s.fragments.length?unpackFragments(structuredClone(s.fragments)):[]
   b.cfg = { ...s.cfg }
   b.rpmSamples = s.rpmSamples.slice()
-  if (s.dockBed) {
-    b.dockBed = { ...s.dockBed }
-    b.fixed = (s.parked || []).concat(trailerWorld(b.dockBed))
-  }
-  if(s.parkBodies)installBodies(b,unpackBodies(packBodies(s)),s.dockBed?trailerWorld(b.dockBed):fixed)
+  if (s.dockBed) b.dockBed = { ...s.dockBed }
+  if (s.mixedBed) b.mixedBed = { ...s.mixedBed }
+  const world = s.dockBed && s.fixed?.at(-1)?.sprung ? trailerWorld(b.dockBed,b.mixedBed) : fixed
+  if (s.parkBodies) installBodies(b,unpackBodies(packBodies(s)),world)
+  else if (world !== fixed) b.fixed = (s.parked || []).concat(world)
   b.pack = { ...s.pack }
   b.jaws = s.jaws ? { ...s.jaws } : null
   b.act = { ...s.act }
@@ -131,6 +131,8 @@ export function point(s) {
   const p = s.line
   return {
     polygon: s.corners,
+    mixedY: s.mixedBed?.y, mixedSlope: s.mixedBed?.slope,
+    mixedV: s.mixedBed?.vy, mixedRate: s.mixedBed?.slopeV,
     bedY: s.dockBed?.y, bedSlope: s.dockBed?.slope,
     bedV: s.dockBed?.vy, bedRate: s.dockBed?.slopeV,
     wet0: s.wheels[0].wet, wet1: s.wheels[1].wet, wet2: s.wheels[2].wet, wet3: s.wheels[3].wet,
@@ -191,6 +193,8 @@ export function summarize(points) {
 
 export function agrees(expected, s) {
   return (
+      expected.mixedY === s.mixedBed?.y && expected.mixedSlope === s.mixedBed?.slope &&
+      expected.mixedV === s.mixedBed?.vy && expected.mixedRate === s.mixedBed?.slopeV &&
       expected.bedY === s.dockBed?.y && expected.bedSlope === s.dockBed?.slope &&
       expected.bedV === s.dockBed?.vy && expected.bedRate === s.dockBed?.slopeV &&
       expected.support === (s.pickup?.state || 'none') &&

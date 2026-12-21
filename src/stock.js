@@ -9,7 +9,7 @@ import { seatGoal, slide } from './hoist.js'
 import { Vector3 as V, Matrix3, Quaternion } from 'three'
 import { DT, G, clamp, palletPocket } from './spec.js'
 import { up, right, forward, rotateTensor } from './inertia.js'
-import { bedShare, floorTerrain, floorVelocity } from './dockSurface.js'
+import { bedAt, bedShare, floorTerrain, floorVelocity } from './dockSurface.js'
 import { van } from './shipment.js'
 import { poseStock, broad, manifold, overlap, stockShapes, fixedNear, floorPoints } from './geometry.js'
 
@@ -22,8 +22,7 @@ const pitchRate = d => d.slopeV / (1 + d.slope * d.slope)
 // Sleeping cargo has no contact rows, so move it as part of the sprung bed.
 // Rotate about the sill, including the offset between pallet base, collision
 // box and centre of mass. Do not allocate rigid bodies for untouched freight.
-export function syncBedCargo(s, previousBed) {
-  const d = s.dockBed
+export function syncBedCargo(s, previousBed, d = s.dockBed) {
   if (!d) return
   const y = previousBed?.y ?? 0
   const turn = Math.atan(d.slope) - Math.atan(previousBed?.slope ?? 0)
@@ -31,7 +30,7 @@ export function syncBedCargo(s, previousBed) {
   const sn = Math.sin(turn), cs = Math.cos(turn)
   const rotation = new Quaternion(0, 0, Math.sin(turn / 2), Math.cos(turn / 2))
   for (const b of s.stock) {
-    if (b.o.x > van.mouth || s.awake.has(b) || bedShare(s, b.o.x, b.o.z) !== 1) continue
+    if (b.o.x > van.mouth || s.awake.has(b) || bedShare(s, b.o.x, b.o.z, d) !== 1) continue
     // A body which just went to sleep was already integrated this tick.
     if (b.body && b.body.prepared === s.clock) continue
     const p = b.p, x = p.x - van.mouth, h = p.y - y
@@ -90,8 +89,8 @@ export function wake(s, b, releaseAccel = null) {
   }
   const a = b.body
   if (!s.awake.has(b)) {
-    const d = s.dockBed
-    if (d && !releaseAccel && bedShare(s, b.o.x, b.o.z) === 1) {
+    const d = bedAt(s, b.o.z)
+    if (d && !releaseAccel && bedShare(s, b.o.x, b.o.z, d) === 1) {
       // The first fork contact must see the velocity the box had while
       // asleep, including the tangential motion of its elevated centre.
       const w = pitchRate(d)
@@ -282,10 +281,12 @@ export function truckStock(s, a, b, dv, contacts, padding = 0, hinge = null, nos
 // moving trailer is side B here. Its pitch contributes a horizontal
 // velocity as well as vertical one, particularly high on the sidewall.
 function fixturePatch(s, a, hit, mu, fixture = null) {
-  const d = s.dockBed
-  if (!d) return patch(a, null, hit, mu)
   const { x, y, z } = hit.point
-  const share = fixture ? 1 : bedShare(s, x, z)
+  // The outer skin of the sidewall can lie beyond the plate footprint.
+  const supportZ = fixture?.bedCentre ?? z
+  const d = bedAt(s, supportZ)
+  if (!d) return patch(a, null, hit, mu)
+  const share = fixture ? 1 : bedShare(s, x, z, d)
   if (!share) return patch(a, null, hit, mu)
   const w = pitchRate(d)
   const dv = share === 1
@@ -295,7 +296,7 @@ function fixturePatch(s, a, hit, mu, fixture = null) {
   // Read the signed, solved impulse at this point when loading the
   // suspension. A partially lifted pallet need not exert its full weight.
   c.cargoX = x
-  c.cargoZ = z
+  c.cargoZ = supportZ
   return c
 }
 function floorPatch(s, a, point, n, depth) {
@@ -339,7 +340,8 @@ export function stockContacts(s, contacts) {
       if (depth < -swept) continue
       const c = floorPatch(s, a, pt, n, depth)
       if (drum && Math.abs(n.dot(b.e[1])) < 0.2) {
-        const spin = s.dockBed && bedShare(s, pt.x, pt.z) === 1 ? b.e[1].z * pitchRate(s.dockBed) : 0
+        const bed = bedAt(s, pt.z)
+        const spin = bedShare(s, pt.x, pt.z, bed) === 1 ? b.e[1].z * pitchRate(bed) : 0
         c.roll = rollRow(a, b.e[1], b.l[0], c.mu, spin)
       }
       flat &&= (n.y === 1 || (c.cargoX != null && n.dot(b.e[1]) > 0.999999)) &&
@@ -387,14 +389,14 @@ export function stockContacts(s, contacts) {
   }
 }
 function quietOnFloor(s, b, w) {
-  const a = b.body, d = s.dockBed
+  const a = b.body, d = bedAt(s, b.o.z)
   if (d && s.cfg.suspension !== false) {
     // A skid bridging the hinge or resting on the articulated plate must
     // keep its own constraints. Neither rigid surface owns its motion.
-    const share = bedShare(s, b.o.x, b.o.z)
+    const share = bedShare(s, b.o.x, b.o.z, d)
     if (share > 0 && share < 1) return false
-    if (share !== bedShare(s, b.o.x + b.a, b.o.z) ||
-        share !== bedShare(s, b.o.x - b.a, b.o.z)) return false
+    if (share !== bedShare(s, b.o.x + b.a, b.o.z, d) ||
+        share !== bedShare(s, b.o.x - b.a, b.o.z, d)) return false
     if (share === 1) {
       const r = pitchRate(d)
       const vx = a.v.x + r * (a.com.y - d.y)

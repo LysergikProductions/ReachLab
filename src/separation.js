@@ -25,6 +25,7 @@ function dropParkedLoad(s,b){
   poseStock(box)
   s.stock.push(box)
   s.revision++
+  if(p.mixedLot)s.parkedMixedLots=s.parkedMixedLots?.filter(id=>id!==p.mixedLot)
   if(p.lot)s.parkedLots=s.parkedLots?.filter(id=>id!==p.lot)
   // Keep the chassis-space and world-space hull lists in lockstep.
   const keep=h=>h.parked!==b.id||h.component!=='load'

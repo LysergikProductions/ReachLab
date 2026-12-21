@@ -2,8 +2,7 @@
 // rotates with b.q while the ground support line depends only on the axis.
 import { Vector3 as V } from 'three'
 import { clamp, drain, terrain } from './spec.js'
-import { floorTerrain, joint } from './dockSurface.js'
-import { van } from './shipment.js'
+import { bedAt, floorTerrain, joint } from './dockSurface.js'
 import { up } from './inertia.js'
 
 // Effective offset of the floor reaction under a loaded hoop, in m.
@@ -69,8 +68,7 @@ export function drumFeet(b, slope, s) {
   const axis = b.e[1], radius = b.l[0], half = b.l[1]
   const axial = Math.abs(axis.y)
   const down = Math.sqrt(Math.max(0, 1 - axial * axial))
-  const dock = s?.dockBed && b.o.x < joint.hinge + half + radius &&
-    Math.abs(b.o.z - van.centre) < joint.halfWidth + half + radius
+  const dock = s && b.o.x < joint.hinge + half + radius && bedAt(s, b.o.z, half + radius)
   if (!dock && b.o.y - (axial * half + down * radius) > 0.003) return []
   const graded = slope > 0 && Math.hypot(b.o.x - drain.x, b.o.z - drain.z) < drain.r + half + radius
   const points = []

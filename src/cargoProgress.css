@@ -3,15 +3,30 @@
   font-size:12px; height:36px; padding:0 12px; overflow:hidden; gap:9px }
 #dispatchButton:hover,#dispatchButton[aria-expanded=true] {background:#263a46; border-color:#6da0b1}
 #dispatchButton svg {width:25px; height:19px; color:#80d8e9}
-#dispatchCount {font:500 12px var(--mono);color:var(--teal);white-space:nowrap}
-#dispatchStatus {min-width:49px; text-align:left}
+.dispatchDock {display:grid;gap:1px;min-width:105px;font-size:11px;line-height:1.18;white-space:nowrap}
+.dispatchDock > span {display:flex;align-items:center;justify-content:space-between;gap:6px}
+.dispatchDock b,#doorHeight {font:500 11px var(--mono);color:var(--teal)}
+#dispatchOther,#dispatchHeight {color:#bac9d6}
+#doorHeight {color:var(--gold)}
 #dispatchButton.allIn {border-color:var(--teal)}
 #dispatchBar {position:absolute;bottom:0;left:0;height:2px;background:var(--teal)}
 #dispatchPanel {position:absolute;left:0;top:calc(100% + 12px);width:342px; padding:15px;
   background:#101821fa; color:#e4e9f3;box-shadow:0 8px 32px #060c1440;line-height:1.4;
   border:1px solid #404e5c; border-radius:11px; font:500 12px Inter, sans-serif}
 #dispatchPanel p, #dispatchNumbers {margin:0; display:flex; align-items:center; justify-content:space-between; gap:6px}
-#dispatchPanel p:first-child {margin-bottom:7px;font-size:14px}
+#dispatchDocks {display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:3px;margin-bottom:13px;
+  background:#0a1118;border:1px solid #33424e;border-radius:8px}
+#dispatchDocks button {height:30px;justify-content:space-between;gap:4px;padding-inline:10px;color:#b6c4d2;font-size:12px}
+#dispatchDocks b {font:500 11px var(--mono)}
+#dispatchDocks [aria-pressed=true] {background:#214443;color:#a2fff1}
+#dispatchDocks + p {margin-bottom:7px;font-size:14px}
+#dispatchKinds {display:flex;justify-content:space-between;gap:5px;color:#c4d0dd;font-size:11px;margin-top:10px}
+#dispatchPanel [data-kind=ibc] {--stripe:#72c7ff}
+#dispatchPanel [data-kind=drums] {--stripe:#ff8585}
+#dispatchPanel [data-kind=crate] {--stripe:#efd18d}
+#dispatchPanel [data-kind=cartons] {--stripe:#c6a2ff}
+#dispatchKinds span::before {content:'';display:inline-block;width:7px;height:7px;background:var(--stripe);margin-right:4px;border-radius:2px}
+#dispatchMap span:not([data-kind=salt]) {box-shadow:inset 0 -3px var(--stripe);padding-bottom:2px}
 #dispatchPanel small {color:#b6c4d2;font-size:11px}
 #dispatchPanel em {font:500 11px var(--mono);color:var(--teal)}
 #dispatchPanel .axis {margin:13px 0 5px;font-size:10px;color:#9eaebe;letter-spacing:.06em}
@@ -26,6 +41,22 @@
 #dispatchPanel #dispatchWeight {color:var(--teal)}
 #dispatchPanel #dispatchInfo {display:block;line-height:1.5}
 body:has(#dispatchPanel:not([hidden])) header {z-index:12}
-@media (max-width:1260px) {#dispatchStatus {display:none} #dispatch {margin-left:1px}}
-@media (max-width:1130px) {header:has(#dispatch:not([hidden])) .model {display:none}}
-@media (max-width:950px) {#dispatchButton {padding-inline:6px} #dispatchButton svg{display:none}}
+@media (max-width:1450px) {
+  #dispatch {margin-left:1px}
+  #dispatchButton {padding-inline:7px}
+  #dispatchButton svg {display:none}
+}
+@media (max-width:800px) {
+  #dispatchButton {padding-inline:5px}
+  .dispatchDock {min-width:92px;font-size:10px}
+  .dispatchDock b,#doorHeight {font-size:10px}
+}
+@media (max-width:739px) {
+  #dispatchButton svg {display:block;width:20px}
+  .dispatchDock {display:none}
+  #dispatchPanel {position:fixed;left:var(--pad);top:calc(var(--bar) + 10px);width:min(342px,100vw - 2 * var(--pad))}
+}
+@media (max-width:640px) {
+  header:has(#dispatch:not([hidden])) {gap:3px}
+  header:has(#dispatch:not([hidden])) .brand {display:none}
+}

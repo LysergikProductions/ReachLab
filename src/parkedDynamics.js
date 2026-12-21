@@ -133,8 +133,8 @@ function environment(s,b,contacts,group){
         c.headA=a.head; c.forkA=a.passiveSide
         c.steel=true
         if(f.sprung){
-          c.bedX=h.point.x; c.bedZ=h.point.z
-          c.normal.goal+=floorVelocity(s,h.point.x,h.point.z)*h.n.y
+          c.bedX=h.point.x; c.bedZ=f.bedCentre??h.point.z
+          c.normal.goal+=floorVelocity(s,h.point.x,c.bedZ)*h.n.y
         }
         contacts.push(c)
       }

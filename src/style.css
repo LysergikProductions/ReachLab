@@ -178,6 +178,7 @@ header {
   margin: 0 6px;
 }
 .model {
+  white-space: nowrap;
   font-size: 13px;
   display: flex;
   flex-direction: column;
@@ -195,6 +196,7 @@ header {
   flex: 1;
 }
 #timer {
+  white-space: nowrap;
   font: 500 14px var(--mono);
   color: #d6dee5;
   padding: 0 6px;
@@ -2480,24 +2482,18 @@ body.bladeView :is(#runNotice,#toast){top:calc(var(--bar) + var(--pad) + 104px)}
   #performanceMeter b {font-size: 13px; line-height: 1.15}
   #performanceMeter small {font-size: 10px}
 }
-/* Leave room for the extra step button while paused and for Dock 02. */
-@media (max-width: 1430px) {
-  header:has(#performanceMeter:not([hidden])) {gap: 6px}
+/* Leave room for the extra step button while paused and both manifests. */
+@media (max-width: 1620px) {
+  header:has(#dispatch:not([hidden])) {gap: 6px}
 }
-@media (max-width: 1350px) {
+@media (max-width: 1420px) {
   #performanceMeter:not([hidden]) ~ #recover span {display: none}
   #performanceMeter:not([hidden]) ~ #recover {padding: 0; width: 32px}
 }
-@media (max-width: 1280px) {
-  header:has(#performanceMeter:not([hidden])) #dispatchStatus {display: none}
+@media (max-width: 1270px) {
+  header:has(#dispatch:not([hidden])) .model {display: none}
 }
-@media (max-width: 1220px) {
-  header:has(#performanceMeter:not([hidden])) .model {display: none}
-}
-@media (max-width: 990px) {
-  header:has(#performanceMeter:not([hidden])) #dispatchButton svg {display: none}
-}
-@media (max-width: 815px) {
+@media (max-width: 1200px) {
   header:has(#performanceMeter:not([hidden])) .brand strong {display: none}
 }
 

@@ -83,15 +83,19 @@ test('Worker packet restores trailer fixtures and the exact wet-tread pickup in 
 test('Unchanged rack pockets compress independently of inventory order, customized stock stays exact', () => {
   const s = new Sim({spawn:'rack', attachment:'extensions'})
   s.stock.reverse()
-  s.stock.splice(2, 1)
-  s.stock[1].p.mass += 70
+  const door = s.stock.findIndex(b=>b.p.uid.startsWith('dock-'))
+  assert.equal(door,48)
+  s.stock.splice(door+2, 1)
+  s.stock[door+1].p.mass += 70
+  s.stock[0].p.mass += 3
   const data = snapshot(s)
   // The inclined over-door pallet needs a full pose. Unmodified aisle
   // stock still compresses to its slot ID even after the list is reversed.
-  assert.ok(s.stock[0].p.uid.startsWith('dock-'))
   assert.equal(typeof data.stock[0], 'object')
-  assert.ok(data.stock.slice(2).every(item=>typeof item === 'number'))
-  assert.equal(typeof data.stock[1], 'object')
+  assert.ok(data.stock.slice(1,door).every(item=>typeof item === 'number'))
+  assert.equal(typeof data.stock[door], 'object')
+  assert.equal(typeof data.stock[door+1], 'object')
+  assert.ok(data.stock.slice(door+2).every(item=>typeof item === 'number'))
   const b = restore(structuredClone(data))
   assert.deepEqual(s.stock.map(box => box.p), b.stock.map(box => box.p))
   check(s, {lift:-1, extend:1})

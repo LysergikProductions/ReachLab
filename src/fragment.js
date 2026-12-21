@@ -173,7 +173,7 @@ function environment(s,f,boxes,rows,pad){
       const c=patch(f,b.parked?wakeParked(s,b):null,h,.33)
       if(b.parked){c.headB=b.head; c.forkB=b.passiveSide}
       if(b.sprung){
-        c.cargoX=h.point.x; c.cargoZ=h.point.z
+        c.cargoX=h.point.x; c.cargoZ=b.bedCentre??h.point.z
         c.normal.goal+=floorVelocity(s,c.cargoX,c.cargoZ)*h.n.y
       }
       register(rows,c,f)

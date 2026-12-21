@@ -1,49 +1,61 @@
-// The base world is immutable. Keep its original closed door and west wall
-// for every other scenario, including a concurrent predictor or comparison.
+// Keep the unmodified depot for static design checks. Every run has the
+// same two openings, with an isolated set of sprung boxes per prediction.
 import { Vector3, Quaternion } from 'three'
 import { fixed, obb } from './geometry.js'
 import { warehouse } from './spec.js'
-import { van } from './shipment.js'
+import { van, mixedVan } from './shipment.js'
 const q=new Quaternion()
-let cached
-export function trailerWorld(bed) {
-  if (bed) return movingWorld(bed)
-  if (cached) return cached
-  const {mouth,centre:z,opening,inside,length,ceiling:h}=van
-  const out=fixed.filter(b=>!(b.kind==='wall' && b.o.x < -18) &&
-                            !(['door','lintel'].includes(b.kind) && b.o.z===z))
+const bays=[van,mixedVan]
+let cached, movingCount
+function template() {
+  const out=fixed.filter(b=>!(b.kind==='wall' && b.o.x < warehouse.west) &&
+    !(['door','lintel'].includes(b.kind) && bays.some(v=>v.centre===b.o.z)))
   const add=(kind,x,y,z,w,height,d)=>out.push(obb(new Vector3(x,y,z),q,w,height,d,kind))
-  const north=z-opening/2, south=z+opening/2
-  add('wall',mouth-0.15,6.15,(warehouse.north+north)/2,0.3,12.3,north-warehouse.north)
-  add('wall',mouth-0.15,6.15,(warehouse.south+south)/2,0.3,12.3,warehouse.south-south)
-  add('header',mouth-0.15,(12.3+h)/2,z,0.3,12.3-h,opening)
-  for (const side of [-1,1])
-    add('trailer wall',mouth-length/2,h/2,z+side*(inside/2+0.045),length,h,0.09)
-  add('trailer nose',mouth-length-0.075,h/2,z,0.15,h,inside)
-  add('trailer roof',mouth-length/2,h+0.06,z,length,0.12,inside)
-  cached=out
+  const wall=(a,b)=>add('wall',van.mouth-.15,6.15,(a+b)/2,.3,12.3,b-a)
+  let edge=warehouse.north
+  for(const v of bays){
+    wall(edge,v.centre-v.opening/2)
+    edge=v.centre+v.opening/2
+  }
+  wall(edge,warehouse.south)
+  const start=out.length
+  for(const {mouth,centre:z,opening,inside,length,ceiling:h} of bays.slice().reverse()){
+    const first=out.length
+    add('header',mouth-.15,(12.3+h)/2,z,.3,12.3-h,opening)
+    for(const side of [-1,1])
+      add('trailer wall',mouth-length/2,h/2,z+side*(inside/2+.045),length,h,.09)
+    add('trailer nose',mouth-length-.075,h/2,z,.15,h,inside)
+    add('trailer roof',mouth-length/2,h+.06,z,length,.12,inside)
+    for(let i=first;i<out.length;i++)out[i].bedCentre=z
+  }
+  movingCount=out.length-start
   return out
 }
 
-// Isolate each live / forecast van. Retain box identity for the broad
-// phase and recompute the pose from the original dimensions, without drift.
-function movingWorld(bed) {
-  const base=trailerWorld(), list=base.slice()
-  for(let i=list.length-5;i<list.length;i++) {
+export function trailerWorld(bed,mixedBed) {
+  const base=cached??=template()
+  if(!bed && !mixedBed)return base
+  const list=base.slice()
+  for(let i=list.length-movingCount;i<list.length;i++){
     const b=base[i]
-    list[i]=obb(b.o.clone(),q,2*b.a,2*b.b,2*b.c,b.kind)
-    list[i].sprung=true
+    const live=list[i]=obb(b.o.clone(),q,2*b.a,2*b.b,2*b.c,b.kind)
+    live.sprung=true
+    live.bedCentre=b.bedCentre
   }
-  positionVan(list,bed)
+  if(bed)positionVan(list,bed)
+  if(mixedBed)positionVan(list,mixedBed)
   return list
 }
+
+// Parked hulls may precede the fixtures. Preserve broad-phase identity and
+// pitch each trailer about its own sill from its original pose, without drift.
 export function positionVan(list,bed) {
   const base=trailerWorld()
   const cos=1/Math.sqrt(1+bed.slope*bed.slope), sin=bed.slope*cos
-  for(let i=list.length-5;i<list.length;i++) {
-    const b=base[base.length-(list.length-i)], live=list[i]
-    if(b.kind==='header') {
-      // Only the bottom of the doorway follows the sill.
+  for(let i=movingCount;i>0;i--){
+    const b=base[base.length-i], live=list?.[list.length-i]
+    if(b.bedCentre!==(bed.centre??van.centre) || !live?.sprung || live.bedCentre!==b.bedCentre)continue
+    if(b.kind==='header'){
       live.o.y=b.o.y+bed.y/2
       live.l[1]=live.b=b.b-bed.y/2
       continue

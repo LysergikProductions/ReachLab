@@ -1,5 +1,5 @@
 import {fragmentHulls} from './fragment.js'
-import { floorHeight } from './dockSurface.js'
+import { floorHeight, bedAt, joint } from './dockSurface.js'
 // Explicit operator action, never used to change the outcome of a tip.
 // Save sparse ground positions only. A pallet may have moved since a point
 // was visited, so every proposed pose must pass a fresh clearance test.
@@ -47,8 +47,8 @@ export function clearPose(s, restPose) {
   const within = (x,z,border) => {
     if (x > warehouse.east-border || z>warehouse.south-border || z<warehouse.north+border) return false
     if (x >= warehouse.west+border) return true
-    return s.cfg.spawn==='trailer' && x >= van.mouth-van.length+border &&
-      Math.abs(z-van.centre)<van.inside/2-border
+    const bed = bedAt(s,z)
+    return !!bed && x >= van.mouth-van.length+border && Math.abs(z-bed.centre)<van.inside/2-border
   }
   const free = (u, v, a) => {
     if (!within(u,v,0.7)) return false
@@ -63,16 +63,17 @@ export function clearPose(s, restPose) {
       if (front>0 && h!==y)
         probe.q.multiply(new Quaternion().setFromAxisAngle(new Vector3(1,0,0),Math.atan2(h-y,front)))
     }
+    const atBay = u < joint.hinge+3 && bedAt(s,v,1)
     const things = nearby(probe)
     for(const f of s.fragments)things.push(...fragmentHulls(f))
     for (const b of truckBoxes(probe)) {
-      if (!within(b.o.x,b.o.z,0.08) || (s.cfg.spawn!=='trailer' && (b.o.x + b.a > warehouse.east - 0.08 || b.o.x - b.a < warehouse.west + 0.08 || b.o.z + b.c > warehouse.south - 0.08 || b.o.z - b.c < warehouse.north + 0.08)))
+      if (!within(b.o.x,b.o.z,0.08) || (!atBay && (b.o.x + b.a > warehouse.east - 0.08 || b.o.x - b.a < warehouse.west + 0.08 || b.o.z + b.c > warehouse.south - 0.08 || b.o.z - b.c < warehouse.north + 0.08)))
         return false
       if (Math.hypot(b.o.x - drain.x, b.o.z - drain.z) < drain.r + Math.hypot(b.a, b.c)) return false
       if (b.o.y - b.b < floorHeight(s, b.o.x, b.o.z)) return false
       // Test the whole pallet, including the open pocket, so a recovered
       // truck is always completely outside a stack.
-      const gap = s.cfg.spawn === 'trailer' ? 0.04 : 0.12
+      const gap = atBay ? 0.04 : 0.12
       for (const o of things) if (broad(b, o, gap) && overlap(b, o, gap)) return false
     }
     return true
