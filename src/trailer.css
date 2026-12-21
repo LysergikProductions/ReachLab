@@ -79,9 +79,9 @@
   color: #dce7ef;
   font-size: 12px;
 }
-#inboundDocks span, #inboundDocks small { color: var(--muted); font-size: 12px }
+#inboundDocks span:first-child { color: var(--muted) }
 #inboundDocks b { color: var(--teal); font: 500 12px var(--mono); margin-left: 8px }
-#inboundDocks small { margin-left: 8px }
+
 #dispatch #dispatchPanel { max-height: calc(100dvh - var(--bar) - var(--foot) - 24px); overflow-y: auto }
 .bedMonitor {
   border-block: 1px solid #33424e;

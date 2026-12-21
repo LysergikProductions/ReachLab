@@ -2,6 +2,7 @@ import { face } from './inertia.js'
 import { bladeEnd, brokenPair } from './flex.js'
 import { damagePct, station } from './bladeReadout.js'
 import { cargoName, tools } from './freight.js'
+import { chepStack } from './loadScale.js'
 import { drawTiller } from './tiller.js'
 import { stoppedSpeed } from './coast.js'
 import { driveIndex } from './wheels.js'
@@ -267,7 +268,7 @@ function updateGauge(g, force, at, length) {
     if (mm != null) g.dot.style.left = clamp(mm / (10 * length), 0, 100) + '%'
   }
 }
-function showSupport(s, gauges) {
+function showSupport(s, gauges, stack) {
   const p = s.pickup
   const loose = s.borne?.filter(item => item.box !== p?.box && item.lift >= 0.5).length || 0
   const released = p?.state === 'released' && !loose
@@ -303,7 +304,7 @@ function showSupport(s, gauges) {
       ? 'Slipping'
       : state === 'shared'
         ? (gripped ? 'Gripped' : 'Shared') + ' · ' + Math.round(100 * (1 - gauges.bearingShare)) + '% on truck'
-        : loose
+        : loose && !stack
           ? (s.load ? (s.jaws ? 'Gripped + ' : 'On forks + ') : '') + loose + ' loose'
           : s.flex.clamp ? 'Gripped' : 'On forks'
   show('supportState', onLeg ? (s.legLeftN>s.legRightN?'L':'R')+' baseleg · '+fixed((s.legLeftN+s.legRightN)/1000)+' kN' : label)
@@ -441,19 +442,21 @@ export function hud(s, history, preview, warning, trailStart, gauges = s) {
       '.' +
       Math.floor((time % 1) * 10),
   )
-  showSupport(s, gauges)
+  const stack = chepStack(s)
+  showSupport(s, gauges, stack)
   const payload = s.load || s.pickup?.box?.p
   const tank = payload?.kind === 'ibc'
   const extra = s.toolKg ? ' · ' + s.toolKg + ' kg tool' : ''
   const mounted = tools[s.cfg.attachment]
-  const loadTitle = payload
+  const loadTitle = stack ? stack.length + ' CHEP pallets' : payload
     ? cargoName(payload)
     : s.flex.clamp
       ? 'Drum gripper'
       : s.flex.extended
         ? 'Extensions'
         : 'Bare forks'
-  const item = payload && !tank ? ' · ' + payload.mass.toLocaleString('en-CA') + ' kg' : ''
+  const cargoKg = stack ? stack.reduce((kg, part) => kg + part.box.p.mass, 0) : payload?.mass
+  const item = payload && !tank ? ' · ' + cargoKg.toLocaleString('en-CA') + ' kg' : ''
   show('cargoType', loadTitle + (tank ? ' · ' + Math.round(payload.fill * 10) + ' L' : item))
   const slosh = tank && s.cfg.liquidMotion
   const shift = slosh ? Math.round(Math.hypot(payload.lateral, payload.depth - 0.6) * 1000) : 0

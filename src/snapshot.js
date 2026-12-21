@@ -11,14 +11,14 @@ import { ForkFlex } from './flex.js'
 import { CoastMeter } from './coast.js'
 import { depot } from './spec.js'
 import { palletBox, fixed } from './geometry.js'
-import { saltFreight, mixedFreight } from './shipment.js'
+import { saltFreight, mixedFreight, chepFreight, bedKeys } from './shipment.js'
 import { rackFreight } from './freight.js'
 import { trailerWorld } from './trailerWorld.js'
 
-// The two default manifests are just as reproducible as fixed rack stock.
+// The default manifests are just as reproducible as fixed rack stock.
 // A non-default mass, a raised bed or a moved load sends its full state.
 const rack = depot.pallets.map((slot, i) => palletBox(rackFreight(slot, i)))
-rack.push(...mixedFreight().map(palletBox), ...saltFreight().map(palletBox))
+rack.push(...chepFreight().map(palletBox), ...mixedFreight().map(palletBox), ...saltFreight().map(palletBox))
 const slotFor = new Map(rack.map((b, i) => [b.p.uid, i]))
 const fieldCount = rack.map(b => Object.keys(b.p).length)
 function encodeBox(b) {
@@ -102,12 +102,12 @@ export function restore(data) {
   const s = { __proto__: Sim.prototype, ...data }
   s.push=unpackPush(data.push)
   s.fragments=unpackFragments(data.fragments||[])
-  if(data.parkBodies)installBodies(s,unpackBodies(data.parkBodies),s.dockBed?trailerWorld(s.dockBed,s.mixedBed):fixed)
+  if(data.parkBodies)installBodies(s,unpackBodies(data.parkBodies),s.dockBed?trailerWorld(...bedKeys.map(k=>s[k])):fixed)
   else if (data.fixed === 'fleet') {
     const methods=Object.getPrototypeOf(rack[0])
     s.parked=data.parked.map(b => ({__proto__:methods,...b,o:vector(b.o),e:b.e.map(vector)}))
-    s.fixed=s.parked.concat(s.dockBed?trailerWorld(s.dockBed,s.mixedBed):fixed)
-  } else if (data.fixed === 'van') s.fixed = trailerWorld(s.dockBed,s.mixedBed)
+    s.fixed=s.parked.concat(s.dockBed?trailerWorld(...bedKeys.map(k=>s[k])):fixed)
+  } else if (data.fixed === 'van') s.fixed = trailerWorld(...bedKeys.map(k=>s[k]))
   else if (data.fixed) {
     const methods = Object.getPrototypeOf(rack[0])
     s.fixed = data.fixed.map(b => ({ __proto__: methods, ...b, o: vector(b.o), e: b.e.map(vector) }))

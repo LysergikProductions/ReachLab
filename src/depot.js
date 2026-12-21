@@ -2,6 +2,7 @@ import {pushFrame} from './pushFrame.js'
 import {PushArt} from './pushArt.js'
 import * as T from 'three'
 import { trailers } from './trailerArt.js'
+import { createCompactor } from './compactorArt.js'
 import { DockPlates, dockTiles } from './dockPlates.js'
 import { floorTerrain } from './dockSurface.js'
 import { drawFreight, updateStockTank, tankMesh } from './freightArt.js'
@@ -45,10 +46,22 @@ export function cargo(o, p, hero = false, detail = false) {
 // A contact shadow follows the floor under a loose drum. Rotating the decal
 // with the shell would leave a dark vertical disc around the bottom lid.
 const floorNormal = new T.Vector3()
-function drumShade(matrix, b, s) {
+function stockShade(matrix, b, s) {
   const { x, y, z } = b.o, axis = b.e[1], n = floorNormal
   const floor = floorTerrain(s, x, z, n)
   const cosine = Math.abs(axis.dot(n))
+  // A stack has one contact shadow on the floor. A higher pallet never
+  // casts a floating disc onto the side of the pallet below it.
+  if (b.p.kind === 'chep') {
+    if (cosine < .995 || (y - floor) * n.y > b.l[1] + .04) return matrix.makeTranslation(0, -1000, 0)
+    const size = 1.7
+    return matrix.set(
+      size, 0, n.x, x,
+      -size*n.x/n.y, size*n.z/n.y, n.y, floor+.004,
+      0, -size, n.z, z,
+      0, 0, 0, 1,
+    )
+  }
   const reach = b.l[1] * cosine + b.l[0] * Math.sqrt(Math.max(0, 1 - cosine * cosine))
   if ((y - floor) * n.y > reach + 0.05) return matrix.makeTranslation(0, -1000, 0)
   // Stretch along the horizontal projection of the drum's axis. Keep
@@ -75,6 +88,7 @@ export class Depot {
     this.racks = group(scene)
     this.wall = group(scene)
     this.trailers = trailers(scene, steelwork(this.wall))
+    this.compactor = createCompactor(scene)
     this.rackSections = racking(this.racks)
     for (const r of this.rackSections) this.rackBounds.union(r.bounds)
     // Cut the dock pits out of the slab so lowered ramps remain visible.
@@ -125,6 +139,8 @@ export class Depot {
       let key='floor'
       if(p.lot) key='salt'
       else if(p.mixedLot) key='mixed'
+      // A moving stack or a loose pallet expands only its own two rows.
+      else if(p.chepLot) key='chep-'+Math.floor((p.chepLot-1)/4)
       else if(p.uid?.startsWith('bay-')) key='rack-'+Number(p.x>45)+'-'+Math.floor((p.z+13)/30)
       if(!sections.has(key)){
         const root=group(this.stockRoot)
@@ -158,7 +174,9 @@ export class Depot {
       const item = groups.get(m.parent)
       const part = { batch, i, local: m.matrix.clone() }
       item.parts.push(part)
-      if (item.kind === 'drum' && m.material === shade) {
+      if (item.kind === 'chep' && m.material !== shade)
+        batch.setColorAt(i,item.node.userData.tint)
+      if ((item.kind === 'drum' || item.kind === 'chep') && m.material === shade) {
         item.shadow = part
         item.version = -1
       }
@@ -180,7 +198,7 @@ export class Depot {
     // Keep the truck, load and contact geometry unchanged. On the
     // simplified preset use diffuse-only lighting on static scenery.
     const low=this.low
-    for(const root of [this.racks,this.wall,this.floor,...this.trailers.map(t=>t.root)]) root.traverse(m=>{
+    for(const root of [this.racks,this.wall,this.floor,this.compactor,...this.trailers.map(t=>t.root)]) root.traverse(m=>{
       if(!m.isMesh)return
       const base=m.userData.originalMaterial || m.material
       if(!base?.isMeshStandardMaterial||base.transparent||base.onBeforeCompile!==T.Material.prototype.onBeforeCompile)return
@@ -265,9 +283,10 @@ export class Depot {
     if (changed || this.motion !== s.motion || this.hidden !== hidden) {
       this.motion = s.motion
       this.hidden = hidden
+      const layers = hidden instanceof Set ? hidden : null
       for (const item of this.items) {
         const { b, node, parts } = item
-        const visible = !!b && b !== hidden
+        const visible = !!b && b !== hidden && !layers?.has(b)
         if (node.visible === visible && (!visible || b.motion === item.version)) continue
         // A slot is hidden when carried or replaced by the blade cutaway.
         // Park interior slots beyond the cameras without moving neighbours.
@@ -291,7 +310,7 @@ export class Depot {
             if (!visible) continue
           }
           const transform = visible && part === item.shadow
-            ? drumShade(this.transfer, b, s)
+            ? stockShade(this.transfer, b, s)
             : this.transfer.multiplyMatrices(node.matrix, part.local)
           part.batch.setMatrixAt(part.i, transform)
           part.batch.instanceMatrix.needsUpdate = true

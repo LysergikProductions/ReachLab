@@ -6,6 +6,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { box, cyl, decal, mesh, pi, texture } from './art.js'
 import { TANK_FLOOR, TANK_HEIGHT } from './liquid.js'
 import { saltStack } from './saltArt.js'
+import { emptyChep } from './chepArt.js'
 
 const black = 0x202931,
   steel = 0xaab6bf,
@@ -370,6 +371,7 @@ function cartons(g, p, hero, detail, barcode) {
 }
 export function drawFreight(g, p, hero, detail, barcode) {
   if (p.kind === 'salt') return saltStack(g, p)
+  if (p.kind === 'chep') return emptyChep(g, p)
   if (p.kind === 'drum') {
     // The reference mesh is 580 mm over its hoops. Keep the 880 mm
     // height and the same node transform on the truck and in stock.

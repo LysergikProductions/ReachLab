@@ -2,7 +2,7 @@ import {addPushFixtures} from './pushSpec.js'
 import { heelRise } from './pivot.js'
 import { floorHeight, joint, bedAt } from './dockSurface.js'
 import { van } from './shipment.js'
-import { halfDepth, halfWidth, insertionHalf, entrySkew, sideEntry, pocketTolerance, sole, bearerThickness, blockX, blockZ } from './palletDims.js'
+import { isBlockPallet, halfDepth, halfWidth, insertionHalf, entrySkew, sideEntry, pocketTolerance, sole, bearerThickness, blockX, blockZ } from './palletDims.js'
 import { drumSideHit, drumPairHit } from './drum.js'
 import { addClampHulls } from './clamp.js'
 import { sleeve, sleeveWidth, sleeveHeight } from './sleeves.js'
@@ -169,7 +169,7 @@ export function stockShapes(a, b) {
   if (b.parts) return b.parts
   // The wide top is always element zero, used by the elastic support
   // solver. Four-way block pallets have two open channels on either axis.
-  if (b.p.kind === 'salt') {
+  if (isBlockPallet(b.p)) {
     const local = (x, y, z, w, h, d) => obb(
       b.o.clone().addScaledVector(b.e[0], x).addScaledVector(b.e[1], y - b.l[1]).addScaledVector(b.e[2], z),
       b.q, w, h, d, 'wood')
@@ -274,7 +274,7 @@ const legs = [-1,1].map(sign => obb(new V(sign * T.front, legY, legZ), q0, legW,
 export function legOverlap(s, pad = 0) {
   if (s.dock || !s.load || s.load.kind === 'drum' || s.h > 0.65) return 0
   const p = s.load
-  if (p.kind !== 'salt' && !p.az && !s.flex.crossSlope &&
+  if (!isBlockPallet(p) && !p.az && !s.flex.crossSlope &&
       Math.abs(s.shift + (p.dx || 0)) + halfWidth(p) + pad <= T.front - legW / 2) return 0
   const q = loadRot(s), h = heightOf(p)
   const hull = obb(loadBase(s).add(new V(0, h / 2, 0).applyQuaternion(q)), q,
@@ -634,7 +634,7 @@ export function inPocket(s, p) {
     top +
     Math.max(-half * rise, Math.min(half, length - half - dz) * rise) +
     (T.forkOffset + w / 2) * Math.abs(roll)
-  const centred = Math.abs(dx) + yaw * half < (p.kind === 'salt'
+  const centred = Math.abs(dx) + yaw * half < (isBlockPallet(p)
     ? pocketTolerance(p, az, w)
     : 0.068 - (w - T.forkWidth) / 2)
 
@@ -656,6 +656,13 @@ export function inPocket(s, p) {
     yaw,
     insertion: clamp(length - dz, 0, Math.min(length, 2 * half)),
   }
+}
+// A stacked pallet has a different opening every 141 mm. Pick the
+// channel intersecting the fork plane at the pallet centre. This controls
+// the insertion cue only. Every board retains its own collision surface.
+export function chepPocket(s, b) {
+  const r = inPocket(s, b.p)
+  return r.top >= 0 && r.top < b.p.height ? r : null
 }
 export function seating(s, b) {
   if (!s.load) return null
@@ -683,7 +690,7 @@ export function seating(s, b) {
   if (Math.hypot(x - drain.x, z - drain.z) < drain.r + 0.8) return null
   if (Math.abs(base.y - y) > 0.085 + allowance) return null
   if (!rack && depot.uprights.some((t) => Math.abs(x - t.x) < 0.57 && Math.abs(z - t.z) < 1.2)) return null
-  const yaw = s.load.kind === 'salt' ? s.yaw() + (s.load.az || 0) : s.yaw()
+  const yaw = isBlockPallet(s.load) ? s.yaw() + (s.load.az || 0) : s.yaw()
   const pose = { ...s.load, x, y, z, yaw, dx: 0, dz: 0 }
   const seated = palletBox(pose)
   if (s.stock.some((t) => (overlap(seated, t)?.depth || 0) > 0.001)) return null

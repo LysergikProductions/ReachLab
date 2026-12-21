@@ -2482,7 +2482,7 @@ body.bladeView :is(#runNotice,#toast){top:calc(var(--bar) + var(--pad) + 104px)}
   #performanceMeter b {font-size: 13px; line-height: 1.15}
   #performanceMeter small {font-size: 10px}
 }
-/* Leave room for the extra step button while paused and both manifests. */
+/* Leave room for the extra step button while paused and the receiving counter. */
 @media (max-width: 1620px) {
   header:has(#dispatch:not([hidden])) {gap: 6px}
 }

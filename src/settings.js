@@ -64,7 +64,7 @@ const tareFields = [
 ]
 const fields = [
   ...tareFields,
-  ['trailerHeight', 'Loaded bed height', -160, 160, 1, 'mm', 'bedInputs'],
+  ['trailerHeight', 'Initial bed height', -160, 160, 1, 'mm', 'bedInputs'],
   ['fill', 'Water fill', 0, 100, 1, '%', 'fillInput'],
   ['tillerRatio', 'Steering wheel ratio', 1.5, 4, 0.01, ':1', 'ratioInputs'],
   ['deadmanDelay', 'Tilt & lowering timeout', 0, 60, 0.1, 's', 'deadmanInputs'],
@@ -106,8 +106,8 @@ const briefs = {
   aisle: 'Start between two racks with the forks pointing down the aisle. Try the cab or overhead view here.',
   drain:
     'Drive straight ahead to cross one side of the sloped drain. Adjust its grade below and compare wheel reactions.',
-  trailer: 'Start the 4250 Dockstocker facing your chosen lane at Dock 02. Both trailers use the loaded height below. With suspension on, their beds move independently.',
-  dock: 'Face Dock 02 in your chosen truck. The lowered 4250 clears the 3.14 m beam at both trailers. The 7500 mast is too tall. Press V to watch wheel slip and tyre wetness.',
+  trailer: 'Start the 4250 Dockstocker facing your chosen lane at Dock 02. All five trailers start at the height below. With suspension on, their beds move independently.',
+  dock: 'Face Dock 02 in your chosen truck. The lowered 4250 clears the 3.14 m beam at all five trailers. The 7500 mast is too tall. Press V to watch wheel slip and tyre wetness.',
   turn: 'Automatic 10 s comparison. The model reverses, steers, then brakes. Try a low and a high lift with the same mass. Travel limits start off here. Any driving key takes over.',
 }
 // Setup only. In plan view the near edge is y = 0 and the tips point up.
@@ -648,7 +648,7 @@ export function setup(onApply) {
       Object.assign(draft, {
         spawn: 'pushback', attachment: 'forks', kind: 'cartons', mass: types.cartons.kg,
         depth: 0.6, cargoY: types.cartons.y, lateral: 0, drumStack: false, drumSide: false,
-        height: 3.635, extension: truck.reach, tilt: 1.6, shift: 0,
+        height: 3.635, extension: truck.reach, tilt: 1.4, shift: 0,
       })
       paint()
       return

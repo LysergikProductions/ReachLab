@@ -1,8 +1,10 @@
 // All labels and markers use the same coordinates as the physics geometry.
 import { aisleCentres, rackRuns, depot, warehouse, bays } from './spec.js'
-import { van, mixedVan } from './shipment.js'
+import { vans, van, mixedVan, chepVan, aboard } from './shipment.js'
 
-const trailers=[van,mixedVan]
+const outbound=vans.filter(v=>v!==van && v!==mixedVan && v!==chepVan)
+const dockName=v=>v===van?'Salt':v===mixedVan?'Mixed freight':v===chepVan?'CHEP':'Outbound'
+const dockColour=v=>v===van?'#ffc15f':v===mixedVan?'#8ac9ff':v===chepVan?'#9eafff':'#79e7d5'
 
 const $=id=>document.getElementById(id)
 const two=n=>String(n).padStart(2,'0')
@@ -101,7 +103,11 @@ function roster(fleet,x,z){
 }
 
 const at=(x,z)=>{
-  if (x<van.mouth) return Math.abs(z-van.centre)<van.inside/2 ? 'Dock 02 · Salt' : 'Dock 05 · Mixed freight'
+  if (x<-8) {
+    if (Math.abs(z-depot.docks.at(-1))<3) return '12 · Trash compactor'
+    const trailer=vans.find(v=>Math.abs(z-v.centre)<v.inside/2)
+    if(trailer)return 'Dock '+two(trailer.door)+' · '+dockName(trailer)
+  }
   if (x>left-1 && x<right+1 && z>11.5 && z<18) return 'Battery bays'
   if (x<12) {
     const i=Math.min(11,Math.max(0,Math.round((z+2)/7)))
@@ -186,11 +192,12 @@ export class Wayfinding {
     // stopped moving. Refresh them independently of the canvas.
     if(this.expanded && (this.rosterAt==null || s.clock<this.rosterAt || s.clock-this.rosterAt>=.2)){
       roster(fleet,x,z)
+      this.outboundCounts=outbound.map(v=>aboard(s,v).count)
       this.rosterAt=s.clock
     }
     // A parked truck can move even if the driver is standing still.
     const positions=fleet.units.map(({sim:{o}})=>o.x.toFixed(1)+','+o.z.toFixed(1))
-    const token=[x.toFixed(1),z.toFixed(1),yaw.toFixed(2),unit?.id,s.cfg.spawn,...positions].join('/')
+    const token=[x.toFixed(1),z.toFixed(1),yaw.toFixed(2),unit?.id,s.cfg.spawn,this.outboundCounts,...positions].join('/')
     if(this.last===token)return
     this.last=token
     const g=this.g, hi=this.expanded
@@ -209,17 +216,24 @@ export class Wayfinding {
     rect(warehouse.west,warehouse.north,100,101,'#344453')
     const used=[]
     for(const [i,d] of depot.docks.entries()){
-      const trailer=trailers.find(t=>t.centre===d)
-      const colour=trailer===mixedVan?'#8ac9ff':'#ffc15f'
-      rect(-18,d-1.3,5,2.6,trailer?colour:'#7c8d9b')
+      const trailer=vans.find(t=>t.centre===d)
+      const compactor=i===11
+      const colour=compactor?'#ffa283':dockColour(trailer)
+      rect(-18,d-1.3,5,2.6,trailer||compactor?colour:'#7c8d9b')
       if(trailer) {
         const t=trailer, mid=t.mouth-t.length/2
         rect(t.mouth-t.length,d-t.inside/2,t.length,t.inside,colour)
-        const label=two(i+1)+(hi?(t===van?' Salt':' Mixed'):'')
-        text(label,mid-2,d-3.7,colour,hi?11:15)
+        const out=outbound.indexOf(t)
+        const name=out<0?(t===mixedVan?'Mixed':dockName(t)):this.outboundCounts?.[out]?'Loaded':'Empty'
+        text(two(i+1)+(hi?' '+name:''),mid-2,d-3.7,colour,hi?11:15)
         // Leave the trailer name clear when a truck is parked inside.
         used.push([X(mid-2)-11,Z(d-3.7)],[X(mid-2)+11,Z(d-3.7)])
-      } else if(hi||i%3===0||i===11)text(two(i+1),-21.8,d,'#d1dae0',hi?10:15)
+      } else if(compactor) {
+        rect(-21,d-1.3,3,2.6,colour)
+        // Keep the full station label under the last trailer, clear of the racks.
+        text(hi?'12 Compactor':'12',hi?-25.5:-25,d+4,colour,hi?11:15)
+        used.push([X(-25.5)-18,Z(d+4)],[X(-25.5)+18,Z(d+4)])
+      } else if(hi||i%3===0)text(two(i+1),-21.8,d,'#d1dae0',hi?10:15)
     }
     for (const [i,c] of aisleCentres.entries()){
       for(const [a,b] of rackRuns) for (const side of [-1,1])

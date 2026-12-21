@@ -1,15 +1,21 @@
-// Docks 02 and 05 face west. The rear axle approaches along -X. Local pallet
+// All five vans face west. The rear axle approaches along -X. Local pallet
 // width is X and pallet depth is Z before the 90 degree rotation.
-import { clamp, def, palletPocket } from './spec.js'
+import { clamp, def, depot, palletPocket } from './spec.js'
 import { freight } from './freight.js'
 import { halfDepth } from './palletDims.js'
 
 export const van = Object.freeze({
-  mouth: -18, centre: 5, length: 16.002, inside: 2.5781,
+  door:2, bedKey:'dockBed', mouth: -18, centre: 5, length: 16.002, inside: 2.5781,
   opening: 2.497, ceiling: 2.794, separation: 1.124,
   pitch: 1.2842, noseGap: 0.052, rows: 12,
 })
-export const mixedVan = Object.freeze({...van, centre:26})
+const atDoor = (door,bedKey)=>Object.freeze({...van, door, centre:depot.docks[door-1], bedKey})
+export const mixedVan = atDoor(5,'mixedBed')
+export const empty7 = atDoor(7,'empty7Bed')
+export const empty9 = atDoor(9,'empty9Bed')
+export const chepVan = atDoor(11,'chepBed')
+export const vans = Object.freeze([van,mixedVan,empty7,empty9,chepVan])
+export const bedKeys = Object.freeze(vans.map(v=>v.bedKey))
 export const palletSpec = Object.freeze({width:1.016, depth:1.2192, height:0.141, bagsHigh:0.96})
 const value = (n, base, lo, hi) => Number.isFinite(n) ? clamp(n,lo,hi) : base
 const mass = n => Math.round(n*1e6)/1e6
@@ -92,14 +98,60 @@ export function mixedManifest() {
   return {items,count:items.length,total:mass(items.reduce((sum,p)=>sum+p.mass,0))}
 }
 
+// Door 11 uses the same wood dimensions and default tare as the salt
+// pallets. Its manifest is independent of bag and packaging adjustments.
+const levels=15, stacks=chepVan.rows*2, tare=def.palletKg
+export function chepManifest() {
+  return {pallet:tare, count:levels*stacks, stacks, levels, total:levels*stacks*tare}
+}
+export function chepFreight() {
+  const {height:h, depth:d, width:w}=palletSpec
+  return Array.from({length:levels*stacks},(_,i)=>{
+    const j=Math.floor(i/levels), k=i%levels
+    // A few mm of repeatable placement scatter, with the bottom pallet
+    // square to the opening. The centre of mass follows each actual pose.
+    const dx=k ? .004*Math.sin(i*2.13) : 0, dz=k ? .003*Math.sin(i*1.47) : 0
+    return {kind:'chep',id:6101+i,uid:'chep-'+(i+1), chepLot:j+1, chepLevel:k+1,
+      chepId:i+1, mass:tare, height:h, depth:d/2, lateral:0, cargoY:h/2-palletPocket,
+      inertiaW:w, inertiaD:d, inertiaH:h,
+      x:rowX(chepVan,j,d/2)+dx,y:k*h,z:laneZ(j%2,chepVan)+dz,yaw:Math.PI/2,dx:0,dz:0}
+  })
+}
+export function inboundFreight(cfg,model) {
+  if(model.centre===van.centre)return saltFreight(cfg)
+  if(model.centre===mixedVan.centre)return mixedFreight(cfg)
+  if(model.centre===chepVan.centre)return chepFreight()
+  return []
+}
+function insideVan(b,model) {
+  return b.o.x+b.a<=model.mouth+.001 && b.o.x-b.a>=model.mouth-model.length-.01 &&
+    Math.abs(b.o.z-model.centre)+b.c<=model.inside/2+.001
+}
+// Only the directly engaged pallet carries the pocket flag. Resolve the
+// rest from the load paths, including partial stacks shared with a floor.
+function onForks(s,b) {
+  return b.supported || s.borne?.some(part=>part.box===b && part.lift>1e-6)
+}
+// Outbound positions accept any freight, including one pallet from a
+// partly unloaded stack. Exclude loads still borne by a machine.
+export function aboard(s,model) {
+  const boxes=[]
+  let total=0
+  for(const b of s.stock)if(insideVan(b,model) && !onForks(s,b)){
+    boxes.push(b)
+    total+=b.p.mass
+  }
+  return {boxes,count:boxes.length,total:mass(total)}
+}
+
 // Read-only unloading ledger. A lot has one identity across the dynamic
 // contact solver, the no-slip carried phase, placement and repeated pickup.
 // Recompute the count from those bodies, so reloading reverses progress.
 export function receipt(s,model=van) {
-  const mixed=model.centre===mixedVan.centre
-  const key=mixed?'mixedLot':'lot'
-  const state=Array(model.rows*2).fill('moving')
-  const parked=mixed?s.parkedMixedLots:s.parkedLots
+  const mixed=model.centre===mixedVan.centre, chep=model.centre===chepVan.centre
+  const key=chep?'chepId':mixed?'mixedLot':'lot'
+  const state=Array(chep?stacks*levels:model.rows*2).fill('moving')
+  const parked=chep?s.parkedChepLots:mixed?s.parkedMixedLots:s.parkedLots
   for (const lot of parked || []) state[lot-1]='lifting'
   if (s.load?.[key]) state[s.load[key]-1]='lifting'
   let gross=0
@@ -107,9 +159,8 @@ export function receipt(s,model=van) {
     const lot=b.p[key]
     if (!lot || state[lot-1]!=='moving') continue
     const i=lot-1
-    if (b.supported) state[i]='lifting'
-    else if (b.o.x+b.a<=model.mouth+0.001 && b.o.x-b.a>=model.mouth-model.length-0.01 &&
-      Math.abs(b.o.z-model.centre)+b.c<=model.inside/2+0.001) state[i]='inside'
+    if (onForks(s,b)) state[i]='lifting'
+    else if (insideVan(b,model)) state[i]='inside'
     else if (b.o.x-b.a>=-13 && b.e[1].y>0.97 && !s.awake.has(b)) {
       state[i]='received'
       gross+=b.p.mass
@@ -117,7 +168,7 @@ export function receipt(s,model=van) {
   }
   const count = status => state.reduce((n,v)=>n+Number(v===status),0)
   const received=count('received'), inside=count('inside')
-  const m=mixed?null:manifest(s.cfg)
+  const m=mixed||chep?null:manifest(s.cfg)
   return {state,received,inside,moving:state.length-received-inside,
     net:m?mass(received*m.net):0, gross:mass(gross), bags:m?received*m.bags:0,
     active:state.indexOf('lifting')+1}

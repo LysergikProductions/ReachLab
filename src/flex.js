@@ -1,5 +1,5 @@
 import { copyPlastic } from './plastic.js'
-import { halfWidth, halfDepth, insertionHalf, bearerDrop } from './palletDims.js'
+import { isBlockPallet, halfWidth, halfDepth, insertionHalf, bearerDrop } from './palletDims.js'
 // SI. In the fork frame x is right and distance u runs toward the tip (-z).
 // The unloaded blade surface defines zero. Deflections are positive down.
 // See MODEL.md for sources, free parameters and transfer assumptions.
@@ -311,7 +311,7 @@ export class ForkFlex {
       (p?.dx || 0) + (p?.lateral || 0) * cos + (halfDepth(p) - (p?.depth || 0.6)) * sin - scale * gravity.x
     const share = clamp(0.5 + offset / (2 * B), 0, 1)
     const min = Math.max(0.025, (p?.dz || 0) + 0.002)
-    const limit = this.extended || p?.kind === 'salt' ? Math.min(this.length, (p?.dz || 0) + 2 * insertionHalf(p)) : L
+    const limit = this.extended || isBlockPallet(p) ? Math.min(this.length, (p?.dz || 0) + 2 * insertionHalf(p)) : L
     const target =
       this.clamp && p?.kind === 'drum'
         ? L
@@ -346,7 +346,7 @@ export class ForkFlex {
       r = this.right,
       total = l.force + r.force
     const end = this.length,
-      limit = this.extended || p?.kind === 'salt' ? Math.min(end, (p?.dz || 0) + 2 * insertionHalf(p)) : end
+      limit = this.extended || isBlockPallet(p) ? Math.min(end, (p?.dz || 0) + 2 * insertionHalf(p)) : end
     const a = this.depth,
       w = total ? r.force / total : 0.5,
       v = 1 - w

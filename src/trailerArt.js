@@ -2,8 +2,8 @@
 // All truck, door, cargo and trailer contacts live in the physics world.
 import * as T from 'three'
 import { group, box, cyl, decal, sign, texture, batch, rng, pi } from './art.js'
-import { van, mixedVan } from './shipment.js'
-import { depot, warehouse } from './spec.js'
+import { van, vans } from './shipment.js'
+import { warehouse } from './spec.js'
 import { REAR_X } from './pushSpec.js'
 import { joint, bedAt } from './dockSurface.js'
 
@@ -241,8 +241,8 @@ function facade(g, sill) {
   batch(sill,false)
 }
 
-// Build and batch one complete 53 ft shell. The second copy reuses the
-// geometry, timber floor, liner and lighting materials.
+// Build and batch one shell. All vans share the same geometries, timber
+// floor, liners and lighting materials. Each keeps its own transform.
 function shell() {
   const template=new T.Group(), yard=group(template), entrance=group(template)
   const sill=group(template), deck=group(template), roof=group(template), end=group(template)
@@ -263,6 +263,13 @@ function shell() {
   return {entrance,yard,sill,deck,roof,end,left,right}
 }
 
+const bayLabels = {
+  2: ['SALT', '#075b65'],
+  5: ['MIXED FREIGHT', '#254778'],
+  7: ['OUTBOUND', '#176047'],
+  9: ['OUTBOUND', '#176047'],
+  11: ['CHEP PALLETS', '#154d99'],
+}
 class TrailerArt {
   constructor(scene, spec, portal, model) {
     // Mesh coordinates are relative to the original salt bay. Only the
@@ -280,11 +287,11 @@ class TrailerArt {
     this.roof=roof
     this.nose=end
     this.side=[left,right]
-    const door=number(depot.docks.indexOf(spec.centre)+1)
-    const salt=spec===van
-    const label=door+'   /   '+(salt?'SALT':'MIXED FREIGHT')
+    const door=number(spec.door)
+    const [name, colour]=bayLabels[spec.door]
+    const label=door+'   /   '+name
     root.name='Dock '+label
-    const board=sign(label,salt?'#075b65':'#254778','#fafcff',9.4,'900')
+    const board=sign(label,colour,'#fafcff',9.4,'900')
     decal(this.entrance,board,REAR_X+.085,3.27,centre,2.256,.24,pi/2)
     decal(end,sign('53   /   0'+door,'#2c3b49','#fafcff',3.6),nose+0.008,2.254,centre,1.06,0.292,pi/2)
   }
@@ -314,12 +321,11 @@ class TrailerArt {
 }
 export function trailers(scene, portals) {
   const model=shell()
-  const copy=Object.fromEntries(Object.entries(model).map(([key,g])=>[key,g.clone()]))
-  // A single apron spans the yard. Its height follows the common dock datum.
+  // Clone before fitting the unique signs. Keep one apron and one set of
+  // numbered staging markings for the whole receiving floor.
+  const models=vans.map((_,i)=>i===0 ? model :
+    Object.fromEntries(Object.entries(model).map(([key,g])=>[key,g.clone()])))
   box(model.yard,0x808990,-38,-1.39,(warehouse.north+warehouse.south)/2,40,.09,warehouse.south-warehouse.north).castShadow=false
   for(const row of [0,1]) for(const half of [0,1]) bank(scene,row,half)
-  return [
-    new TrailerArt(scene,van,portals.get(van.centre),model),
-    new TrailerArt(scene,mixedVan,portals.get(mixedVan.centre),copy),
-  ]
+  return vans.map((spec,i)=>new TrailerArt(scene,spec,portals.get(spec.centre),models[i]))
 }

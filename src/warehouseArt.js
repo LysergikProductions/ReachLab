@@ -3,7 +3,7 @@
 import * as T from 'three'
 import { box, cyl, rod, group, batch, pi, texture, decal, sign, rng } from './art.js'
 import { warehouse, depot, drain, aisleCentres, bayWidth, levels, rackRuns as runs, door as opening } from './spec.js'
-import { van, mixedVan } from './shipment.js'
+import { vans } from './shipment.js'
 
 const { west, east, north, south } = warehouse
 const width = east - west, depth = south - north
@@ -161,7 +161,7 @@ export function floorTexture(low) {
   })
 }
 
-// The two receiving bays use the open shelters and lights in TrailerArt.
+// Occupied bays use the open shelters and lights in TrailerArt.
 // Door dimensions are the clear panel, excluding guides and rubber seals.
 const { width:doorWidth, height:doorHeight, post }=opening
 function curtain(door, index) {
@@ -189,7 +189,7 @@ function curtain(door, index) {
   box(door,charcoal,.309,.029,0,.073,.055,doorWidth)
   box(door,amber,.345,.093,0,.014,.072,doorWidth-.042)
   box(door,charcoal,.03,doorHeight+.08,0,.706,.16,doorWidth+.44)
-  // Guides and red interlock lights on the ten closed doors.
+  // Guides and red interlock lights on the closed doors.
   for(const side of [-1,1]) {
     box(door,0x27333e,.02,doorHeight/2,side*(doorWidth/2+.112),.65,doorHeight,.224)
     box(door,0x728397,.35,doorHeight/2,side*(doorWidth/2+.07),.044,doorHeight,.116)
@@ -204,12 +204,15 @@ function curtain(door, index) {
 }
 function dock(g, z, index, open) {
   const frame=group(g,-17.54,0,z)
-  if (!open) curtain(frame,index)
+  const waste = index === 11
+  if (!open && !waste) curtain(frame,index)
   for(const side of [-1,1]) {
     cyl(frame,amber,.31,.53,side*post,.11,1.06)
     cyl(frame,steel,.31,.02,side*post,.172,.04)
     for(const h of [.748,.902]) cyl(frame,charcoal,.31,h,side*post,.112,.063)
   }
+  // The compactor has a dedicated control panel and a closed rear wall.
+  if (waste) return
   box(frame,0x556975,-.322,1.33,2.13,.177,.5,.36)
   box(frame,0x284055,-.228,1.39,2.13,.019,.16,.28)
   box(frame,0xa0b5c3,-.406,3.08,2.13,.035,3,.038)
@@ -279,7 +282,7 @@ export function steelwork(o) {
   // Batch each open doorway independently. Only its own surround should
   // disappear if the orbit camera passes through the receiving wall.
   let start=north
-  for(const {centre:z} of [van,mixedVan]) {
+  for(const {centre:z} of vans) {
     const portal=group(o)
     portals.set(z,portal)
     westPanel(g,start,z-3.5)

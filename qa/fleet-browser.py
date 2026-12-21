@@ -9,13 +9,16 @@ import os
 with sync_playwright() as pw:
     gl = ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'] if os.getenv('SOFTWARE_GL') else []
     browser = pw.chromium.launch(executable_path=os.getenv('CHROMIUM'), args=gl)
-    page = browser.new_page(viewport={'width': 1152, 'height': 720})
+    page = browser.new_page(device_scale_factor=float(os.getenv('QA_DPR','1')), viewport={'width': 1152, 'height': 720})
     page.set_default_timeout(180000)
     errors = []
     page.on('pageerror', lambda exc: errors.append(exc.stack))
     page.on('console', lambda msg: errors.append(msg.text[:320]) if msg.type=='error' else None)
     page.add_init_script("""
       let frameQueue=[], ms=1000
+      // Use the same clock for the RAF timestamp and the catch-up budget.
+      // Software GL and CPU contention should not shorten held inputs.
+      performance.now=()=>ms
       window.requestAnimationFrame=cb=>frameQueue.push(cb)
       window.drawNext=dt=>{
         ms+=dt*1000
@@ -48,10 +51,24 @@ with sync_playwright() as pw:
         for k in keys: page.keyboard.up(k)
     frame()
     shot('starting-cab')
-    # The default Dockstocker and both loads coexist without selecting Trailer.
+    # The default Dockstocker and all five trailers coexist without selecting Trailer.
     def inspect_manifests():
         assert page.locator('#dispatchButton').is_visible()
         click('#dispatchButton')
+        assert page.locator('#dispatchDocks button').count()==5
+        for dock in (7,9):
+            click(f'#dispatchDocks [data-door="{dock}"]')
+            assert page.locator('#outboundDeck').is_visible()
+            assert page.locator('#dispatchLots').inner_text()=='0 aboard'
+            assert page.locator('#dispatchTotal').inner_text()=='0 kg gross'
+        click('#dispatchDocks [data-door="11"]')
+        assert page.locator('#dispatchInside').inner_text()=='360'
+        assert '10,440' in page.locator('#dispatchTotal').inner_text()
+        assert page.locator('#dispatchMap button').all_text_contents()==['15']*24
+        click('#dispatchMap button:last-child')
+        assert page.locator('#chepStackName').text_content()=='Stack 24'
+        assert page.locator('#chepLevels span[data-state=inside]').count()==15
+        shot('chep-manifest')
         for index,name,total in [(1,'Fine salt','29,592'),(2,'Mixed freight','21,060')]:
             click(f'#dispatchDocks button:nth-child({index})')
             assert page.locator('#dispatchName').inner_text()==name
@@ -67,7 +84,7 @@ with sync_playwright() as pw:
     key('F2')
     frame()
     assert page.locator('#fleetMap').is_visible()
-    shot('two-docks')
+    shot('five-docks')
     key('F2')
     key('o')
     click('[data-loc=trailer]')
@@ -129,5 +146,5 @@ with sync_playwright() as pw:
     assert '4250' in page.locator('#modelTitle').inner_text()
     assert page.locator('#dispatch').is_visible()
     assert not errors, errors
-    print('PASS · trailer, map, walking, boarding, reach, re-entry and restart',flush=True)
+    print('PASS · five trailers, map, walking, boarding, reach, re-entry and restart',flush=True)
     browser.close()

@@ -1,3 +1,4 @@
+import { stackPatch, solveStack, prepareStacks, releaseStacks } from './stackContact.js'
 import { wakeParked, moveGuide } from './parkedBody.js'
 import { bladeSpeed } from './bladeContact.js'
 import { halfDepth } from './palletDims.js'
@@ -29,7 +30,7 @@ export function syncBedCargo(s, previousBed, d = s.dockBed) {
   if (!turn && y === d.y) return
   const sn = Math.sin(turn), cs = Math.cos(turn)
   const rotation = new Quaternion(0, 0, Math.sin(turn / 2), Math.cos(turn / 2))
-  for (const b of s.stock) {
+  for (const b of previousBed?.items ?? s.stock) {
     if (b.o.x > van.mouth || s.awake.has(b) || bedShare(s, b.o.x, b.o.z, d) !== 1) continue
     // A body which just went to sleep was already integrated this tick.
     if (b.body && b.body.prepared === s.clock) continue
@@ -185,7 +186,7 @@ export function patch(a, b, hit, mu, dv = zero, lateral = null) {
     mu,
     // Predeclare optional fields to keep a stable shape as contacts
     // acquire their floor, beam, drum and audio data before iteration.
-    seed: null, slot: null, beam: null, coeff: null, roll: null,
+    stack: null, seed: null, slot: null, beam: null, coeff: null, roll: null,
     stock: null, kind: null, side: null, relative: null, under: false,
     cargoX: null, cargoZ: null,
     gripSeat: false, armPoint: null, closing: 0, bearingFace: false,
@@ -195,7 +196,13 @@ export function patch(a, b, hit, mu, dv = zero, lateral = null) {
     u: row(a, b, ra, rb, cross(n, dir), dv, 0),
   }
 }
+export { prepareStacks }
+export function finishStacks(contacts) {
+  return releaseStacks(contacts, apply)
+}
+
 export function solvePair(c) {
+  if (c.stack?.active) return
   const { normal, t, u } = c
   if (c.seed) {
     // Apply all four guesses together, after measuring incoming speed.
@@ -220,6 +227,7 @@ export function solvePair(c) {
   // If the friction circle has collapsed to zero and the old impulse is
   // already zero, projection would leave both bodies and the guide untouched.
   // A previous impulse must still be undone, also for a rolling drum.
+  if (c.stack) solveStack(c)
   if (normal.p === 0 && t.p === 0 && u.p === 0 && !c.roll) return
   const lim = c.mu * normal.p
   // Project both tangents on the friction circle, without preferring one
@@ -327,6 +335,7 @@ export function stockContacts(s, contacts) {
     const a = wake(s, b)
     const first = contacts.length
     const drum = b.p.kind === 'drum'
+    if (b.p.kind === 'chep') a.isStack = true
     let flat = !drum && b.e[1].y > 0.99999
     // At 60 TPS a descending corner can cross a 2.5 mm skin in a
     // single tick. Include both translational and angular closing speed.
@@ -384,6 +393,14 @@ export function stockContacts(s, contacts) {
       const hit = overlap(b, other, pad)
       if (!hit) continue
       const peer = wake(s, other)
+      if (b.p.kind === 'chep' && other.p.kind === 'chep') {
+        const row = b.o.y > other.o.y ? stackPatch(b, other, patch) : stackPatch(other, b, patch)
+        if (row) {
+          (contacts.stackRows ??= []).push(row)
+          contacts.push(row)
+          continue
+        }
+      }
       for (const q of manifold(b, other, hit, pad)) contacts.push(patch(a, peer, q, 0.36))
     }
   }
@@ -418,7 +435,7 @@ export function advanceStock(s, contacts) {
       const body = c.normal.a
       // A new contact footprint starts with zero impulses.
       const cache = (body.gripCache ??= new Float64Array(12))
-      const n = Math.min(c.normal.p, (G * DT) / body.im)
+      const n = Math.min(c.normal.p, c.supportMass ? G * DT * c.supportMass : (G * DT) / body.im)
       const ratio = c.normal.p ? n / c.normal.p : 0
       cache[c.slot] = n
       cache[c.slot + 1] = c.t.p * ratio
@@ -461,6 +478,7 @@ export function advanceStock(s, contacts) {
       s.pushText = label + ' · ' + s.pushMass.toLocaleString('en-CA') + ' kg'
     }
   }
+  let quietPallets
   for (const b of s.awake) {
     const a = b.body
     if (!a.lastV) {
@@ -497,11 +515,34 @@ export function advanceStock(s, contacts) {
         a.lastShellV.set(0, 0, 0)
         a.shellAccel.set(0, 0, 0)
       }
-      a.gripCache = null
-      a.v.set(0, 0, 0)
-      a.omega.set(0, 0, 0)
-      a.L.set(0, 0, 0)
-      s.awake.delete(b)
+      if (a.isStack) (quietPallets ??= new Map()).set(a, b)
+      else sleep(s, b)
     }
   }
+  if (!quietPallets) return
+  // Do not put one layer to sleep a tick before the others. It would
+  // immediately wake on contact and restart its settling timer forever.
+  let changed
+  do {
+    changed = false
+    for (const c of contacts) {
+      if (!c.pair) continue
+      const { a, b } = c.normal
+      if (!a.isStack || !b?.isStack) continue
+      if (quietPallets.has(a) !== quietPallets.has(b)) {
+        quietPallets.delete(a)
+        quietPallets.delete(b)
+        changed = true
+      }
+    }
+  } while (changed && quietPallets.size)
+  for (const b of quietPallets.values()) sleep(s, b)
+}
+function sleep(s, b) {
+  const a = b.body
+  a.gripCache = null
+  a.v.set(0, 0, 0)
+  a.omega.set(0, 0, 0)
+  a.L.set(0, 0, 0)
+  s.awake.delete(b)
 }

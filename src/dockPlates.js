@@ -1,13 +1,13 @@
 import * as T from 'three'
 import { batch, box, cyl, group, rng, texture } from './art.js'
 import { depot, clamp, warehouse } from './spec.js'
-import { van, mixedVan } from './shipment.js'
+import { van, vans } from './shipment.js'
 import { joint, floorHeight, deckProfile, bedShare, bedAt } from './dockSurface.js'
 
 const { hinge, end, toe, halfWidth, sideGap, hingeGap, lipGap, closedEnd, closedGap } = joint
 const frame = 0.062, cut = hinge + hingeGap / 2, edge = halfWidth + sideGap / 2
 const lipU = 70 / 896
-const openBays = [van.centre, mixedVan.centre]
+const openBays = vans.map(model=>model.centre)
 
 // Preserve the global concrete UVs. The steel curb sits inside the cutout,
 // so neither the ramp nor the lip ever has a concrete plane underneath.
@@ -24,7 +24,7 @@ export function dockTiles(tile) {
 
 function pits(scene) {
   const g = group(scene), mid = (van.mouth + cut) / 2, length = cut - van.mouth
-  // Concrete apron face, recessed at both open bays. Rubber bumpers are
+  // Concrete apron face, recessed at each open bay. Rubber bumpers are
   // bolted to this wall, so they never pitch with the trailer.
   box(g, 0x646e75, van.mouth + 0.15, -1.16, (warehouse.north + warehouse.south) / 2, 0.30, 0.94, warehouse.south - warehouse.north)
   const face = (a, b) => box(g, 0x717b82, van.mouth + 0.15, -0.346, (a + b) / 2, 0.30, 0.689, b - a)
@@ -42,7 +42,7 @@ function pits(scene) {
   }
   for (const z of depot.docks) {
     box(g, 0x0f1720, mid, -0.72, z, length, 0.06, edge * 2)
-    // Only the ten closed bays have a fixed sill behind the front slot.
+    // Only the closed bays have a fixed sill behind the front slot.
     if (!openBays.includes(z)) {
       const back = closedEnd - closedGap / 2
       box(g, 0x56636c, (back + van.mouth) / 2, -0.09, z, back - van.mouth, 0.18, edge * 2)

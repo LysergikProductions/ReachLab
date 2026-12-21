@@ -11,13 +11,15 @@
 #dispatchButton.allIn {border-color:var(--teal)}
 #dispatchBar {position:absolute;bottom:0;left:0;height:2px;background:var(--teal)}
 #dispatchPanel {position:absolute;left:0;top:calc(100% + 12px);width:342px; padding:15px;
+  max-height:calc(100vh - var(--bar) - 20px);overflow-y:auto;
   background:#101821fa; color:#e4e9f3;box-shadow:0 8px 32px #060c1440;line-height:1.4;
   border:1px solid #404e5c; border-radius:11px; font:500 12px Inter, sans-serif}
 #dispatchPanel p, #dispatchNumbers {margin:0; display:flex; align-items:center; justify-content:space-between; gap:6px}
-#dispatchDocks {display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:3px;margin-bottom:13px;
+#dispatchDocks {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;padding:3px;margin-bottom:12px;
   background:#0a1118;border:1px solid #33424e;border-radius:8px}
-#dispatchDocks button {height:30px;justify-content:space-between;gap:4px;padding-inline:10px;color:#b6c4d2;font-size:12px}
-#dispatchDocks b {font:500 11px var(--mono)}
+#dispatchDocks button {height:41px;flex-direction:column;gap:3px;padding:0;color:#b6c4d2;font-size:11px}
+#dispatchDocks button:focus-visible {outline-offset:0}
+#dispatchDocks b {font:500 10px var(--mono)}
 #dispatchDocks [aria-pressed=true] {background:#214443;color:#a2fff1}
 #dispatchDocks + p {margin-bottom:7px;font-size:14px}
 #dispatchKinds {display:flex;justify-content:space-between;gap:5px;color:#c4d0dd;font-size:11px;margin-top:10px}
@@ -32,15 +34,33 @@
 #dispatchPanel .axis {margin:13px 0 5px;font-size:10px;color:#9eaebe;letter-spacing:.06em}
 #dispatchMap {display:grid; grid-template:repeat(2,22px)/repeat(12,1fr);grid-auto-flow:column;
   gap:3px; padding:5px 5px 5px 1px; border:1px solid #667b8e; border-left:0; border-radius:0 5px 5px 0}
-#dispatchMap span {display:grid;place-items:center;background:#2c435d;color:#d6e8ff;border-radius:3px;font:500 10px var(--mono)}
-#dispatchMap span[data-state=received] {background:#17433f;color:#77ead6}
-#dispatchMap span:is([data-state=lifting],[data-state=moving]) {background:#543f21;color:#ffd087}
+#dispatchPanel [data-state] {display:grid;place-items:center;background:#2c435d;color:#d6e8ff;border-radius:3px;font:500 10px var(--mono)}
+#dispatchPanel [data-state=received] {background:#17433f;color:#77ead6}
+#dispatchPanel :is([data-state=lifting],[data-state=moving]) {background:#543f21;color:#ffd087}
+#dispatchMap button {height:auto;padding:0}
+#dispatchMap button:hover {border-color:#889eae}
+#dispatchMap button[aria-pressed=true] {border-color:#d5fbff;box-shadow:inset 0 -2px #d5fbff}
+#dispatchMap button:focus-visible {outline-offset:0}
+#chepDetails p {font-size:11px;margin:10px 0 5px}
+#chepLevels {display:grid;grid-template-columns:repeat(15,1fr);gap:2px}
+#chepLevels span {height:19px}
+#outboundDeck {display:block;width:100%;height:auto;border:1px solid #667b8e;
+  background:#172531;border-left:0;border-radius:0 5px 5px 0;margin-bottom:14px}
 #dispatchNumbers {margin:10px 0 14px; font-size:11px;color:#c4d0dd}
 #dispatchInside {color:#c3e2ff} #dispatchMoving {color:#ffca77} #dispatchReceived {color:#74ead5}
 #dispatchPanel .receivedTotal {border-top:1px solid #33424e; padding:11px 0 6px; font:500 12px var(--mono)}
 #dispatchPanel #dispatchWeight {color:var(--teal)}
 #dispatchPanel #dispatchInfo {display:block;line-height:1.5}
 body:has(#dispatchPanel:not([hidden])) header {z-index:12}
+@media (max-height:675px), (max-width:375px) {
+  #dispatchPanel {padding:10px}
+  #dispatchPanel .bedMonitor {padding:6px 0;margin:0 0 6px}
+  #dispatchDocks {margin-bottom:8px}
+  #dispatchDocks button {font-size:10px}
+  #dispatchPanel .axis {margin-top:8px}
+  #dispatchNumbers {margin:8px 0}
+  #dispatchPanel .receivedTotal {padding:7px 0}
+}
 @media (max-width:1450px) {
   #dispatch {margin-left:1px}
   #dispatchButton {padding-inline:7px}

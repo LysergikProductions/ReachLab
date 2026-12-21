@@ -14,6 +14,7 @@ import { chargerArt } from './chargerArt.js'
 import { truck as spec, clamp, DEG, rackRuns, rackRows, warehouse } from './spec.js'
 import { face, forkRot } from './inertia.js'
 import { tipLocal, drop, sideBend, shortening, bladeEnd } from './flex.js'
+import { chepStack } from './loadScale.js'
 import { LoadMarker } from './loadMarker.js'
 import { captureContact, drawContact, setMark, station } from './bladeReadout.js'
 const up = new V(0, 1, 0),
@@ -733,8 +734,14 @@ export class View {
     this.looseSteel(s)
     const inspect = this.mode === 'Blades'
     const partial = inspect && !s.load ? s.focusBox : null
-    const drum = (s.load || partial?.p)?.kind === 'drum'
-    this.depot.update(s, drum && this.showLoad ? null : partial)
+    // An empty block pallet's open pockets are its own inspection view.
+    const kind = (s.load || partial?.p)?.kind
+    const exact = kind === 'drum' || kind === 'chep'
+    // Hide only the layers supported by the truck. A lower stack stays
+    // visible after an upper-layer pickup, even within the same lot.
+    const column = kind === 'chep' && partial && !this.showLoad ? chepStack(s) : null
+    const hidden = column ? new Set(column.map(item=>item.box)) : partial
+    this.depot.update(s, exact && this.showLoad ? null : hidden)
     // Choose the active glass before painting this frame's instrument layout.
     this.monitor.place(s)
     this.truck.update(s, gauges)
@@ -743,10 +750,10 @@ export class View {
       surfaceFinish(this)
       updateFinish(this)
     }
-    this.truck.load.visible = !!s.load && (!inspect || (drum && this.showLoad))
+    this.truck.load.visible = !!s.load && (!inspect || (exact && this.showLoad))
     this.truck.pshadow.visible = !inspect && !!s.load
     const cutaway = this.truck.inspection
-    cutaway.visible = inspect && this.showLoad && !drum && !!(s.load || partial)
+    cutaway.visible = inspect && this.showLoad && !exact && !!(s.load || partial)
     if (partial && cutaway.visible) {
       // A partly engaged pallet still has its own world pose, independent
       // of the fork carriage that parents the reusable cutaway.

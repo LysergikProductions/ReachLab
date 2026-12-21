@@ -18,7 +18,7 @@ export const types = {
   ibc: { name: 'Water tote', height: 1.16, kg: 560, y: 0.28 },
   drum: { name: 'Steel drum', height: 0.88, kg: 218, y: 0.44 - palletPocket },
 }
-export const cargoName = (p) => p?.kind === 'salt' ? 'Fine salt' : types[p?.kind]?.name || 'Cartons'
+export const cargoName = (p) => p?.kind === 'chep' ? 'CHEP pallet' : p?.kind === 'salt' ? 'Fine salt' : types[p?.kind]?.name || 'Cartons'
 export function configure(c) {
   if (!Object.hasOwn(tools, c.attachment)) c.attachment = 'forks'
   if (!Object.hasOwn(types, c.kind)) c.kind = 'cartons'

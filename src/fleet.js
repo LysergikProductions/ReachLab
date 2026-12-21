@@ -1,8 +1,9 @@
 import { fragmentRows,advanceFragments } from './fragment.js'
 import { separateBlades } from './separation.js'
-// One live freight inventory, two suspended trailers and a separate powertrain,
+// One live freight inventory, five suspended trailers and a separate powertrain,
 // battery and attachment for every truck. Each unattended chassis can move independently.
 import { pushContacts, advancePush } from './pushback.js'
+import { bedKeys } from './shipment.js'
 import { Sim } from './physics.js'
 import { fixed } from './geometry.js'
 import { massProps, up } from './inertia.js'
@@ -35,11 +36,10 @@ function spare(first, i, ratio) {
   s.trail.length=0
   s.trailTime=-1
   settleStart(s)
-  // Share both beds and all freight. Boarding changes the operator's
+  // Share the beds and all freight. Boarding changes the operator's
   // machine without applying the Trailer starting preset to the spare.
   s.cfg.spawn=cfg.spawn
-  s.dockBed=first.dockBed
-  s.mixedBed=first.mixedBed
+  for(const key of bedKeys)s[key]=first[key]
   s.push=first.push
   s.stock=first.stock
   s.fragments=first.fragments
@@ -64,6 +64,7 @@ export class Fleet {
     const rest=this.units.filter(u=>u!==this.active)
     installBodies(s,rest.map(u=>u.body??=parkBody(u)),this.base)
     s.parkedLots=rest.map(u=>u.sim.load?.lot).filter(Boolean)
+    s.parkedChepLots=rest.map(u=>u.sim.load?.chepId).filter(Boolean)
     s.parkedMixedLots=rest.map(u=>u.sim.load?.mixedLot).filter(Boolean)
     s.parkContact=null
     s.onFoot=!this.active
@@ -164,10 +165,9 @@ export class Fleet {
     this.refresh()
     return true
   }
-  // Cargo, both beds and the plugged-in trucks stay live while walking.
+  // Cargo, the five beds and the plugged-in trucks stay live while walking.
   idle(){
     const s=this.world
-    s.clock+=DT
     this.charge(DT)
     const rows=[]
     if(s.fragments.length)fragmentRows(s,rows,[])
@@ -183,6 +183,9 @@ export class Fleet {
     if(s.fragments.length)advanceFragments(s,rows)
     separateBlades(s,false)
     this.syncParked()
+    // Match Sim.step: wake() uses the start time to apply gravity once
+    // per tick, including the first driving tick after boarding.
+    s.clock+=DT
   }
   board(unit) {
     if(this.active || !this.units.includes(unit) || !this.canBoard(unit)) return null
@@ -203,7 +206,7 @@ export class Fleet {
       unplug(this.chargers[s.chargingBay])
       this.chargeRevision++
     }
-    for(const key of ['clock','revision','motion','push','pushMoving','pushRevision','stock','awake','dockBed','mixedBed','fragments']) s[key]=previous[key]
+    for(const key of ['clock','revision','motion','push','pushMoving','pushRevision','stock','awake',...bedKeys,'fragments']) s[key]=previous[key]
     if(s.focusBox && !s.stock.includes(s.focusBox)) s.focusBox=null
     s.near=null
     s.cfg.assist=previous.cfg.assist

@@ -1,4 +1,4 @@
-import { halfDepth, insertionHalf, entrySkew, pocketTolerance, bearerDrop } from './palletDims.js'
+import { isBlockPallet, halfDepth, insertionHalf, entrySkew, pocketTolerance, bearerDrop } from './palletDims.js'
 // An independent pallet is supported by compressive patches on the two
 // moving, elastic steel surfaces. No prescribed height, yaw or carrying
 // force. Floor, rack, leg, runner and other pallet rows remain in the solve.
@@ -252,7 +252,15 @@ export function results(s, beams, contacts) {
           dominant = c.stock
         }
   if (!dominant || l.force + r.force < 1) {
-    if (prev?.box && (prev.airborne || (prev.liftedEdge && s.act.h >= 0 && prev.box.e[1].y < 0.998))) {
+    // An empty pallet can transfer its whole weight in less than the
+    // 25 ms state debounce. Check for receiving support before calling a
+    // fast set-down a drop or leaving the previous lift latched.
+    if (s.carrying && prev?.box?.p.kind === 'chep' &&
+        (prev.state === 'shared' || (s.act.h < 0 && externalShare(contacts, prev.box.body)))) {
+      s.pickup = null
+      s.carrying = false
+      s.note('Pallet set down')
+    } else if (prev?.box && (prev.airborne || (prev.liftedEdge && s.act.h >= 0 && prev.box.e[1].y < 0.998))) {
       s.pickup = { ...prev, state: 'released', time: s.clock, left: 0, right: 0, box: null }
       s.carrying = false
       s.note('Pallet lost support')
@@ -311,11 +319,18 @@ export function results(s, beams, contacts) {
     s.carrying = false
   }
   if (change && !shared && !s.carrying && !s.tip) {
-    s.note('Picked up ' + mass + ' kg')
+    // The scale resolves the transmitted load through the stack after
+    // this contact pass. A single empty pallet's mass would mislabel it.
+    if (b.p.kind === 'chep') s.pickup.reportLift = true
+    else s.note('Picked up ' + mass + ' kg')
     s.carrying = true
   }
   s.holdTime =
     !shared &&
+    // Empty block pallets are light and often stacked. Their neighbours
+    // change which contacts carry the load, even when the fork speeds
+    // match. Retain the moving body and its support graph on both blades.
+    b.p.kind !== 'chep' &&
     !brokenPair(s.flex) &&
     slip < 0.016 &&
     Math.abs(v.y) < 0.038 &&
@@ -368,7 +383,7 @@ export function stable(s, p, margin = 0) {
     a.y > 0 &&
     a.ratio <= s.cfg.forkMu - margin &&
     Math.abs(a.x) <= B + (s.flex.extended ? sleeve.width : T.forkWidth) / 2 - margin &&
-    a.u <= (s.flex.extended || p.kind === 'salt' ? Math.min(s.flex.length, p.dz + 2 * insertionHalf(p)) : L) - margin &&
+    a.u <= (s.flex.extended || isBlockPallet(p) ? Math.min(s.flex.length, p.dz + 2 * insertionHalf(p)) : L) - margin &&
     a.u >= Math.max(0, p.dz) + margin
   )
 }

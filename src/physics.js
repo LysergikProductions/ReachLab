@@ -8,9 +8,9 @@ import {initPush, truckCart, pushContacts, advancePush} from './pushback.js'
 import { configureTurnBands, resetTurnLimit, stepTurnLimit, governGroundSpeed } from './dockSpeed.js'
 import { resetDriveRpm, sampleDriveRpm, steeringRate, baseRate } from './steeringRate.js'
 import { keyboardStep, rampSeconds } from './steeringKeys.js'
-import { configureDocks, configureTrailer, saltFreight, mixedFreight, mixedVan, laneZ, van } from './shipment.js'
+import { configureDocks, configureTrailer, vans, inboundFreight, laneZ, van } from './shipment.js'
 import { createBed } from './suspension.js'
-import { floorHeight, floorTerrain, floorVelocity, wheelTerrain, joint } from './dockSurface.js'
+import { floorHeight, floorTerrain, floorVelocity, wheelTerrain, joint, bedAt } from './dockSurface.js'
 import { stepDocks } from './dockStep.js'
 import { trailerWorld } from './trailerWorld.js'
 import { halfDepth, halfWidth, insertionHalf } from './palletDims.js'
@@ -52,7 +52,7 @@ import {
   steerDelay,
 } from './spec.js'
 import { carriageVelocity, mastOmega, dockPivot, massProps, rotateTensor, up, right, forward, face, loadBase, loadRot, forkRot } from './inertia.js'
-import { solvePair, truckStock, stockContacts, syncBedCargo, wake } from './stock.js'
+import { prepareStacks, finishStacks, solvePair, truckStock, stockContacts, syncBedCargo, wake } from './stock.js'
 import {
   nearby,
   truckBoxes,
@@ -63,7 +63,7 @@ import {
   intrudes,
   overlap,
   floorPoints, floorCeiling,
-  inPocket,
+  inPocket, chepPocket,
   stockShapes,
   palletBox,
   poseStock,
@@ -166,8 +166,8 @@ export class Sim {
     // reach truck in bay 01 for a rear lift. All spares keep their bays.
     const loc = this.dock && cfg.spawn === 'endLift'
       ? [stalls[0].x,positions.charging[1],0] : positions[cfg.spawn]
-    this.dockBed = createBed(cfg)
-    this.mixedBed = createBed(cfg, mixedVan)
+    const manifests = vans.map(v=>inboundFreight(cfg,v))
+    for (const [i,v] of vans.entries()) this[v.bedKey] = createBed(cfg,v,manifests[i])
     this.o = new V(loc[0], floorHeight(this, loc[0], loc[1]), loc[1])
     if (trailer) this.o.z = laneZ(cfg.lane === 'right')
     if (this.dock && cfg.spawn === 'rack') this.o.z -= 0.063
@@ -215,14 +215,12 @@ export class Sim {
     this.hAccel = 0
     this.stock = depot.pallets.map((p, i) => palletBox(rackFreight(p, i)))
     initPush(this)
-    this.fixed = trailerWorld(this.dockBed, this.mixedBed)
-    for (const p of mixedFreight(cfg)) this.stock.push(palletBox(p))
-    for (const p of saltFreight(cfg)) this.stock.push(palletBox(p))
+    this.fixed = trailerWorld(...vans.map(v=>this[v.bedKey]))
+    for (const items of manifests.reverse()) for (const p of items) this.stock.push(palletBox(p))
     this.revision = 0
     this.motion = 0
     this.awake = new Set()
-    syncBedCargo(this)
-    syncBedCargo(this, undefined, this.mixedBed)
+    for (const v of vans) syncBedCargo(this, undefined, this[v.bedKey])
     this.pushAt = -Infinity
     this.pushText = ''
     this.pushN = this.pushSpeed = this.pushMass = 0
@@ -499,7 +497,8 @@ export class Sim {
     if (this.tip) return
     for (const b of things) {
       if (!b.p || b.p.kind === 'drum' || b.e[1].y < 0.8) continue
-      const r = inPocket(this, b.p)
+      const r = b.p.kind === 'chep' ? chepPocket(this,b) : inPocket(this, b.p)
+      if (!r) continue
       if (
         r.dz > this.flex.length + 0.283 ||
         r.dz < -0.16 ||
@@ -917,6 +916,7 @@ export class Sim {
   // Separate the hot iteration from contact generation. Keep the original
   // reverse/forward traversal, friction-circle projection and pass count.
   solveContacts(contacts, passes) {
+    if (contacts.stackRows) prepareStacks(contacts)
     for (let iter = 0; iter < passes; iter++) {
       const inc = (iter & 1) ? 1 : -1
       for (let k = inc === 1 ? 0 : contacts.length - 1; k >= 0 && k < contacts.length; k += inc) {
@@ -934,6 +934,7 @@ export class Sim {
         else this.solve(a.longitudinal, -avail, avail)
       }
     }
+    if (contacts.stackRows && finishStacks(contacts)) this.solveContacts(contacts, passes)
   }
   step(u = {}) {
     // Space represents taking the foot OFF the pedal. The horn is
@@ -1173,7 +1174,7 @@ export class Sim {
           for (const hp of beamFace ? manifold(a,b,hit,padding) : [hit]) {
             let v = spin ? dv.clone().add(cross(hinge, hp.point.clone().sub(a.o))) : dv
             if (b.sprung) {
-              const bed = b.bedCentre === mixedVan.centre ? this.mixedBed : this.dockBed
+              const bed = bedAt(this,b.bedCentre) ?? this.dockBed
               v = v.clone()
               v.y -= bed.vy + bed.slopeV * (hp.point.x - van.mouth)
               if (b.kind !== 'header') v.x += bed.slopeV * (hp.point.y - bed.y)
@@ -1185,7 +1186,7 @@ export class Sim {
             if (b.sprung) { c.bedX = hp.point.x; c.bedZ = b.bedCentre ?? hp.point.z }
             c.kind = a.kind
             c.side = a.forkSide
-            c.steel = b.kind === 'pushback beam' || b.kind === 'frame' || b.kind === 'shelf' || b.kind === 'post' || b.kind === 'door'
+            c.steel = b.kind === 'pushback beam' || b.kind === 'frame' || b.kind === 'shelf' || b.kind === 'post' || b.kind === 'door' || b.kind === 'compactor'
             if (under || support) {
               if (support) c.gripSeat = true
               else c.under = true
@@ -1201,7 +1202,7 @@ export class Sim {
             upright:'Upright', brace:'Brace', guard:'Guard',
             stock: b.p?.kind === 'drum' ? 'Drum' : 'Pallet',
             wall: 'Wall',
-            door: 'Dock', jamb:'Dock', lintel:'Dock', 'charger rack':'Charger', 'charger sign':'Charger', 'parked truck':'Parked truck', 'end guard':'Guard',
+            compactor:'Compactor', door: 'Dock', jamb:'Dock', lintel:'Dock', 'charger rack':'Charger', 'charger sign':'Charger', 'parked truck':'Parked truck', 'end guard':'Guard',
             shelf: 'Beam',
             post: 'Bollard',
             frame: 'Upright',

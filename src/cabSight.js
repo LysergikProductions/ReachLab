@@ -8,7 +8,7 @@ import { tipLocal, toe } from './flex.js'
 import { sleeve } from './sleeves.js'
 import { clamp } from './spec.js'
 import { forkRot, face, loadBase, loadRot, up } from './inertia.js'
-import { blockX, halfDepth, halfWidth } from './palletDims.js'
+import { isBlockPallet, blockX, halfDepth, halfWidth } from './palletDims.js'
 function sightTargets(t) {
   if (t.flex.clamp || t.jaws) return null
   let A = t.load ? null : t.pickup?.box,
@@ -30,7 +30,7 @@ function sightTargets(t) {
     c = r ? halfDepth(e) : halfWidth(e),
     h = r ? halfWidth(e) : halfDepth(e)
   ;(i.addScaledVector(a, a.z > 0 ? -h : h), l.x < 0 && l.negate())
-  let d = e.kind === 'salt' ? blockX / 2 : 0.055,
+  let d = isBlockPallet(e) ? blockX / 2 : 0.055,
     u = r ? (2 * c) / 3 : c - d,
     f = r ? c / 3 : 0.8 * d
   return { kind: 'pallet', points: [-c, -u, -f, 0, f, u, c].map((m) => i.clone().addScaledVector(l, m)) }

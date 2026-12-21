@@ -24,7 +24,7 @@ for (const rate of [60, 120, 240]) {
   test('Dock 09 · fill both positions, withdraw, retrieve and let the loaded cart return at ' + rate + ' TPS', () => {
     setPhysicsRate(rate)
     const s = new Sim({ spawn: 'pushback', truck: '7500', mass: 1100, height: 3.635,
-      extension: truck.reach, tilt: 1.6, deadman: 'immediate', snow: true })
+      extension: truck.reach, tilt: 1.4, deadman: 'immediate', snow: true })
     settleStart(s)
     const i = lanes.findIndex(l => l.label === '09-1-C'), lane = lanes[i], cart = s.push[i]
     const rear = s.stock.find(b => b.p.uid === 'dock-' + i)
@@ -76,7 +76,9 @@ for (const rate of [60, 120, 240]) {
     // Re-enter, lift above the front lips and back away. The returning
     // cart must bring the original load with it without replacing either.
     run(2.8, {extend:1}, () => s.reach > .575)
-    run(3, {drive:.24}, () => inPocket(s,placed.p).insertion > .93)
+    // Allow the reach truck to cross the deployed leveler's hinge.
+    // The insertion depth and all four seating tolerances stay unchanged.
+    run(4, {drive:.24}, () => inPocket(s,placed.p).insertion > .93)
     brake(.7)
     assert.ok(inPocket(s, placed.p).insertion > .92)
     run(2.5, {lift:1, fine:true}, () => s.h > 3.59)

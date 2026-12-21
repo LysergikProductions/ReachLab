@@ -19,6 +19,14 @@ export function resetScale(s) {
   s.stackBox = null
 }
 
+// A column can be split or rest partly on the floor. Count only pallets
+// actually transmitting weight to the carriage, regardless of their lot.
+export function chepStack(s) {
+  if (s?.pickup?.box?.p.kind !== 'chep' || !(s.borne?.length > 1)) return null
+  const pallets = s.borne.filter(part => part.box.p.kind === 'chep' && part.lift > 1e-6)
+  return pallets.length > 1 ? pallets : null
+}
+
 // Signed impulse on side A, including both tangents. The truck is side A
 // for a truck/stock pair. Stock/stock rows contain no truck reaction.
 export function vertical(c) {
@@ -193,6 +201,15 @@ export function stepScale(s, contacts, old = null) {
   s.borne = graph ? supportPaths(s, contacts) : null
   s.supportedKg = s.borne ? s.borne.reduce((sum, part) => sum + part.lift, 0) :
     primary ? s.pickup.mass * (1 - s.bearingShare) : 0
+  // Follow solved support paths, never the number of pallets originally
+  // assigned to the column. A middle lift may leave part of it behind.
+  if (!s.jaws) {
+    s.stackKg = 0
+    if (primary?.p.kind === 'chep') {
+      for (const item of s.borne || []) if (item.box !== primary) s.stackKg += item.lift
+      if (s.pickup.reportLift) s.note('Picked up ' + Math.round(s.supportedKg) + ' kg')
+    }
+  }
   // Tare excludes all steel. Equivalent kg is the current transmitted
   // vertical force divided by standard gravity, never a timer or label.
   s.netN = Math.max(0, gravityN - impulse / DT)

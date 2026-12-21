@@ -1,14 +1,15 @@
 // Keep the unmodified depot for static design checks. Every run has the
-// same two openings, with an isolated set of sprung boxes per prediction.
+// same five openings, with an isolated set of sprung boxes per prediction.
 import { Vector3, Quaternion } from 'three'
 import { fixed, obb } from './geometry.js'
+import { compactor, addCompactor } from './compactor.js'
 import { warehouse } from './spec.js'
-import { van, mixedVan } from './shipment.js'
+import { van, vans as bays } from './shipment.js'
 const q=new Quaternion()
-const bays=[van,mixedVan]
 let cached, movingCount
 function template() {
   const out=fixed.filter(b=>!(b.kind==='wall' && b.o.x < warehouse.west) &&
+    !(b.kind==='door' && b.o.z===compactor.centre) &&
     !(['door','lintel'].includes(b.kind) && bays.some(v=>v.centre===b.o.z)))
   const add=(kind,x,y,z,w,height,d)=>out.push(obb(new Vector3(x,y,z),q,w,height,d,kind))
   const wall=(a,b)=>add('wall',van.mouth-.15,6.15,(a+b)/2,.3,12.3,b-a)
@@ -18,6 +19,7 @@ function template() {
     edge=v.centre+v.opening/2
   }
   wall(edge,warehouse.south)
+  addCompactor(out,obb)
   const start=out.length
   for(const {mouth,centre:z,opening,inside,length,ceiling:h} of bays.slice().reverse()){
     const first=out.length
@@ -32,9 +34,9 @@ function template() {
   return out
 }
 
-export function trailerWorld(bed,mixedBed) {
+export function trailerWorld(...beds) {
   const base=cached??=template()
-  if(!bed && !mixedBed)return base
+  if(!beds.length)return base
   const list=base.slice()
   for(let i=list.length-movingCount;i<list.length;i++){
     const b=base[i]
@@ -42,8 +44,7 @@ export function trailerWorld(bed,mixedBed) {
     live.sprung=true
     live.bedCentre=b.bedCentre
   }
-  if(bed)positionVan(list,bed)
-  if(mixedBed)positionVan(list,mixedBed)
+  for(const bed of beds)if(bed)positionVan(list,bed)
   return list
 }
 

@@ -66,7 +66,7 @@ test('Warehouse staging holds the whole shipment. The count reverses on re-lift 
   assert.equal(receipt(s).received,23)
 })
 
-test('All starts log both shipments, both beds, rate, contact, plasticity and fracture channels',()=>{
+test('All starts log three shipments, all beds, rate, contact, plasticity and fracture channels',()=>{
   const s=scene({palletKg:40,trailerHeight:-75,suspension:true,dockJoints:false})
   s.step({})
   const row=runSample(s,{})
@@ -84,12 +84,16 @@ test('All starts log both shipments, both beds, rate, contact, plasticity and fr
       else assert.ok(Number.isFinite(data[i]),keys[i])
     }
   }
-  verify(row,238)
+  verify(row,262)
   assert.equal(row[header.indexOf('physics_tps')],240)
   assert.equal(header.length,row.length)
   assert.equal(row[header.indexOf('pallets_in_trailer')],24)
   assert.equal(row[header.indexOf('shipment_gross_kg')],29856)
   const byName = name => row[header.indexOf(name)]
+  assert.equal(byName('chep_pallets_in_trailer'),360)
+  assert.equal(byName('dock_07_pallets'),0)
+  assert.equal(byName('dock_09_cargo_N'),0)
+  assert.ok(Math.abs(byName('dock_11_cargo_N')-10440*G)<1e-6)
   assert.equal(byName('suspension_enabled'),1)
   assert.equal(byName('dock_joints_enabled'),0)
   assert.equal(byName('trailer_set_mm'),-75)
@@ -107,7 +111,7 @@ test('All starts log both shipments, both beds, rate, contact, plasticity and fr
   const dock=new Sim({spawn:'dock'})
   dock.step({})
   const other=runSample(dock,{})
-  verify(other,238)
+  verify(other,262)
   assert.equal(other[header.indexOf('pallets_in_trailer')],24)
   assert.equal(other[header.indexOf('mixed_pallets_in_trailer')],24)
   assert.equal(other[header.indexOf('mixed_shipment_gross_kg')],mixedManifest().total)

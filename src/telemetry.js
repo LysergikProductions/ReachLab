@@ -1,4 +1,4 @@
-import { manifest, mixedManifest, mixedVan, receipt } from './shipment.js'
+import { manifest, mixedManifest, mixedVan, receipt, chepVan, empty7, empty9, aboard } from './shipment.js'
 import { mastExtension } from './mast.js'
 import { driveIndex } from './wheels.js'
 import { G, DEG, DT, payloadKg } from './spec.js'
@@ -351,7 +351,10 @@ const shippingColumns=['salt_pallet_kg','salt_bag_g','salt_wrap_kg','unit_gross_
   'trailer_pitch_deg','trailer_truck_N','trailer_cargo_N',
   'mixed_shipment_gross_kg','mixed_pallets_in_trailer','mixed_pallets_in_transit','mixed_pallets_received',
   'mixed_received_gross_kg','mixed_active_lot','mixed_trailer_door_mm','mixed_trailer_nose_mm',
-  'mixed_trailer_pitch_deg','mixed_trailer_truck_N','mixed_trailer_cargo_N']
+  'mixed_trailer_pitch_deg','mixed_trailer_truck_N','mixed_trailer_cargo_N',
+  'chep_pallets_in_trailer','chep_pallets_in_transit','chep_pallets_received','chep_received_kg','chep_active_id',
+  ...['07','09'].flatMap(id=>['pallets','gross_kg'].map(k=>'dock_'+id+'_'+k)),
+  ...['07','09','11'].flatMap(id=>['door_mm','nose_mm','pitch_deg','truck_N','cargo_N'].map(k=>'dock_'+id+'_'+k))]
 const engineeringColumns = ['physics_tps','usb_input','mast_right_mm','mast_aft_mm','baseleg_left_N',
   'baseleg_right_N','baseleg_strikes','last_baseleg_impact_mps','valve_rise_ms','valve_priming',
   ...['left','right'].flatMap(side=>['right_N','up_N','aft_N','right_mm','up_mm','aft_mm']
@@ -379,6 +382,14 @@ export function runSample(s, u, preview, win) {
     const mixed=receipt(s,mixedVan), b=s.mixedBed
     row.push(mixedKg,mixed.inside,mixed.moving,mixed.received,mixed.gross,mixed.active||undefined,
       b.y*1000,b.frontY*1000,Math.atan(b.slope)/DEG,b.truckN,b.cargoN)
+    const wood=receipt(s,chepVan)
+    row.push(wood.inside,wood.moving,wood.received,wood.gross,wood.active||undefined)
+    for(const bay of [empty7,empty9]){
+      const freight=aboard(s,bay)
+      row.push(freight.count,freight.total)
+    }
+    for(const d of [s.empty7Bed,s.empty9Bed,s.chepBed])
+      row.push(d.y*1000,d.frontY*1000,Math.atan(d.slope)/DEG,d.truckN,d.cargoN)
   }
   row.push(Math.round(1/DT),+!!u.usb,1000*s.mastDX,1000*s.mastDZ,s.legLeftN,
     s.legRightN,s.legHitCount,s.legImpactSpeed,1000*s.spool,s.priming)
@@ -422,7 +433,7 @@ export function save(data, cfg) {
   const a = document.createElement('a')
   a.href = URL.createObjectURL(new Blob([csv(data)], { type: 'text/csv;charset=utf-8;' }))
   a.download =
-    'ReachLab-2.8.1-' + Math.round(1/DT) + 'TPS-' +
+    'ReachLab-2.8.2-' + Math.round(1/DT) + 'TPS-' +
     cfg.spawn +
     '-' +
     (cfg.spawn==='trailer' ? manifest(cfg).total : cfg.mass) +

@@ -3,7 +3,7 @@
 // Spring rates, support stations, tare distribution and damping are estimates.
 // No axle levelling, deck flex, longitudinal creep or side-to-side roll.
 import { DT, G, clamp } from './spec.js'
-import { saltFreight, mixedFreight, van, mixedVan } from './shipment.js'
+import { inboundFreight, van } from './shipment.js'
 import { vertical } from './loadScale.js'
 import { bedShare, joint } from './dockSurface.js'
 
@@ -19,12 +19,11 @@ const bareRR = 7400 * ((1 - mean) ** 2 + variance)
 const bareFF = 7400 * (mean ** 2 + variance)
 const bareRF = 7400 * (mean * (1 - mean) - variance)
 
-export function createBed(cfg, model = van) {
+export function createBed(cfg, model = van, freight = inboundFreight(cfg,model)) {
   const y = (cfg.trailerHeight ?? 0) / 1000
-  // Configured height is the even, fully laden datum. Preload includes the
+  // Configured height is the level start datum, including an empty van. Preload includes the
   // tare implicitly and follows this manifest's actual package weights.
   let referenceN = 0, referenceFrontN = 0
-  const freight = model.centre === mixedVan.centre ? mixedFreight(cfg) : saltFreight(cfg)
   for (const p of freight) {
     referenceN += p.mass * G
     referenceFrontN += p.mass * G * lever(p.x)
@@ -39,11 +38,11 @@ export function createBed(cfg, model = van) {
 // Called once after the contact solve, before any cargo is put to sleep.
 // Sum force and moment together, including the share transmitted through
 // the hinged plate at its bearing on the trailer. No per-tick allocations.
-export function stepBed(s, contacts, b = s.dockBed) {
+export function stepBed(s, contacts, b = s.dockBed, cargoBoxes = s.stock) {
   let cargo = 0, truck = 0, front = 0
   let rr = bareRR, rf = bareRF, ff = bareFF
   let activeRR = 0, activeRF = 0, activeFF = 0
-  for (const box of s.stock) {
+  for (const box of cargoBoxes) {
     const x = box.o.x
     // Loads parked on the overhead racks above the plate do not load the bed.
     if (x >= joint.hinge || (x > van.mouth && box.p.y > .5)) continue

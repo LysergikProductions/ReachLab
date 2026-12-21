@@ -6,20 +6,28 @@
 
 Every run begins in the chosen truck. Twelve numbered doors face a wide receiving floor. Aisles **A through O** run 58 m from end to end, with a 5.8 m cross aisle halfway along. Each side has 18 bays with two pallet positions across. Four beam heights plus the floor give 5,400 nominal positions. The top beams are 6.88 m above the floor.
 
-### Unload the two trailers
+### Load and unload five trailers
 
-Both trailers are at the dock in every run. Press **F2** to find them. You can start in any truck, step off with **Tab**, and board a 4250 to unload. Keep the carriage low enough to clear the beam. Even with the carriage lowered, the 7500 mast cannot pass underneath.
+All five trailers are at the dock in every run. Press **F2** to find them. You can start in any truck, step off with **Tab**, and board a 4250 to work the trailers. Keep the carriage low enough to clear the beam. Even with the carriage lowered, the 7500 mast cannot pass underneath.
 
 | Door | Freight | Pallets | Starting gross mass |
 | --- | --- | ---: | ---: |
 | 02 | Fine salt, 60 bags of 20 kg per pallet | 24 | 29,592 kg with the default packaging |
 | 05 | Six pallets each of water totes, drum pairs, cartons and timber crates | 24 | 21,060 kg |
+| 07 and 09 | Empty outbound trailers | 0 each | 0 kg each |
+| 11 | 24 stacks of 15 individual blue CHEP pallets | 360 | 10,440 kg |
 
-The **Trailer** start selects the 4250 and lines up the empty forks with the selected lane at Dock 02. The ordinary **Dock** start keeps your chosen truck and faces the centre of the door. The other ten shutters stay closed.
+The **Trailer** start selects the 4250 and lines up the empty forks with the selected lane at Dock 02. The ordinary **Dock** start keeps your chosen truck and faces the centre of the door. Six shutters stay closed. The trash compactor occupies Dock 12.
 
 Click the receiving counter next to the ReachLab logo and choose a door to see the pallet positions, live suspension loads and bed heights. Hover over a tile at Dock 05 for its weight and, for a tote, its fill level. Each trailer moves independently when a truck crosses its plate or a pallet leaves the floor.
 
-Stage a pallet upright on the receiving floor, clear of the plate, and withdraw the forks. The counter updates when the pallet settles. Lifting it again for putaway temporarily moves it back into transit. Returning it to the trailer reverses the count. Changing trucks preserves the freight and both trailers. Restarting or applying a new Setup resets the warehouse.
+At **Dock 11**, pick up a whole stack from the bottom or use a higher opening. For example, entering the sixth pallet from the floor picks up ten pallets weighing 290 kg if all ten stay together. The load marker follows their combined centre of gravity. Pin a single pallet in Inspect to follow it separately. Quick changes of speed or an off-centre pickup can shift or topple the stack.
+
+Select **11 CHEP** and click a stack. The grid counts pallets still inside at each original position. The row below it tracks the layers from bottom to top. For **07 Out** and **09 Out**, the deck plan shows cargo positions and total mass after the load clears the forks.
+
+**Dock 12** has guard rails and a raised hopper with a solid floor and backstop. Its press stays on standby. Items placed inside remain in the simulation.
+
+Stage a pallet upright on the receiving floor, clear of the plate, and withdraw the forks. The counter updates when the pallet settles. Lifting it again for putaway temporarily moves it back into transit. Returning it to the trailer reverses the count. Changing trucks preserves the freight and all five trailers. Restarting or applying a new Setup resets the warehouse.
 
 ### Change cabs
 
@@ -103,7 +111,7 @@ A crack or break stays with that truck through **Tab** and **F8**. Press **Backs
 
 Open **O → Pushback → Start run** for the 7500 at **09-1-C**. The lane label gives the door, level and left, centre or right position seen from receiving. **F4** toggles a side view of the closest lane at fork height. **2** shows the whole truck and **4** puts the camera at the forks.
 
-1. **Follow the first load.** The 900 kg pallet sits on a cart with a small centre lip at the aisle end. Move your 1,100 kg pallet forward to push the first load uphill. In this preset, the forks start extended with 1.6° of upward tilt.
+1. **Follow the first load.** The 900 kg pallet sits on a cart with a small centre lip at the aisle end. Move your 1,100 kg pallet forward to push the first load uphill. In this preset, the forks start extended with 1.4° of upward tilt to account for the deployed plate at Dock 09.
 2. **Watch Travel.** In the default keyboard setup, hold **Shift + W** and brake with **Space** at about 790 mm. Let the cart coast and settle. Use progressively shorter taps of **Shift + W** until travel settles near 1,200 mm. The cart has 1,208 mm of travel. Striking the rear stop can move the load relative to the cart.
 3. **Seat the second pallet.** Use **Shift + ↓** to lower to about 3.45 m on the lift display. The front pallet rests on the two fixed rails. Its aisle edge must clear both short stops. Check the load reading before retracting with **Q**. Back clear with **Shift + S**.
 4. **Retrieve the front pallet.** Extend with **E**, re-enter the pockets and lift just clear of both stops. In this exercise the indicated lift height is about 3.59 m. Back away slowly. Watch the rear pallet follow on its original cart until the buffers catch it.

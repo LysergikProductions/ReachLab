@@ -4,15 +4,16 @@ import { palletPocket, clamp } from './spec.js'
 import { up, face, forkRot, loadCentre, loadRot, loadBase } from './inertia.js'
 import { fixed, truckBoxes } from './geometry.js'
 import { cargoName } from './freight.js'
+import { chepStack } from './loadScale.js'
 import { CAPACITY } from './liquid.js'
 
 const gold = '#ffcb78'
 const kg = new Intl.NumberFormat('en-CA', { maximumFractionDigits: 1 })
 const uid = (p) => p.uid ?? p
 
-// For a shared or dropped load use the whole free body, including the portion
-// supported by the floor. The truck diagram separately shows supported mass.
-export function cargoPose(s, b) {
+// A pin always inspects the individual item. Automatic focus on a lifted
+// column instead tracks its supported centre as pallets move or come off.
+export function cargoPose(s, b, pinned = false) {
   const p = b ? b.p : s.load
   const q = b ? b.q : s.q.clone().multiply(loadRot(s))
   const base = b ? new V(p.x, p.y, p.z) : s.world(loadBase(s))
@@ -22,6 +23,17 @@ export function cargoPose(s, b) {
       ? b.body.com.clone()
       : new V(p.lateral, p.cargoY + palletPocket, halfDepth(p) - p.depth).applyQuaternion(q).add(base)
   const normal = up.clone().applyQuaternion(q)
+  const stack = !pinned && b && s?.pickup?.box === b ? chepStack(s) : null
+  let mass = p.mass
+  if (stack) {
+    mass = 0
+    centre.set(0, 0, 0)
+    for (const { box, lift } of stack) {
+      centre.addScaledVector(box.body.com, lift)
+      mass += lift
+    }
+    centre.divideScalar(mass)
+  }
   // Intersect world vertical with this load's own base plane. A fallen
   // pallet's plane can be near vertical, where this cue loses its meaning.
   const height = centre.clone().sub(base).dot(normal)
@@ -31,7 +43,7 @@ export function cargoPose(s, b) {
   const rpm = b && p.kind === 'drum' && Math.abs(normal.y) < 0.5
     ? Math.abs(b.body?.omega.dot(normal) ?? 0) * 30 / Math.PI
     : null
-  return { p, centre, base, foot, height, normal, rpm }
+  return { p, centre, base, foot, height, normal, rpm, mass, count: stack?.length ?? 1 }
 }
 
 // Score nearby bases in the fork frame. The fork contact solver gets first
@@ -139,7 +151,7 @@ function line(g) {
   g.stroke()
 }
 
-function card(g, box, dot, { p, height, rpm }, pinned) {
+function card(g, box, dot, { p, height, rpm, mass, count }, pinned) {
   const { left, top, right, bottom } = box
   const edge = clamp(dot[0], left, right)
   const y = clamp(dot[1], top + 10, bottom - 10)
@@ -167,17 +179,18 @@ function card(g, box, dot, { p, height, rpm }, pinned) {
     g.lineTo(left + 11, top + 20)
     g.fill()
   }
-  g.fillText('Item CoG', left + (pinned ? 24 : 11), top + 19)
+  g.fillText(count > 1 ? 'Stack CoG' : 'Item CoG', left + (pinned ? 24 : 11), top + 19)
   g.fillStyle = '#ffffff'
   g.textAlign = 'right'
   g.font = '500 12px Plex,monospace'
-  g.fillText(kg.format(p.mass) + ' kg', right - 11, top + 19)
+  g.fillText(kg.format(mass) + ' kg', right - 11, top + 19)
   g.fillStyle = '#d4dce6'
   g.textAlign = 'left'
   g.font = '500 11px Inter,Arial'
   const water = p.kind === 'ibc'
   g.fillText(
-    water ? 'IBC · ' + kg.format((CAPACITY * p.fill) / 100) + ' L' : p.kind==='salt' ? 'Salt · '+String(p.lot).padStart(2,'0') : cargoName(p),
+    count > 1 ? count + ' CHEP pallets' :
+      water ? 'IBC · ' + kg.format((CAPACITY * p.fill) / 100) + ' L' : p.kind==='salt' ? 'Salt · '+String(p.lot).padStart(2,'0') : cargoName(p),
     left + 11,
     bottom - 10,
   )
@@ -248,7 +261,7 @@ export class LoadMarker {
     }
     if (!b && !s.load) b = nearestStock(s, this.previous)
     if (!b && !s.load) return
-    const pose = cargoPose(s, b)
+    const pose = cargoPose(s, b, this.pin !== null)
     if (this.pin === null) this.previous = uid(pose.p)
     const dot = view.project(pose.centre)
     if (!dot || dot[0] < 0 || dot[0] > view.w || dot[1] < 0 || dot[1] > view.h) return

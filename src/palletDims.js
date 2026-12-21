@@ -7,10 +7,12 @@ export const sole = 0.021, bearerThickness = 0.016
 
 // Stock origin is the centre of its base. Cargo depth references the
 // pallet's initial 40-inch face, even if the truck enters from the side.
-export const halfDepth = p => p?.kind === 'salt' ? 0.6096 : 0.6
-export const halfWidth = p => p?.kind === 'salt' ? 0.508 : 0.5
+// Loose blue pallets and loaded salt pallets share the same timber frame.
+export const isBlockPallet = p => p?.kind === 'salt' || p?.kind === 'chep'
+export const halfDepth = p => isBlockPallet(p) ? 0.6096 : 0.6
+export const halfWidth = p => isBlockPallet(p) ? 0.508 : 0.5
 export const sideEntry = (p, az = p?.az || 0) =>
-  p?.kind === 'salt' && Math.abs(Math.sin(az)) > Math.SQRT1_2
+  isBlockPallet(p) && Math.abs(Math.sin(az)) > Math.SQRT1_2
 export const insertionHalf = (p, az = p?.az || 0) => sideEntry(p, az) ? halfWidth(p) : halfDepth(p)
 export const entrySkew = (p, az) => Math.abs(sideEntry(p, az) ? Math.cos(az) : Math.sin(az))
 // A side pickup acts on the lower faces of the three deck bearers.
@@ -19,6 +21,6 @@ export const bearerDrop = p => sideEntry(p) ? bearerThickness : 0
 // Channel from the centre block to the outer block minus half the
 // fork width. Allow 2 mm of clearance for the collapsed support solution.
 export function pocketTolerance(p, az, bladeWidth) {
-  if (p.kind !== 'salt') return 0.066
+  if (!isBlockPallet(p)) return 0.066
   return (sideEntry(p, az) ? 0.6096 - blockZ : 0.508 - blockX) - T.forkOffset - bladeWidth / 2 - 0.002
 }

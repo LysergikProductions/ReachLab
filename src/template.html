@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Reach Lab 2.8.1 • ReachWorks 7500 &amp; 4250</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Reach Lab 2.8.2 • ReachWorks 7500 &amp; 4250</title>
 <style>/*CSS*/</style></head>
 <body>
 <section id="boot" role="status" aria-live="polite">
- <div><b>REACH<span>LAB</span> <small>2.8.1</small></b>
+ <div><b>REACH<span>LAB</span> <small>2.8.2</small></b>
  <h1 id="bootStep">Opening the simulator…</h1>
  <p id="bootHelp">If this screen stays here, download the HTML file and open it in desktop Chrome or Edge.</p>
  <noscript>JavaScript is disabled in this window.</noscript>
@@ -14,26 +14,34 @@
  <div class="brand"><svg width="34" height="34" viewBox="0 0 36 36" fill="none"><path fill="#fa4841" d="M0 0H36V36H0Z" rx="6"/><path fill="white" d="M8 7h13a6 6 0 0 1 0 12h-1l9 10h-6l-9-10H8v-4h13a2 2 0 0 0 0-4H8z"/><path fill="white" d="M8 22h4v7H8z"/></svg><strong>REACH<span>LAB</span></strong></div>
  <i class="sep"></i><div class="model"><b id="modelTitle">ReachWorks 4250-C40TT</b><small id="modelSub">Dockstocker <span> / </span> 36 V</small></div>
  <div id="dispatch" hidden>
-   <button id="dispatchButton" title="Receiving · Dock 02 fine salt and Dock 05 mixed freight · View both loads and bed heights" aria-expanded="false" aria-controls="dispatchPanel">
+   <button id="dispatchButton" title="Five trailers · View manifests, deck loads and bed heights" aria-label="View trailer loads at docks 02, 05, 07, 09 and 11" aria-expanded="false" aria-controls="dispatchPanel">
     <svg viewBox="0 0 32 22" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.55" fill="none" aria-hidden="true"><path d="M1.5 2h29v13h-29z M5 15v5m-2 0h4m6-5v2h3m11 0h3m-17-12v7M7 5v7M19 5v7M25 5v7"/><circle cx="19" cy="18" r="2.4"/><circle cx="25" cy="18" r="2.4"/></svg>
     <span class="dispatchDock">
      <span><span id="dispatchStatus">02 Salt</span><b id="dispatchCount">0 / 24</b></span>
-     <span id="dispatchOther"><span id="dispatchOtherDock">05 Mixed</span><b id="dispatchOtherCount">0 / 24</b></span>
+     <span id="dispatchOther">Inbound<b id="dispatchOtherCount">0 / 408</b></span>
      <span id="dispatchHeight" hidden>Bed <span id="doorHeight"></span></span>
     </span><i id="dispatchBar"></i>
    </button>
-   <section id="dispatchPanel" hidden aria-label="Trailer receiving progress">
+   <section id="dispatchPanel" hidden aria-label="Trailers and cargo">
     <div id="dispatchDocks" role="group" aria-label="Select a trailer">
-     <button type="button" aria-pressed="true">Dock 02 <b>0 / 24</b></button>
-     <button type="button" aria-pressed="false">Dock 05 <b>0 / 24</b></button>
+     <button type="button" data-door="2" aria-pressed="true"><span>02 Salt</span><b>0/24</b></button>
+     <button type="button" data-door="5" aria-pressed="false"><span>05 Mixed</span><b>0/24</b></button>
+     <button type="button" data-door="7" aria-pressed="false"><span>07 Out</span><b>Empty</b></button>
+     <button type="button" data-door="9" aria-pressed="false"><span>09 Out</span><b>Empty</b></button>
+     <button type="button" data-door="11" aria-pressed="false"><span>11 CHEP</span><b>0/360</b></button>
     </div>
     <p><b id="dispatchName"></b><em id="dispatchTotal"></em></p>
     <p><small id="dispatchLots"></small><small id="dispatchUnit"></small></p>
     <div id="dispatchKinds" hidden><span data-kind="ibc">Water totes</span><span data-kind="drums">Drums</span><span data-kind="crate">Crates</span><span data-kind="cartons">Cartons</span></div>
-    <p class="axis"><span>DOORS</span><span>NOSE</span></p>
+    <p class="axis"><span>DOORS</span><span id="dispatchAxis"></span><span>NOSE</span></p>
     <div id="dispatchMap"></div>
+    <div id="chepDetails" hidden>
+      <p><b id="chepStackName"></b><small>Bottom → top</small></p>
+      <div id="chepLevels" aria-label="Pallets in this original stack"></div>
+    </div>
+    <canvas id="outboundDeck" width="600" height="100" hidden></canvas>
     <div id="dispatchNumbers"><span><b id="dispatchInside"></b> inside</span><span><b id="dispatchMoving"></b> in transit</span><span><b id="dispatchReceived"></b> received</span></div>
-    <p class="receivedTotal"><b id="dispatchBags"></b><b id="dispatchWeight"></b></p>
+    <p class="receivedTotal" id="dispatchSummary"><b id="dispatchBags"></b><b id="dispatchWeight"></b></p>
     <div class="bedMonitor">
       <p><b>Bed vs dock</b><small id="bedMode"></small></p>
       <svg class="bedProfile" id="bedLive" viewBox="0 0 300 50" aria-hidden="true"></svg>
@@ -247,7 +255,7 @@
 <section id="footGuide" class="panel" aria-label="Walking directions"><svg id="bearing" viewBox="0 0 24 24" fill="currentColor"><path d="M12 1 21 22 12 17 3 22Z"/></svg><b id="baysRange">Battery bays</b><span id="footSpeed"></span></section>
 <div id="fleetMap" hidden>
  <div class="head"><button id="planSize">Warehouse <small>F2</small></button><span id="freeBays"></span><button id="planClose" title="Close map" aria-label="Close map">×</button></div>
- <canvas id="floorPlan" width="800" height="740" aria-label="Live warehouse map with salt at Dock 02, mixed freight at Dock 05, aisles and truck locations"></canvas>
+ <canvas id="floorPlan" width="800" height="740" aria-label="Warehouse map with salt at Dock 02, mixed freight at 05, outbound trailers at 07 and 09, CHEP pallets at 11, the compactor at 12, aisles and truck locations"></canvas>
  <section id="roster" aria-label="Fleet and battery chargers">
   <div><span>Truck</span><span>Charge</span><span>Health</span><span>Charger</span><span>Away</span></div>
   <section id="unitRows"></section>
@@ -298,7 +306,7 @@
    <span id="dockNote">Tyres carry moisture onto dry concrete.</span>
    <button type="button" id="dockStart" title="Select the Dock starting position"><span id="dockAction">Use Dock start</span><span aria-hidden="true">→</span></button>
  </div>
- <div id="inboundDocks"><span>Trailers in every run</span> <b>02</b> Fine salt <b>05</b> Mixed freight <small>24 pallets each</small></div>
+ <div id="inboundDocks"><span>Every run</span><span><b>02</b> Salt</span><span><b>05</b> Mixed freight</span><span><b>07 · 09</b> Empty trailers</span><span><b>11</b> CHEP · 24 stacks of 15</span><span><b>12</b> Trash compactor</span></div>
  <div class="tabs" id="scenes">
  <button data-loc="mixed">Receiving</button><button data-loc="open">Open floor</button><button data-loc="pick">Pickup</button><button data-loc="tip">Tip test</button><button data-loc="rack">Rack</button><button type="button" data-loc="pushback" title="Two-deep rack above Dock 09 · 7500 with a pallet">Pushback</button><button data-loc="aisle">Aisle</button><button data-loc="dock">Dock</button>
  <button data-loc="trailer" type="button" title="Line up the 4250 Dockstocker with a lane of salt pallets at Dock 02"><svg viewBox="0 0 24 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 2h22v10H1zM5 12v4M3 16h4"/><circle cx="14" cy="14.5" r="2.1"/><circle cx="20" cy="14.5" r="2.1"/></svg><span>Trailer</span></button>
@@ -312,7 +320,7 @@
    <div class="bedSetup">
      <div>
        <div id="bedInputs"></div>
-       <div class="bedScale"><span>Below dock</span><button type="button" id="bedLevel" title="Set loaded bed height to 0 mm">Level</button><span>Above dock</span></div>
+       <div class="bedScale"><span>Below dock</span><button type="button" id="bedLevel" title="Set initial bed height to 0 mm">Level</button><span>Above dock</span></div>
      </div>
      <div>
        <div class="bedSwitch">
@@ -578,7 +586,7 @@
  <p><b>Setup → Charging</b> lines you up with empty bay 05. Back in slowly with <b>Shift + S</b>, stop with <b>Space</b> at the parking prompt and press <b>Tab</b>. The cable connects automatically when you step off. The charger reads <b>CHARGING</b>, then <b>FULL</b> at 100%. Boarding reconnects the truck and returns the charger to <b>STANDBY</b>.</p>
  <p>Press <b>6</b> and select <b>Battery</b> to inspect the red and black leads. On foot, look at the side of a connected truck. The charger takes the place of the truck plug, which rests in its clip.</p>
  <p>Use <b>F2</b> to follow charging while on foot or driving another truck. The simulation models a conventional 36 V flooded battery. A charge from 20% to full takes just under eight simulated hours. Current tapers after 80%. Pausing the simulation pauses charging.</p>
- <p>Find both trailers on <b>F2</b> in any run. Unload with the 4250 and set a pallet down clear of the plate. Take a 7500 to move it into aisles A–O. The highest beams are 6.88 m above the slab. The lowered 7500 mast is too tall for either trailer.</p>
+ <p>Find all five trailers and the compactor on <b>F2</b> in any run. Unload with the 4250 and set a pallet down clear of the plate. Take a 7500 to move it into aisles A–O. The highest beams are 6.88 m above the slab. The lowered 7500 mast is too tall for all five trailers.</p>
  <div class="keylist">
  <div><b>W / S</b>Forks first / power unit first</div><div><b>A / D</b>Steer left / right, forks first</div>
  <div><b>Space</b>Release deadman pedal to brake</div><div><b>Shift</b>Fine travel and hydraulics</div>
@@ -611,14 +619,16 @@
  <p>The warehouse and load are hidden during inspection. The simulation keeps running, including any load on the forks. Press <b>P</b> to pause. The linkage follows the simulated wheel angles. Pivot positions, housing contours and spring dimensions are visual estimates. The springs are shown at a fixed length.</p>
  <h3>Two truck models, one warehouse</h3>
  <p>Press <b>O</b> to choose a truck. The 7500 uses a rear drive tyre, front load rollers and a reach carriage. On the 4250 Dockstocker, two front tyres drive and the rear wheels steer. The whole mast tilts with <b>Z / X</b>, so the higher the forks, the farther the heel moves. Use travel to position the forks horizontally. Both trucks use the same handle. Choose <b>Joystick → Isolate</b> to see the red switches. Press <b>E</b> for the upper switch and <b>Q</b> for the lower. Only the 7500 has a reach mechanism.</p>
- <h3>Unload either trailer</h3>
+ <h3>Load and unload trailers</h3>
  <p>Every run has 24 pallets of fine salt at <b>Dock 02</b> and 24 pallets of mixed freight at <b>Dock 05</b>. Use <b>F2</b> to find them. Dock 05 has six pallets of each cargo type. Look for cartons, timber crates, drum pairs and water totes. The totes have different fill levels.</p>
+ <p><b>Dock 11</b> has 24 stacks of 15 empty CHEP pallets. Each of the 360 pallets moves independently. A stack can slide apart or topple. In the trailer counter, choose <b>11 CHEP</b> to see how many pallets from each original stack remain in the trailer. Select a stack to see all 15 layers from bottom to top.</p>
+ <p><b>Docks 07 and 09</b> start empty. Load either one and choose its number in the trailer counter to see the deck plan and weight aboard. <b>Dock 12</b> is the trash compactor. The press stays on standby, so items remain in the hopper.</p>
  <p><b>Setup → Trailer</b> starts the 4250 Dockstocker with empty forks facing your chosen lane at Dock 02. Choosing the 7500 in Setup switches the start to Dock. Its lowered mast is 3.327 m tall, above the 2.794 m opening. To change trucks mid-run, step off and board another with <b>Tab</b>.</p>
- <p><b>Loaded bed height</b> sets both ends of each fully loaded trailer relative to the warehouse floor. Choose a height from −160 to +160 mm or click <b>Level</b> for zero. The plate slopes up into a higher trailer and down into a lower one. Disable <b>Plate gaps &amp; lip</b> to smooth the joints at all twelve docks while keeping the slope.</p>
+ <p><b>Initial bed height</b> sets the starting height of all five trailers relative to the warehouse floor. Choose a height from −160 to +160 mm or click <b>Level</b> for zero. The plate slopes up into a higher trailer and down into a lower one. Disable <b>Plate gaps &amp; lip</b> to smooth the joints at the docks while keeping the slope.</p>
  <p>With <b>Trailer suspension</b> on, the two ends can rise and settle independently as weight moves. As you approach a trailer, the top counter shows its bed height at the doors. Open the counter to compare <b>Doors</b> and <b>Nose</b> as the truck crosses the plate. Positive heights are above the warehouse floor. The side view exaggerates vertical travel. Turn suspension off to hold the bed at its starting height.</p>
  <p><b>Total load</b> is the force on the trailer from freight and the lift truck, in kilonewtons. <b>From truck</b> shows the part transmitted by the truck, including any weight on its forks and the trailer’s share of the load on the plate. Picking up a pallet inside the trailer can change this share even before the total load drops.</p>
  <p>Dock 02 holds 12 rows of two blue CHEP pallets. Each pallet holds 60 bags in 12 layers of five. Each bag contains 20 kg of fine salt. The loaded stack measures 1.016 × 1.219 × 1.101 m. The estimates use 29 kg for the pallet, 62 g per bag and 280 g of wrap per pallet. Edit the empty pallet, bag and wrap masses in Setup to change both the manifest and the simulated load.</p>
- <p>Click the trailer counter at the top and choose <b>Dock 02</b> or <b>Dock 05</b> to see its bed and load map. Hover over a mixed pallet for its cargo and weight. A pallet counts once it rests upright in the warehouse, entirely clear of the dock plate and off the forks. Picking it up again reverses the count. The two rows of numbered staging spaces are optional. <b>Delete</b> or <b>Backspace</b> restarts the run with both trailers full.</p>
+ <p>Click the trailer counter at the top and choose a dock to see its bed and cargo. Hover over a mixed pallet for its cargo and weight. A pallet counts once it rests upright in the warehouse, entirely clear of the dock plate and off the forks. Picking it up again reverses the count. The two rows of numbered staging spaces are optional. <b>Delete</b> or <b>Backspace</b> restores the starting loads and empties trailers 07 and 09.</p>
  <h3>Snow on dock plates</h3>
  <p>In Setup, leave <b>Snow on dock plates</b> on and select <b>Dock</b>, then <b>Start run</b>. Press <b>V</b> to watch each tyre. Approach Dock 02, pause on the plate and reverse onto concrete. Compare the tread speed with the local speed as the tyres regain grip. Repeat with snow off to compare dry steel.</p>
  <p>The snowflake beside Ground indicates snow contact. A drop means the tyres are still wet off the snow. The percentage tracks the wettest tread. In the V panel, Wet shows each tyre’s moisture and μ shows its current friction coefficient. Each contact picks up moisture independently. A turn across the edge can leave just one side wet. Once a tyre leaves the snow, each revolution against dry ground removes some moisture, even if the tyre spins in place. Locked wheels retain the film longer. Evaporation is slow. Restarting the run gives you dry tyres.</p>
@@ -810,7 +820,7 @@
  <p>Both trucks use a fixed-step rigid-body model at 60, 120 or 240 TPS. The 7500-R45TT uses a 1.578 m wheelbase, 7.645 m maximum lift and a 2,041 kg nominal load at 600 mm. The 4250-C40TT uses a 1.349 m wheelbase, 4.775 m maximum lift and a 1,814 kg nominal load at 610 mm. Usable capacity varies with the actual configuration, height and load position.</p>
  <p>Both trucks share the simulator’s brake controls. Immediate lock models an observed response. Plug then lock follows the sequence in Raymond publication 1112860 (pp. 8-26 and 7-61–62). The default timeouts are estimates based on contactor timing. Actual control availability depends on the truck. Braking forces, the duration of the mast changeover and the resulting shock are estimates.</p>
  <p>Raymond’s 7500 service manual puts the drive unit at about 80 kg. Its standard carriage entry has inconsistent units, so Setup lets you compare the two readings. The 1,067 × 102 × 44 mm section is from the 7500 specification. A comparable Cascade pair supplies the 7500’s 95.25 kg mass estimate. The model tapers to a 10 mm tip. Elastic bending uses a 210 GPa steel model with a fixed heel. The exact profile, pressure distribution and damping are estimates. Tip readings are relative to the unloaded blade. There is no permanent deformation, damage or prediction of fork failure. Tyre compliance uses industrial polyurethane test data scaled to the wheel dimensions. The 4250’s rubber tyre response is an approximation.</p>
- <p>Docks 02 and 05 each model a restrained 53 ft dry van with a rigid bed on two spring and damper supports. Their positions, stiffness, damping and travel limits are estimates. The model allows vertical movement and pitch. It omits side roll, trailer creep, automatic ride height correction, floor flex and bag movement within wrapped loads. The shipment mass is a simulation input and does not establish trailer or road capacity.</p>
+ <p>Each of the five docked trailers models a restrained 16 m dry van with a rigid bed on two spring and damper supports. Their positions, stiffness, damping and travel limits are estimates. The model allows vertical movement and pitch. It omits side roll, trailer creep, automatic ride height correction, floor flex and bag movement within wrapped loads. The shipment mass is a simulation input and does not establish trailer or road capacity.</p>
  <p>Snow changes tyre grip only. Wetness represents a film on each tread. The model estimates the rates of pickup, shedding and evaporation and the effect on friction. It omits ploughing, build-up, ice formation and snow depletion. Use it to compare simulated runs, never to estimate real stopping distances.</p>
  <p>The 4250’s individual component masses, mast pivot, rail overlap, chain routing, hydraulic strokes, battery response and tyre characteristics are estimates. The 5.994 m raised height includes the backrest. The standard 4250-C40 blade is 38.1 mm thick, with a reconstructed transition to a 44 mm shank at the hooks. Its bending and contact response use the thinner blade. Its steering, brake logic and attachments share simulation assumptions with the 7500.</p>
  <p>Friction against the floor and friction against the forks are separate estimates. Dry cargo moves as one rigid unit. Water totes approximate slosh with two damped modes and a clipped plane. Loose drums use cylindrical floor contact with estimated rolling resistance. Attachment mass, stiffness, clamp tolerances and geometry are scenario estimates. The previous nominal load reference does not establish an attachment rating. Remaining masses, component centres, inertia, support locations, tyre response and grip, hydraulic ramps, steering and speed-limit thresholds are estimates. No manufacturer control software or measured rollover trials were available. Mast sway uses a damped response in each horizontal direction. The rail sections remain rigid. Pallet pockets and impact contacts are simplified. The active forks retain plastic bends. Breakage and other component damage are outside this model. High loads and unrestricted travel are virtual stress tests.</p>

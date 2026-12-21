@@ -1,14 +1,18 @@
-# ReachLab 2.8.1
+# ReachLab 2.8.2
 
 Drive a reach truck in a narrow aisle, place a pallet on a rack or unload a trailer with a Dockstocker. ReachLab is a 3D forklift simulator that runs offline in a desktop browser. The instruments show how steering, lift height and load position change the forces on the truck.
 
-[**Download ReachLab 2.8.1**](https://github.com/LysergikProductions/ReachLab/raw/refs/heads/main/ReachLab.html) · [Feature guide](features.md) · [Technical reference](REFERENCE.md) · [Cab and vehicle screenshots from 2.6](screenshots/)
+[**Download ReachLab 2.8.2**](https://github.com/LysergikProductions/ReachLab/raw/refs/heads/main/ReachLab.html) · [Feature guide](features.md) · [Technical reference](REFERENCE.md) · [Cab and vehicle screenshots from 2.6](screenshots/)
 
-## Unload either trailer from any start
+## Work five trailers from any start
 
-**Dock 02** holds 24 pallets of fine salt. **Dock 05** holds 24 pallets of mixed freight, with water totes and a pair of drums in the first row. Press **F2** to find the trailers or click the receiving counter beside the ReachLab logo to inspect a load. Hover over a mixed pallet to check its weight.
+Press **F2** to find the doors. **Dock 02** holds the salt shipment and **Dock 05** has mixed freight. **07** and **09** start empty. Back out with a load from **11** and try transferring it to either outbound trailer. The receiving counter beside the ReachLab logo opens a plan of each deck.
 
-Start anywhere and drive a 4250 to either door. **O → Trailer → Start run** puts you in an empty 4250 lined up with the left or right lane at Dock 02. A 7500 can move staged pallets into the racks, but its mast is too tall to enter either trailer.
+**Dock 11** carries 24 stacks of 15 blue CHEP pallets. Take the bottom pallet for the full 435 kg or enter a higher layer to split the stack. Each pallet can move. Watch the load centre in **Inspect** as you cross the plate. Select a stack in the receiving panel to track all 15 layers.
+
+**Dock 12** houses a guarded trash compactor. The hopper holds loose items. The press stays on standby.
+
+**O → Trailer → Start run** lines up an empty 4250 with the left or right lane at Dock 02. A 7500 can move staged pallets into the racks, but its mast is too tall to enter the trailers.
 
 ## Break a fork in the experimental build
 
@@ -53,7 +57,7 @@ All twelve doors have three levels of three lanes. The lowered 4250 fits under t
 3. Walk to the rear step of **R-02** or **R-03**. Press **Tab** when the boarding prompt appears. The truck opens in Cab view.
 4. Return to your pallet in the 7500 and choose an empty rack position. **F2** shows the 15 aisles, cross aisle and parked fleet.
 
-Both trailers, the stock, truck positions and batteries stay in the same run. Applying a new Setup or restarting resets the warehouse. The earlier 2.6 truck screenshots below illustrate the vehicle controls. The building and fleet have changed.
+All five trailers, the stock, truck positions and batteries stay in the same run. Applying a new Setup or restarting resets the warehouse. The earlier 2.6 truck screenshots below illustrate the vehicle controls. The building and fleet have changed.
 
 ## Start driving
 

@@ -9,7 +9,7 @@ import os
 with sync_playwright() as pw:
     gl = ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'] if os.getenv('SOFTWARE_GL') else []
     browser = pw.chromium.launch(executable_path=os.getenv('CHROMIUM'), args=gl)
-    page = browser.new_page(viewport={'width': 1152, 'height': 720})
+    page = browser.new_page(device_scale_factor=float(os.getenv('QA_DPR','1')), viewport={'width': 1152, 'height': 720})
     page.set_default_timeout(90000)
     errors = []
     page.on('pageerror', lambda exc: errors.append(exc.stack))
@@ -51,7 +51,7 @@ with sync_playwright() as pw:
     key('o')
     click('[data-loc=pushback]')
     shot('rack-setup')
-    assert float(page.locator('#num-tilt').input_value())==1.6
+    assert float(page.locator('#num-tilt').input_value())==1.4
     click('#apply')
     assert not page.locator('#config').evaluate('e=>e.open')
     frame()

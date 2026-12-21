@@ -1,6 +1,7 @@
 // Optional orthographic section. Only draw after F4. Positions come from
 // live collision bodies, including the carried pallet and individual blades.
 import { Vector3 } from 'three'
+import { isBlockPallet } from './palletDims.js'
 import { truckBoxes } from './geometry.js'
 import { lanes, PB, FRONT_X, onLane } from './pushSpec.js'
 
@@ -177,7 +178,12 @@ export class PushReadout {
       const pos=(u,v)=>[X(o.x+u*e[axis].x+v*e[1].x),Y(o.y+u*e[axis].y+v*e[1].y)]
       const d=half[axis],t=half[1]
       if(blade){strip(pos,-d,d,-t,t,'#dce8f9');return}
-      const deck=(box.p??s.load)?.kind==='salt' ? .141 : .15
+      if(box.p?.kind==='chep'){
+        strip(pos,-d,d,-t,t,'#15579e','#66baff')
+        strip(pos,-d,d,t-.014,t,'#85c9ff')
+        return
+      }
+      const deck=isBlockPallet(box.p??s.load) ? .141 : .15
       strip(pos,-d,d,-t+deck,t,'#deab5a3b','#e7b8638c')
       strip(pos,-d,d,-t,-t+deck,'#c38d48','#e7b76f')
       strip(pos,-d,d,-t+.12,-t+deck,'#efc683')

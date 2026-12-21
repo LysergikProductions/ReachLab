@@ -2,6 +2,7 @@ import {unpackFragments} from './fragment.js'
 import {installBodies,packBodies,unpackBodies} from './parkedBody.js'
 import {fixed} from './geometry.js'
 import {packPush, unpackPush} from './pushback.js'
+import { bedKeys } from './shipment.js'
 import { trailerWorld } from './trailerWorld.js'
 import { floorHeight } from './dockSurface.js'
 // A separate world on the same time step. Display 0.50 s even when the
@@ -45,9 +46,8 @@ export function branch(s) {
   b.fragments=s.fragments.length?unpackFragments(structuredClone(s.fragments)):[]
   b.cfg = { ...s.cfg }
   b.rpmSamples = s.rpmSamples.slice()
-  if (s.dockBed) b.dockBed = { ...s.dockBed }
-  if (s.mixedBed) b.mixedBed = { ...s.mixedBed }
-  const world = s.dockBed && s.fixed?.at(-1)?.sprung ? trailerWorld(b.dockBed,b.mixedBed) : fixed
+  for(const key of bedKeys) if(s[key]) b[key]={...s[key]}
+  const world = s.dockBed && s.fixed?.at(-1)?.sprung ? trailerWorld(...bedKeys.map(k=>b[k])) : fixed
   if (s.parkBodies) installBodies(b,unpackBodies(packBodies(s)),world)
   else if (world !== fixed) b.fixed = (s.parked || []).concat(world)
   b.pack = { ...s.pack }
@@ -131,6 +131,9 @@ export function point(s) {
   const p = s.line
   return {
     polygon: s.corners,
+    chepBedY: s.chepBed?.y, chepBedSlope: s.chepBed?.slope, chepBedV: s.chepBed?.vy, chepBedRate: s.chepBed?.slopeV,
+    empty7BedY: s.empty7Bed?.y, empty7BedSlope: s.empty7Bed?.slope, empty7BedV: s.empty7Bed?.vy, empty7BedRate: s.empty7Bed?.slopeV,
+    empty9BedY: s.empty9Bed?.y, empty9BedSlope: s.empty9Bed?.slope, empty9BedV: s.empty9Bed?.vy, empty9BedRate: s.empty9Bed?.slopeV,
     mixedY: s.mixedBed?.y, mixedSlope: s.mixedBed?.slope,
     mixedV: s.mixedBed?.vy, mixedRate: s.mixedBed?.slopeV,
     bedY: s.dockBed?.y, bedSlope: s.dockBed?.slope,
@@ -193,6 +196,12 @@ export function summarize(points) {
 
 export function agrees(expected, s) {
   return (
+      expected.chepBedY === s.chepBed?.y && expected.chepBedSlope === s.chepBed?.slope &&
+      expected.chepBedV === s.chepBed?.vy && expected.chepBedRate === s.chepBed?.slopeV &&
+      expected.empty7BedY === s.empty7Bed?.y && expected.empty7BedSlope === s.empty7Bed?.slope &&
+      expected.empty7BedV === s.empty7Bed?.vy && expected.empty7BedRate === s.empty7Bed?.slopeV &&
+      expected.empty9BedY === s.empty9Bed?.y && expected.empty9BedSlope === s.empty9Bed?.slope &&
+      expected.empty9BedV === s.empty9Bed?.vy && expected.empty9BedRate === s.empty9Bed?.slopeV &&
       expected.mixedY === s.mixedBed?.y && expected.mixedSlope === s.mixedBed?.slope &&
       expected.mixedV === s.mixedBed?.vy && expected.mixedRate === s.mixedBed?.slopeV &&
       expected.bedY === s.dockBed?.y && expected.bedSlope === s.dockBed?.slope &&

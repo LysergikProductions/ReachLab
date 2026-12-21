@@ -84,7 +84,7 @@ test('Unchanged rack pockets compress independently of inventory order, customiz
   const s = new Sim({spawn:'rack', attachment:'extensions'})
   s.stock.reverse()
   const door = s.stock.findIndex(b=>b.p.uid.startsWith('dock-'))
-  assert.equal(door,48)
+  assert.equal(door,48+24*15)
   s.stock.splice(door+2, 1)
   s.stock[door+1].p.mass += 70
   s.stock[0].p.mass += 3

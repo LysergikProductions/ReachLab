@@ -8,7 +8,7 @@ export const joint=Object.freeze({hinge:-13,end:-17.84,toe:-18.22,halfWidth:1.3,
 const {hinge,end,toe,halfWidth,closedEnd}=joint
 const length=hinge-toe, main=hinge-end, lip=end-toe
 
-// Both vans face west with the same sill x. Resolve the strip from world z,
+// All vans face west with the same sill x. Resolve the strip from world z,
 // including the footprint margin when probing an edge with a wheel or box.
 const inStrip=(z,centre,width)=>z>=centre-width && z<=centre+width
 const centreOf=(s,b)=>b.centre ?? (b===s.mixedBed ? mixedVan.centre : van.centre)
@@ -17,6 +17,9 @@ export function bedAt(s,z,margin=0) {
   const width=halfWidth+margin
   if(s.dockBed && inStrip(z,centreOf(s,s.dockBed),width)) return s.dockBed
   if(s.mixedBed && inStrip(z,centreOf(s,s.mixedBed),width)) return s.mixedBed
+  if(s.empty7Bed && inStrip(z,s.empty7Bed.centre,width)) return s.empty7Bed
+  if(s.empty9Bed && inStrip(z,s.empty9Bed.centre,width)) return s.empty9Bed
+  if(s.chepBed && inStrip(z,s.chepBed.centre,width)) return s.chepBed
   return null
 }
 export function deckProfile(s,b=s.dockBed) {
