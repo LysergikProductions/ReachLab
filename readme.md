@@ -1,8 +1,14 @@
-# ReachLab 2.7.3
+# ReachLab 2.7.4
 
 Drive a reach truck in a narrow aisle, place a pallet on a rack or unload a trailer with a Dockstocker. ReachLab is a 3D forklift simulator that runs offline in a desktop browser. The instruments show how steering, lift height and load position change the forces on the truck.
 
-[**Download ReachLab 2.7.3**](https://github.com/LysergikProductions/ReachLab/raw/refs/heads/main/ReachLab.html) · [Feature guide](features.md) · [Technical reference](REFERENCE.md) · [Cab and vehicle screenshots from 2.6](screenshots/)
+[**Download ReachLab 2.7.4**](https://github.com/LysergikProductions/ReachLab/raw/refs/heads/main/ReachLab.html) · [Feature guide](features.md) · [Technical reference](REFERENCE.md) · [Cab and vehicle screenshots from 2.6](screenshots/)
+
+## See how much bend remains
+
+Choose **O → Tip test → Yield test → Start run**. The 4250 starts in Blades view with just the right tip under a heavy test pallet. Hold **Shift + ↑** for about 1.3 seconds, release, then lower with **Shift + ↓** until the pallet rests on the floor. Watch the teal tip return towards the amber diamond. The gap from the dashed original line is the permanent bend.
+
+Both trucks now track permanent deformation independently on each blade. End contact, load position and the blade section all matter. A bend changes the steel you see and where the next contact occurs. Switching trucks and **F8** preserve it. Restarting the run gives you new forks. See the [material model and checks](REFERENCE.md#permanent-bending) for estimates and limitations.
 
 ## Lift one side of a parked truck
 

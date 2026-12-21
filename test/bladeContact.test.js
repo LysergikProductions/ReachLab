@@ -14,12 +14,18 @@ import { csv, runSample } from '../src/telemetry.js'
 import { captureContact } from '../src/bladeReadout.js'
 
 const near=(a,b,tol)=>assert.ok(Math.abs(a-b)<tol, a+' vs '+b+' ± '+tol)
-function clear(s){
+function clear(s,impact=false){
   for(const b of [s.flex.left,s.flex.right]){
     assert.equal(b.contactFx||0,0)
     assert.equal(b.contactFy||0,0)
     assert.equal(b.contactFz||0,0)
-    assert.equal(b.tip,0)
+    // A brief end-on impact at the thinnest nose can leave a local
+    // trace of set. All spring motion must still return to zero.
+    if(impact){
+      const p=b.plastic
+      assert.equal(b.tip,p?.tipY||0)
+      assert.ok(Math.hypot(p?.tipY||0,p?.tipX||0,p?.tipZ||0)<1e-7)
+    }else assert.equal(b.tip,0)
     assert.ok(!b.contactX && !b.contactY && !b.contactZ)
   }
 }
@@ -140,7 +146,7 @@ for(const truck of ['7500','4250']){
         s.step({drive:-.3})
         meter=captureContact(meter,s)
       }
-      clear(s)
+      clear(s,!wood)
       assert.equal(meter.right.force.length+meter.right.tip.length,0)
     })
   }

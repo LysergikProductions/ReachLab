@@ -60,7 +60,11 @@ test('Rear impact moves a parked reach truck and both settle against the charger
     s.step({drive:-.43})
     if(s.contact==='Parked truck contact')contacted=true
   }
+  // The parked blades now flex on contact with the slab. Give the
+  // wheel springs and blade reactions time to reach equilibrium.
+  for(let i=0;i<TPS/2;i++)fleet.step({drive:-.43})
   assert.ok(contacted && s.groundSpeed<.02)
+  assert.ok(Math.abs(other.flex.right.tip)>.004)
   assert.ok(other.o.z>at.z+.05 && other.o.z<at.z+.35)
   assert.ok(other.o.z-s.o.z>1.25 && other.o.z-s.o.z<1.55)
   assert.ok(s.parkBodies[0].v.length()<.02)

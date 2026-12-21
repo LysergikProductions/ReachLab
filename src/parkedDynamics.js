@@ -7,7 +7,8 @@ import {wheelTerrain, floorTerrain, floorVelocity} from './dockSurface.js'
 import {patch,wake} from './stock.js'
 import {seatGoal} from './hoist.js'
 import {vertical} from './loadScale.js'
-import {advanceBody,bindPassive,passiveGuide,wakeParked} from './parkedBody.js'
+import {bladeRows,finishBlades} from './bladeContact.js'
+import {refreshForks,advanceBody,bindPassive,passiveGuide,wakeParked} from './parkedBody.js'
 
 const skin=.003
 export function truckParked(s,a,b,dv,contacts,spin,pad){
@@ -23,7 +24,7 @@ export function truckParked(s,a,b,dv,contacts,spin,pad){
     c.relative=vel
     c.parked=b.parked
     c.depth=h.depth
-    c.headB=b.head
+    c.headB=b.head; c.forkB=b.passiveSide
     // The moving attachment has already advanced to its commanded pose.
     // Use the previous gap to avoid charging that motion twice.
     c.normal.goal=seatGoal(h.depth,vel.dot(h.n))
@@ -121,7 +122,7 @@ function environment(s,b,contacts,group){
           c.normal.goal+=floorVelocity(s,point.x,point.z)*n.y
           c.bedX=point.x; c.bedZ=point.z
         }
-        c.headA=a.head
+        c.headA=a.head; c.forkA=a.passiveSide
         contacts.push(c)
       }
     for(const f of near){
@@ -129,7 +130,7 @@ function environment(s,b,contacts,group){
       if(!hit)continue
       for(const h of manifold(a,f,hit,pad)){
         const c=patch(b,null,h,.34)
-        c.headA=a.head
+        c.headA=a.head; c.forkA=a.passiveSide
         c.steel=true
         if(f.sprung){
           c.bedX=h.point.x; c.bedZ=h.point.z
@@ -149,6 +150,7 @@ function neighbours(a,b,contacts){
     for(const h of manifold(l,r,hit,skin)){
       const c=patch(a,b,h,.35)
       c.headA=l.head; c.headB=r.head
+      c.forkA=l.passiveSide; c.forkB=r.passiveSide
       c.steel=true
       contacts.push(c)
     }
@@ -191,6 +193,7 @@ export function bindParked(groups,contacts){
     if(a)bindPassive(c,a.guide,c.headA)
     if(b)bindPassive(c,b.guide,c.headB,true)
   }
+  for(const [truck,group] of groups)group.blades=bladeRows(truck,contacts,true)
 }
 export function advanceParked(s,groups,contacts){
   s.parkContact=null
@@ -201,6 +204,7 @@ export function advanceParked(s,groups,contacts){
       w.normal=c.normal.p/DT
       w.surfaceN=vertical(c)/DT
     }
+    if(finishBlades(b,group.blades))refreshForks(b)
     advanceBody(b,group.guide)
     let force=0,total=0
     for(const c of contacts)if(c.parked===b.id&&c.normal.p){
@@ -219,7 +223,7 @@ export function advanceParked(s,groups,contacts){
     }
     // A stationary truck can sleep on its wheels, never in midair or on
     // another truck. The next intersecting contact wakes it immediately.
-    const quiet=!wheels&&total<.001&&b.v.lengthSq()<1e-7&&b.omega.lengthSq()<1e-7&&
+    const quiet=!wheels&&!b.flex.left.plastic?.flowing&&!b.flex.right.plastic?.flowing&&total<.001&&b.v.lengthSq()<1e-7&&b.omega.lengthSq()<1e-7&&
       Math.abs(b.speed)<.0003&&b.wheels.every(w=>w.normal>1)
     b.rest=quiet?b.rest+DT:0
     if(b.rest>.45){

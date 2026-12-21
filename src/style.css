@@ -755,6 +755,26 @@ h3 {
   height: 24px;
   font-size: 11px;
 }
+#scenarioIntro {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+#scenarioIntro .intro { flex: 1 }
+#yieldTest {
+  border: 1px solid #966936;
+  color: #ffd18b;
+  background: #342719;
+  white-space: nowrap;
+  padding: 8px 14px;
+  border-radius: 7px;
+  font: 600 12px Inter,Arial;
+}
+#yieldTest:hover, #yieldTest[aria-pressed=true] {
+  border-color: #ffca75;
+  background: #51351b;
+  color: #fff3d1;
+}
 #tipPlan {
   display: grid;
   grid-template-columns: 54% 46%;
@@ -2301,6 +2321,15 @@ body.cabview #advisory { top: 56px; }
   height:31px;
   font:500 11.5px Inter,Arial,sans-serif;
   margin:0 0 10px;
+}
+#bendView[data-set] {
+  background:#ffbf641a;
+  border-color:#ffbe676e;
+  color:#ffd18b;
+}
+#bendView[data-set]:hover, #bendView[data-set][aria-pressed=true] {
+  background:#ffbf6426;
+  border-color:#ffbe67ba;
 }
 #bendView span{white-space:nowrap}
 #bendView span:not(:first-child){font-size:10px;color:#b5c7d1}

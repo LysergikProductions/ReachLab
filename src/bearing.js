@@ -5,7 +5,7 @@ import { halfDepth, insertionHalf, entrySkew, pocketTolerance, bearerDrop } from
 import { Vector3 as V } from 'three'
 import { truck as T, G, DT, DEG, palletPocket, clamp } from './spec.js'
 import { sleeve } from './sleeves.js'
-import { compliance, dockCompliance, dockSleeveCompliance, sleeveCompliance, drop, supportDrop, tangent, pitch, beamPitch, spans, ForkFlex } from './flex.js'
+import { compliance, dockCompliance, dockSleeveCompliance, sleeveCompliance, drop, supportDrop, contactAt, tangent, pitch, beamPitch, spans } from './flex.js'
 import { face, mastOmega, forkRot, up, right, forward, loadRot, loadBase, massProps, carriageVelocity } from './inertia.js'
 import { broad, manifold, palletBox, poseStock, stockShapes } from './geometry.js'
 import { vertical } from './loadScale.js'
@@ -71,12 +71,12 @@ function integrateBlade(blade, rows) {
   blade.force = F
   blade.rate = 0
   if (F > 0) blade.at = M / F
-  blade.tip = d[spans]
-  blade.angle = -Math.atan(tangent(blade, blade.extended ? sleeve.length : L))
-  if (!F && blade.tip < 1e-8) {
-    blade.profile = null
-    blade.tip = blade.angle = 0
-  }
+  // Only the elastic bearing profile decays. A released blade can still
+  // retain curvature or be in direct contact with another surface.
+  if (!F && d[spans] < 1e-8) blade.profile = null
+  const end = blade.extended ? sleeve.length : L
+  blade.tip = drop(blade, end)
+  blade.angle = -Math.atan(tangent(blade, end))
 }
 // Retain both edges, the highest point and extrema along the overlap.
 // Redundant corners of adjacent chords need no duplicate impulse rows.
@@ -89,7 +89,7 @@ function candidates(s, b, boxes, base, z, vertical, sign, blade) {
   const list = []
   // Include the short sweep to the predicted point and the blade's elastic
   // return. The distance term in each unilateral row prevents air support.
-  const pad = Math.max(0.004, -s.act.h * DT + 0.0015) + Math.abs(blade.tip) * rate * DT
+  const pad = Math.max(0.004, -s.act.h * DT + 0.0015) + Math.abs(blade.tip - (blade.plastic?.tipY || 0)) * rate * DT
   // Traverse both the top and the discrete lower bearers. A side entry
   // therefore follows the actual boards from partial pickup to set-down.
   for (let i = 0; i === 0 || parts[i]?.bearer; i++) {
@@ -162,7 +162,10 @@ export function supports(s, things, boxes, rel, contacts) {
         // Remove that sweep from the position error before applying velocity.
         const old = h.depth + dv.dot(h.n) * DT
         const bias = old < 0 ? old / DT : Math.min(0.6, (old * 0.25) / DT)
-        c.normal.goal = bias - dv.dot(h.n) + h.cos * rate * drop(blade, h.at)
+        // The deformed rest profile is already in the hull. Only recoverable
+        // bend contributes a spring return velocity in the contact solve.
+        const elastic = supportDrop(blade, h.at) - contactAt(blade, 'contactY', h.at)
+        c.normal.goal = bias - dv.dot(h.n) + h.cos * rate * elastic
         const index = h.at / beamPitch(blade)
         c.extended = s.flex.extended
         c.dock = s.flex.dock
@@ -444,7 +447,10 @@ export function tryStick(s) {
   const tolerance = pocketTolerance(load, az, s.flex.extended ? sleeve.width : T.forkWidth)
   if (Math.abs(load.dx) + half * entrySkew(load, az) > tolerance || load.dz < -0.013 || !stable(s, load, 0.012))
     return
-  const f = new ForkFlex(load, s.tilt, s.cfg.attachment, s.dock)
+  // Compaction changes how the pallet is represented, never the steel.
+  // Evaluate the candidate on its own copy so rejected fits are harmless.
+  const f = s.flex.clone()
+  f.settle(load, s.tilt)
   if (f.origin.distanceTo(deck) > 0.0022 || f.deck.angleTo(local.multiply(b.q)) > 0.0045) return
   // Confirm that the compact load will not be pressed into a shelf, the
   // floor, or a neighbouring pallet by the small elastic seating tolerance.

@@ -501,6 +501,18 @@ export function hud(s, history, preview, warning, trailStart, gauges = s) {
   show('pitch', fixed(s.pitch))
   show('lift', fixed(gauges.h, 2) + ' m')
   mastGauge(s)
+  const set = b => {
+    const p=b.plastic
+    return p ? Math.hypot(p.tipX,p.tipY,p.tipZ)*1000 : 0
+  }
+  const leftSet=set(s.flex.left),rightSet=set(s.flex.right)
+  const permanent=Math.max(leftSet,rightSet)>=.0005
+  const bend=$('bendView')
+  bend.toggleAttribute('data-set',permanent)
+  show('tipLabel',permanent?'Tip Δ':'Tip flex')
+  const title=permanent ? 'Permanent set · L '+leftSet.toFixed(3)+' mm · R '+rightSet.toFixed(3)+' mm · Press 5 for details' :
+    'Tip drop from the original profile · Press 5 for permanent set'
+  if(bend.title!==title)bend.title=title
   show('tipL', fixed(gauges.flex.left.tip * 1000))
   show('tipR', fixed(gauges.flex.right.tip * 1000))
   show('reach', fixed(gauges.reach * 1000, 0) + ' mm')

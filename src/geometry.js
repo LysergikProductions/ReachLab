@@ -233,9 +233,9 @@ export function floorCeiling(b,s) {
 // defer to the full test whenever an assembly is sideways or inverted.
 export function hullsClearOfFloor(s) {
   if (s.flex.clamp || (s.dockBed && s.o.x < -8)) return false
-  // A direct blade reaction can lift the tip while bending the rest of
-  // the steel down. The monotone sag bound below then no longer applies.
-  if (s.flex.left.contactY || s.flex.right.contactY) return false
+  // Direct contact or a permanent bend can lift the tip while leaving
+  // the middle lower. In either case test the actual chords below.
+  if (s.flex.left.contactY || s.flex.right.contactY || s.flex.left.plastic?.Y || s.flex.right.plastic?.Y) return false
   const minY = floorProbe + 1e-6
   // World up in chassis coordinates projects local positions onto world Y.
   const n = up.clone().applyQuaternion(s.q.clone().invert())
@@ -281,6 +281,43 @@ export function legOverlap(s, pad = 0) {
   if (!legs.some(leg => overlap(leg, hull, pad))) return 0
   return Math.max(0, legY + legH / 2 + pad - hull.o.y + hull.b)
 }
+// Share the blade shape between the moving truck and parked ones.
+export function forkChords(flex,dock,side,rot,loc,wq,box,out){
+  const blade = side < 0 ? flex.left : flex.right
+  let x0 = 0, y0 = 0, z0 = 0
+  for (const { start, end, u, h, w } of flex.extended ? sleevePieces : dock ? dockPieces : bladePieces) {
+    // Follow the material stations of the upper face. An axial
+    // reaction shortens the distance to the heel (+Z). Rotate the
+    // actual chord, so the top of each box ends at its neighbour.
+    const x1 = sideBend(blade, end)
+    const y1 = -drop(blade, end)
+    const z1 = shortening(blade, end)
+    const dx = x1 - x0, dy = y1 - y0, along = end - start - (z1 - z0)
+    const plan = dx ? Math.hypot(along, dx) : along
+    // Extreme overloading can turn a chord past vertical. Keep its
+    // signed pitch and a positive length even at the rotation limit.
+    const angle = plan > 1e-10 ? Math.atan(dy / plan) : Math.atan2(dy, plan)
+    const spin = new Quaternion().setFromAxisAngle(right, angle)
+    if (dx) spin.premultiply(new Quaternion().setFromAxisAngle(up, -Math.atan2(dx, along)))
+    const centre = new V(0, -h / 2, 0)
+      .applyQuaternion(spin)
+      .add(new V(side * T.forkOffset + (x0 + x1) * 0.5, (y0 + y1) * 0.5, -u + (z0 + z1) * 0.5))
+    box(
+      centre.applyQuaternion(rot).add(loc),
+      w,
+      h,
+      plan > 1e-10 ? plan / Math.cos(angle) : Math.hypot(plan, dy),
+      'fork',
+      wq.clone().multiply(spin),
+    )
+    const shape = out.at(-1)
+    shape.forkSide = side
+    shape.forkAt = u
+    x0 = x1
+    y0 = y1
+    z0 = z1
+  }
+}
 export function truckBoxes(s) {
   const out = [],
     dock = s.cfg.truck === '4250',
@@ -325,38 +362,7 @@ export function truckBoxes(s) {
       box(new V(side * T.front, legY, legZ), legW, legH, legD, 'leg')
       out.at(-1).legSide = side
     }
-    const blade = side < 0 ? s.flex.left : s.flex.right
-    let x0 = 0, y0 = 0, z0 = 0
-    for (const { start, end, u, h, w } of s.flex.extended ? sleevePieces : dock ? dockPieces : bladePieces) {
-      // Follow the material stations of the upper face. An axial
-      // reaction shortens the distance to the heel (+Z). Rotate the
-      // actual chord, so the top of each box ends at its neighbour.
-      const x1 = blade.contactX ? sideBend(blade, end) : 0
-      const y1 = -drop(blade, end)
-      const z1 = blade.contactZ ? shortening(blade, end) : 0
-      const dx = x1 - x0, dy = y1 - y0, along = end - start - (z1 - z0)
-      const plan = dx ? Math.hypot(along, dx) : along
-      const angle = Math.atan(dy / plan)
-      const spin = new Quaternion().setFromAxisAngle(right, angle)
-      if (dx) spin.premultiply(new Quaternion().setFromAxisAngle(up, -Math.atan2(dx, along)))
-      const centre = new V(0, -h / 2, 0)
-        .applyQuaternion(spin)
-        .add(new V(side * T.forkOffset + (x0 + x1) * 0.5, (y0 + y1) * 0.5, -u + (z0 + z1) * 0.5))
-      box(
-        centre.applyQuaternion(rot).add(loc),
-        w,
-        h,
-        plan / Math.cos(angle),
-        'fork',
-        wq.clone().multiply(spin),
-      )
-      const shape = out.at(-1)
-      shape.forkSide = side
-      shape.forkAt = u
-      x0 = x1
-      y0 = y1
-      z0 = z1
-    }
+    forkChords(s.flex,dock,side,rot,loc,wq,box,out)
   }
   if (dock)
     box(loc.add(new V(0, 0.6055, 0.0605).applyQuaternion(rot)), 0.9, 1.227, 0.111, 'carriage', wq)

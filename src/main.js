@@ -525,6 +525,8 @@ function draw() {
       sim.flex.right.contactZ?.at(-1) || 0,
       sim.flex.left.tip,
       sim.flex.right.tip,
+      sim.flex.left.plastic?.version || 0,
+      sim.flex.right.plastic?.version || 0,
       sim.flex.left.at,
       sim.flex.right.at,
       sim.handle,
@@ -617,7 +619,7 @@ function error(e) {
     (window.self !== window.top ? 'Download the HTML and open it directly in Chrome or Edge. ' : '') +
     (graphics
       ? 'This simulator needs WebGL 2. Check graphics acceleration and restart the browser.'
-      : 'If this repeats, share this message with the simulator version (2.7.3).')
+      : 'If this repeats, share this message with the simulator version (2.7.4).')
   $('error').hidden = false
 }
 function frame(now) {

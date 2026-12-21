@@ -385,13 +385,16 @@ class Standby {
     const lifted=this.height!==s.h
     if(lifted)this.float(s)
     const changed=first || this.cargo!==s.load
+    const bent=this.forkRevision!==unit.body?.forkRevision
+    this.forkRevision=unit.body?.forkRevision
     if(changed)this.setLoad(s)
+    else if(bent)this.bend(s.flex)
     this.tag(unit.id,s,!changed)
     this.leads.update(s)
     // A bump can move a parked truck without changing its Sim, cargo or
     // controls. Its tags, leads, carried load and chassis all share root.
     const root=this.root, base=this.shade.position, load=this.under.position
-    const moved=changed || lifted || !root.position.equals(s.o) || !root.quaternion.equals(s.q)
+    const moved=changed || bent || lifted || !root.position.equals(s.o) || !root.quaternion.equals(s.q)
     if(moved){
       root.position.copy(s.o)
       root.quaternion.copy(s.q)

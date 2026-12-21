@@ -188,7 +188,7 @@ function surroundings(s,c,i,rows){
         const hit=overlap(b,f,sweep)
         if(hit)for(const h of manifold(b,f,hit,sweep)){
           const row=patch(a,wakeParked(s,f),h,.32)
-          row.headB=f.head
+          row.headB=f.head; row.forkB=f.passiveSide
           rows.push(row)
         }
       }else manifoldRows(rows,a,null,b,f,.32,sweep)

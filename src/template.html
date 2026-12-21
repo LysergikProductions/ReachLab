@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Reach Lab 2.7.3 • ReachWorks 7500 &amp; 4250</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Reach Lab 2.7.4 • ReachWorks 7500 &amp; 4250</title>
 <style>/*CSS*/</style></head>
 <body>
 <section id="boot" role="status" aria-live="polite">
- <div><b>REACH<span>LAB</span> <small>2.7.3</small></b>
+ <div><b>REACH<span>LAB</span> <small>2.7.4</small></b>
  <h1 id="bootStep">Opening the simulator…</h1>
  <p id="bootHelp">If this screen stays here, download the HTML file and open it in desktop Chrome or Edge.</p>
  <noscript>JavaScript is disabled in this window.</noscript>
@@ -100,7 +100,7 @@
  <button data-detail="-1" aria-label="Return to warehouse" title="Return to warehouse (Esc)">×</button>
 </div>
 <output id="detailMeasure" hidden></output>
-<div id="bladeTools" class="bar" hidden><span><i></i>Unloaded profile</span><button id="seeLoad" data-ico="eye" aria-pressed="false" title="Show or hide the carried pallet in this view only"><span id="loadToggleLabel">Show pallet</span></button><span id="forkForces" title="Estimated normal force applied to each blade" hidden>↓ L <b id="forceL"></b> kN · R <b id="forceR"></b> kN</span></div>
+<div id="bladeTools" class="bar" hidden><span><i></i>Original profile</span><button id="seeLoad" data-ico="eye" aria-pressed="false" title="Show or hide the carried pallet in this view only"><span id="loadToggleLabel">Show pallet</span></button><span id="forkForces" title="Estimated normal force applied to each blade" hidden>↓ L <b id="forceL"></b> kN · R <b id="forceR"></b> kN</span></div>
 <div id="headPosition" hidden></div><div id="toast" hidden></div>
 <div id="runNotice" hidden></div>
 <aside id="telemetry">
@@ -137,7 +137,7 @@
    <button id="gripButton" hidden><span id="gripAction">Close jaws</span><kbd>Enter</kbd></button>
    <div class="meter" id="liftMeter" title="The mark shows the end of free lift at 2.083 m. An arrow shows the direction of the mast changeover."><span id="liftLabel">Lift</span><div><i id="liftBar"></i></div><b id="lift">0.34 m</b></div>
    <div class="meter" id="reachMeter"><span>Reach</span><div><i id="reachBar"></i></div><b id="reach">0 mm</b></div>
-   <button id="bendView" aria-pressed="false" title="Tip drop from the unloaded position · Click or press 5 to inspect the blades"><span>Tip flex</span><span>L <b id="tipL">0.0</b></span><span>R <b id="tipR">0.0</b> mm</span><kbd>5</kbd></button>
+   <button id="bendView" aria-pressed="false" title="Tip drop from the original profile · Press 5 for permanent set"><span id="tipLabel">Tip flex</span><span>L <b id="tipL">0.0</b></span><span>R <b id="tipR">0.0</b> mm</span><kbd>5</kbd></button>
    <div class="line"><span>Tilt</span><b id="tilt"></b><i></i><span>Shift</span><b id="shift"></b></div>
  </section>
 </aside>
@@ -295,7 +295,8 @@
  <button data-loc="charging" type="button">Charging</button><button data-loc="drain">Drain</button><button data-loc="push">Push test</button><button data-loc="turn">Turn test</button>
  <button data-loc="endLift" type="button" title="7500 for a side lift of D-05 or 4250 to set up a rear lift of D-01">End lift</button>
  </div>
- <div class="intro" id="brief"></div>
+ <div id="scenarioIntro"><div class="intro" id="brief"></div>
+ <button id="yieldTest" type="button" hidden title="Use the 4250, a 3,200 kg test load and one right tip">Yield test</button></div>
  <section id="saltManifest" hidden aria-label="Fine salt manifest">
    <div class="bedSetup">
      <div>
@@ -616,7 +617,9 @@
  <p>By default the cab feed moves with the carriage but keeps its angle relative to the truck. The fixed green lines mark where straight, level tips would appear. For practice, the 0° cue is off by default. In Setup or the cab FOV panel, enable <b>Show 0° on fork camera</b> to see the mark at zero tilt, even when a load bends the tips. Enable <b>Fork camera follows tilt</b> to tilt the image with the forks. The full-screen Forks view (4) always follows fork tilt.</p>
  <h3>Blade contact</h3>
  <p>Press <b>5</b> to inspect the two blades. The table shows direct contact force in kN and the resulting tip movement in mm for each blade. The direction names the largest component. Heel means towards the truck. Each peak covers the last second in this view.</p>
- <p>Try pushing against a pallet face, then back away. Watch the steel straighten as contact ends. The signed vertical readings include sag from carried loads. The contact table isolates the extra elastic motion from direct pushes, scrapes and impacts. Brief impact forces depend on the physics step. The model has no permanent bending or steel failure.</p>
+ <p>The dashed line follows the original blade. The teal dot tracks the actual tip. An amber diamond marks where a yielded tip would settle without load. The steel can spring back partway and keep a bend. The contact table isolates recoverable motion due to direct contact. The tip labels include cargo and permanent set.</p>
+ <p><b>Trial</b> compares the current elastic stress estimate with the assumed 825 MPa yield strength. <b>Peak</b> retains the largest comparison this run. <b>Yielding</b> means plastic strain is changing. <b>Set</b> is the remaining tip offset in millimetres. <b>At limit</b> flags an extreme load beyond the model’s strain range. Impact peaks vary with time step. This is an estimate of fork bending and excludes cracking, fatigue and fracture.</p>
+ <p><b>Setup → Tip test → Yield test</b> selects the 4250 with a 3,200 kg test pallet. Hold <b>Shift + ↑</b> for about 1.3 seconds, then lower with <b>Shift + ↓</b>. Check the right blade after the load comes off. For comparison, select both blades and centre the lateral CoG offset. A new run replaces the forks. Changing cabs or using F8 keeps the bend.</p>
  <h3>Battery and load display</h3>
  <p>The white triangle fills from left to right in proportion to <b>Ground</b> speed in either direction. Full width corresponds to the truck’s straight-line maximum, 12.875 km/h on the 4250 and 12.9 km/h on the 7500. Both round to 12.9 km/h on the display. Lower speed caps leave that scale unchanged.</p>
  <p>The cab LCD shows remaining charge, terminal voltage and the same load in kg as the <b>Carriage load</b> panel. The panel also shows the vertical force in newtons, with the empty carriage and attachment tared. Divide that force by 9.80665 m/s² to get the kg reading. Accelerating a load upward can briefly raise the reading above its resting mass. The gold <b>Item CoG</b> label shows the individual item’s mass.</p>
@@ -702,8 +705,8 @@
  <p>The simple moving average (SMA) uses one sample per physics tick. The sample count scales with the rate to preserve the selected time window. A longer window steadies the reading and takes longer to show a change. The load, fork forces and tip flex refresh 24 times per simulated second by default.</p>
  <p>For a close look at an impact, choose Raw and enable Refresh every frame. Stability alerts, truck motion and CSV samples always use the original simulation values.</p>
  <h3>Fork flex</h3>
- <p>Tip flex measures how far each tip bends below the unloaded blade, in millimetres. Lift is the height at the heel. Tilt is the commanded fork angle relative to the chassis. Level forks under load can still have drooping tips.</p>
- <p>Press 5 or click Tip flex for a close-up. The dashed lines show the unloaded profiles at the current tilt. The load stays in the simulation while hidden. Click Show pallet to see the translucent deck and runners. Gold arrows mark the estimated load position along each blade. Forces are shown in kN. Drag to orbit, use the wheel to zoom and press 5 again to return to the same sight line. In mouse travel mode use middle drag to orbit.</p>
+ <p>Tip flex measures each tip’s total displacement below its original profile in millimetres. An amber readout means the blade retains a bend after unloading. Lift is the height at the heel. Tilt is the commanded fork angle relative to the chassis. Level forks under load can still have drooping tips.</p>
+ <p>Press 5 or click Tip flex for a close-up. The dashed lines show the original straight profiles at the current tilt. The load stays in the simulation while hidden. Click Show pallet to see the translucent deck and runners. Gold arrows mark the estimated load position along each blade. Forces are shown in kN. Drag to orbit, use the wheel to zoom and press 5 again to return to the same sight line. In mouse travel mode use middle drag to orbit.</p>
  <p>Try the nominal load preset on Open floor. Compare a load centre of 0.60 m with 0.90 m, then try a lateral offset of 0.20 m. Watch the tips respond as lift starts and stops. The run CSV includes both tip drops, tip angles and estimated blade reactions.</p>
  <h3>Stability preview</h3>
  <p>The amber diamond is the current load line. The translucent violet diamond is its position 0.50 s ahead if you hold the current controls. The dotted path shows the next half-second. A fading amber trace shows the previous two seconds. Click the violet row in Stability to toggle the prediction.</p>
@@ -795,7 +798,7 @@
  <p>Dock 02 models a restrained 53 ft dry van with a rigid bed on two spring and damper supports. Their positions, stiffness, damping and travel limits are estimates. The model allows vertical movement and pitch. It omits side roll, trailer creep, automatic ride height correction, floor flex and bag movement within wrapped loads. The shipment mass is a simulation input and does not establish trailer or road capacity.</p>
  <p>Snow changes tyre grip only. Wetness represents a film on each tread. The model estimates the rates of pickup, shedding and evaporation and the effect on friction. It omits ploughing, build-up, ice formation and snow depletion. Use it to compare simulated runs, never to estimate real stopping distances.</p>
  <p>The 4250’s individual component masses, mast pivot, rail overlap, chain routing, hydraulic strokes, battery response and tyre characteristics are estimates. The 5.994 m raised height includes the backrest. The standard 4250-C40 blade is 38.1 mm thick, with a reconstructed transition to a 44 mm shank at the hooks. Its bending and contact response use the thinner blade. Its steering, brake logic and attachments share simulation assumptions with the 7500.</p>
- <p>Friction against the floor and friction against the forks are separate estimates. Dry cargo moves as one rigid unit. Water totes approximate slosh with two damped modes and a clipped plane. Loose drums use cylindrical floor contact with estimated rolling resistance. Attachment mass, stiffness, clamp tolerances and geometry are scenario estimates. The previous nominal load reference does not establish an attachment rating. Remaining masses, component centres, inertia, support locations, tyre response and grip, hydraulic ramps, steering and speed-limit thresholds are estimates. No manufacturer control software or measured rollover trials were available. Mast sway uses a damped response in each horizontal direction. The rail sections remain rigid. Pallet pockets and impact contacts are simplified. Damage is not modelled. High loads and unrestricted travel are virtual stress tests.</p>
+ <p>Friction against the floor and friction against the forks are separate estimates. Dry cargo moves as one rigid unit. Water totes approximate slosh with two damped modes and a clipped plane. Loose drums use cylindrical floor contact with estimated rolling resistance. Attachment mass, stiffness, clamp tolerances and geometry are scenario estimates. The previous nominal load reference does not establish an attachment rating. Remaining masses, component centres, inertia, support locations, tyre response and grip, hydraulic ramps, steering and speed-limit thresholds are estimates. No manufacturer control software or measured rollover trials were available. Mast sway uses a damped response in each horizontal direction. The rail sections remain rigid. Pallet pockets and impact contacts are simplified. The active forks retain plastic bends. Breakage and other component damage are outside this model. High loads and unrestricted travel are virtual stress tests.</p>
  <p>Use this for exploring trends only. It cannot determine safe loads, speeds or slope limits, certify training or predict the tipping point of a particular truck. Consult the actual data plate, operator manual and qualified instructor for real equipment.</p>
  <p>References include Raymond’s 4150/4250 specification sheet (4250-C40TT, p. 4), Raymond 7000 Series literature and Toyota Material Handling International 7500/7520 Single-Reach specifications. The source package includes model notes, sources and checks.</p></div>
  </div>

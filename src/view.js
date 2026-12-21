@@ -14,7 +14,7 @@ import { truck as spec, clamp, DEG, rackRuns, rackRows, warehouse } from './spec
 import { face, forkRot } from './inertia.js'
 import { tipLocal, drop, sideBend, shortening } from './flex.js'
 import { LoadMarker } from './loadMarker.js'
-import { captureContact, drawContact } from './bladeReadout.js'
+import { captureContact, drawContact, setMark } from './bladeReadout.js'
 const up = new V(0, 1, 0),
   ahead = new V(0, 0, -1)
 // Side-on from the aisle, clear of the other mast and the charger.
@@ -564,9 +564,14 @@ export class View {
         g.stroke()
       }
       g.setLineDash([])
-      const reading = side < 0 ? gauges.flex.left : gauges.flex.right
-      labels.push({ actual, side, drop: reading.tip * 1000 })
       const blade = side < 0 ? s.flex.left : s.flex.right
+      const reading = side < 0 ? gauges.flex.left : gauges.flex.right
+      const p = blade.plastic
+      const rest = p && Math.hypot(p.tipX, p.tipY, p.tipZ || 0) >= .0000005
+        ? project(new V(x + p.tipX, -p.tipY, -s.flex.length + (p.tipZ || 0))) : null
+      // The live tip and the unloaded reference must use the same tick.
+      // The separately configured carriage gauges keep their averaging.
+      labels.push({ actual, rest, side, drop: blade.tip * 1000 })
       if (this.showLoad && (s.load || s.focusBox) && reading.force > 1) {
         const pos = new V(x + sideBend(blade, reading.at), -drop(blade, reading.at),
           -reading.at + shortening(blade, reading.at))
@@ -602,36 +607,60 @@ export class View {
     this.sampleBladeContact(s)
     const contact = drawContact(g, this.bladeContact)
     const drive = document.getElementById('drive').getBoundingClientRect()
+    const right = document.getElementById('telemetry').getBoundingClientRect().left || this.w
+    const avoid = labels.flatMap(({actual,rest})=>rest?[actual,rest]:[actual])
+      .map(([x,y])=>({left:x-10,right:x+10,top:y-10,bottom:y+10}))
+    if (contact) {
+      avoid.push(...contact.obstacles, { ...contact, right: contact.left + contact.width, bottom: contact.top + contact.height })
+      g.beginPath()
+      g.rect(0,0,this.w,this.h)
+      g.rect(contact.left,contact.top,contact.width,contact.height)
+      g.clip('evenodd')
+    }
+    avoid.push(drive)
     labels.sort((a, b) => a.actual[1] - b.actual[1])
     labels.forEach(({ actual: [x, y], side, drop }, i) => {
-      const direction = i === 0 ? -1 : 1
-      const value = (side < 0 ? 'L  ' : 'R  ') + drop.toFixed(1) + ' mm'
+      if (x < 0 || x > right || y < 0 || y > this.h) return
+      const value = (side < 0 ? 'L  ' : 'R  ') + (Math.abs(drop)<.05?0:drop).toFixed(1) + ' mm'
       g.font = '500 12px Plex,monospace'
       const w = g.measureText(value).width + 20
-      const cx = clamp(x + (x > this.w * 0.5 ? -34 : 34), w / 2 + 10, this.w - w / 2 - 10)
-      const top = contact && cx + w / 2 > contact.left && cx - w / 2 < contact.left + contact.width
-        ? contact.top + contact.height + 17 : 105
-      const bottom = cx - w / 2 < drive.right ? drive.top - 17 : this.h - 88
-      const cy = clamp(y + direction * 56, top, bottom)
-      g.beginPath()
-      g.moveTo(x, y)
-      g.lineTo(x, y + direction * 17)
-      g.lineTo(cx, cy)
-      g.lineWidth = 1.5
-      g.strokeStyle = '#162831'
-      g.stroke()
-      g.fillStyle = '#13232ef7'
-      g.beginPath()
-      g.roundRect(cx - w / 2, cy - 13, w, 26, 6)
-      g.fill()
+      // A bent tip can approach its callout or the other fork's marker.
+      // Try either side, keeping the contact instrument readable.
+      const sign = x > right * .5 ? -1 : 1
+      for (const dy of [i ? 56 : -56, i ? -56 : 56, 0]) {
+        const offset = dy ? 34 : w / 2 + 31
+        const cy = clamp(y + dy, 112, this.h - 88)
+        const cx = [sign,-sign].map(d=>clamp(x + d*offset, w/2+10, right-w/2-10))
+          .find(c=>!avoid.some(b=>c+w/2+4>b.left && c-w/2-4<b.right && cy+17>b.top && cy-17<b.bottom))
+        if (cx === undefined) continue
+        avoid.push({left:cx-w/2,right:cx+w/2,top:cy-13,bottom:cy+13})
+        g.beginPath()
+        g.moveTo(x, y)
+        g.lineTo(x, y + Math.sign(dy) * 17)
+        g.lineTo(cx, cy)
+        g.lineWidth = 1.5
+        g.strokeStyle = '#162831'
+        g.stroke()
+        g.fillStyle = '#13232ef7'
+        g.beginPath()
+        g.roundRect(cx - w / 2, cy - 13, w, 26, 6)
+        g.fill()
+        g.fillStyle = '#9bfde5'
+        g.textAlign = 'center'
+        g.fillText(value, cx, cy + 4)
+        break
+      }
+    })
+    for (const {actual:[x,y],rest} of labels) {
+      if (rest) setMark(g, ...rest)
       g.fillStyle = '#9bfde5'
-      g.textAlign = 'center'
-      g.fillText(value, cx, cy + 4)
+      g.strokeStyle = '#162831'
+      g.lineWidth = 1.5
       g.beginPath()
       g.arc(x, y, 3.8, 0, 2 * pi)
       g.fill()
       g.stroke()
-    })
+    }
     g.restore()
   }
   walkFrame(s) {

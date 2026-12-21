@@ -1,3 +1,4 @@
+import { copyPlastic } from './plastic.js'
 import { halfWidth, halfDepth, insertionHalf, bearerDrop } from './palletDims.js'
 // SI. In the fork frame x is right and distance u runs toward the tip (-z).
 // The unloaded blade surface defines zero. Deflections are positive down.
@@ -98,9 +99,22 @@ export function contactAt(b,field,u){
   const x=clamp(u/beamPitch(b),0,spans), j=Math.min(spans-1,Math.floor(x))
   return p[j]+(p[j+1]-p[j])*(x-j)
 }
-export const sideBend=(b,u)=>contactAt(b,'contactX',u)
-export const shortening=(b,u)=>contactAt(b,'contactZ',u)
-export const drop=(b,u)=>supportDrop(b,u)-contactAt(b,'contactY',u)
+function retained(b,key,u){
+  const values=b.plastic?.[key]
+  if(!values)return 0
+  const x=clamp(u/beamPitch(b),0,spans),j=Math.min(spans-1,Math.floor(x))
+  return values[j]+(x-j)*(values[j+1]-values[j])
+}
+export const plasticDrop=(b,u)=>retained(b,'Y',u)
+export const sideBend=(b,u)=>contactAt(b,'contactX',u)+retained(b,'X',u)
+export const shortening=(b,u)=>contactAt(b,'contactZ',u)+retained(b,'Z',u)
+export const drop=(b,u)=>supportDrop(b,u)-contactAt(b,'contactY',u)+plasticDrop(b,u)
+function restSlope(b,u){
+  const a=b.plastic?.Y
+  if(!a)return 0
+  const ds=beamPitch(b), j=clamp(Math.floor(u/ds),0,spans-1)
+  return (a[j+1]-a[j])/ds
+}
 export function supportDrop(blade, u) {
   if (blade.armN) return (blade.force - blade.armN) * influence(blade)(u, L) + blade.armN * influence(blade)(u, blade.armAt)
   if (!blade.profile) return blade.force * influence(blade)(u, blade.at)
@@ -109,7 +123,7 @@ export function supportDrop(blade, u) {
   return blade.profile[i] + (blade.profile[i + 1] - blade.profile[i]) * (x - i)
 }
 export function tangent(blade,u) {
-  const base=supportTangent(blade,u)
+  const base=supportTangent(blade,u)+restSlope(blade,u)
   if(!blade.contactY)return base
   const step=beamPitch(blade)
   const j=clamp(Math.floor(u/step),0,spans-1)
@@ -165,14 +179,20 @@ export class ForkFlex {
     if (this.right.profile) f.right.profile = this.right.profile.slice()
     for(const b of [f.left,f.right])if(b.contactX)
       for(const key of ['contactX','contactY','contactZ','contactDX','contactDY'])b[key]=b[key].slice()
+    for(const b of [f.left,f.right])if(b.plastic)b.plastic=copyPlastic(b.plastic)
     f.deck = this.deck.clone()
     f.origin = this.origin.clone()
     return f
   }
   // Static equilibrium at spawn. Free pallets are solved by stock.js.
   settle(p, tilt = 0) {
-    this.left = blade()
-    this.right = blade()
+    // Settling a new load or recovering a truck preserves the steel.
+    // Only construction of a new run installs a fresh pair of forks.
+    for(const key of ['left','right']){
+      const history=this[key]?.plastic
+      this[key]=blade()
+      if(history)this[key].plastic=history
+    }
     if (this.dock) this.left.dock = this.right.dock = true
     if (this.extended) this.left.extended = this.right.extended = true
     if (p) {
@@ -290,18 +310,18 @@ export class ForkFlex {
       // while preserving their combined longitudinal moment. At an end
       // stop the other (interior) contact fixes the tangent.
       const c = influence(this)
-      const gradient = (f, x) => f * c(x, x, true)
-      const residual = (d) => gradient(l.force, a - w * d) - gradient(r.force, a + v * d)
+      const gradient = (b, x) => b.force * c(x, x, true) + restSlope(b,x)
+      const residual = (d) => gradient(l, a - w * d) - gradient(r, a + v * d)
       let lo = Math.max(w ? (a - limit) / w : -Infinity, v ? (min - a) / v : -Infinity)
       let hi = Math.min(w ? (a - min) / w : Infinity, v ? (limit - a) / v : Infinity)
       if (residual(lo) <= 0) split = lo
       else if (residual(hi) >= 0) split = hi
-      else if (Math.abs(l.force - r.force) > 1e-9) {
+      else if (l.plastic?.Y || r.plastic?.Y || Math.abs(l.force - r.force) > 1e-9) {
         // For a constant section the slope varies with F a².
         const fl = Math.sqrt(l.force),
           fr = Math.sqrt(r.force)
         split = (a * (fl - fr)) / (w * fl + v * fr)
-        if (a - w * split > taper || a + v * split > taper) {
+        if (l.plastic?.Y || r.plastic?.Y || a - w * split > taper || a + v * split > taper) {
           for (let j = 0; j < 22; j++) {
             const mid = (lo + hi) / 2
             if (residual(mid) > 0) lo = mid
@@ -312,8 +332,8 @@ export class ForkFlex {
       }
       l.at = clamp(a - w * split, min, limit)
       r.at = clamp(a + v * split, min, limit)
-      const sl = gradient(l.force, l.at),
-        sr = gradient(r.force, r.at)
+      const sl = gradient(l, l.at),
+        sr = gradient(r, r.at)
       slope =
         l.at >= limit - 1e-9 || r.at >= limit - 1e-9
           ? Math.max(sl, sr)

@@ -66,12 +66,16 @@ test('Warehouse staging holds the whole shipment. The count reverses on re-lift 
   assert.equal(receipt(s).received,23)
 })
 
-test('The trailer run exports live shipment and bed values and both formats append rate and contact channels',()=>{
+test('The trailer run exports live shipment and bed values and both formats append rate, contact and plasticity channels',()=>{
   const s=scene({palletKg:40,trailerHeight:-75,suspension:true,dockJoints:false})
   s.step({})
   const row=runSample(s,{})
   const header=csv([row]).split('\r\n')[0].split(',')
-  assert.equal(row.length,227)
+  const steel = ['left','right'].flatMap(side=>['trial_MPa','peak_trial_MPa','heel_H_MPa','trial_at_mm',
+    'set_right_mm','set_down_mm','set_aft_mm','yielding','strain_limited'].map(field=>side+'_fork_'+field))
+  assert.equal(row.length,227+steel.length)
+  assert.deepEqual(header.slice(227),steel)
+  assert.ok(row.slice(227).every(Number.isFinite))
   assert.equal(row[header.indexOf('physics_tps')],240)
   assert.equal(header.length,row.length)
   assert.equal(row[header.indexOf('pallets_in_trailer')],24)
@@ -93,5 +97,8 @@ test('The trailer run exports live shipment and bed values and both formats appe
   assert.equal(empty[header.indexOf('trailer_cargo_N')],0)
   const closed=new Sim({spawn:'dock'})
   closed.step({})
-  assert.equal(runSample(closed,{}).length,208)
+  const dockRow=runSample(closed,{})
+  assert.equal(dockRow.length,208+steel.length)
+  assert.deepEqual(csv([dockRow]).split('\r\n')[0].split(',').slice(208),steel)
+  assert.ok(dockRow.slice(208).every(Number.isFinite))
 })

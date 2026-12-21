@@ -32,6 +32,14 @@ export function clearPose(s, restPose) {
   })
   probe.flex = s.flex.clone()
   probe.flex.settle(s.load)
+  // Recovery rights the truck without straightening its blades. Allow a
+  // low, permanently bent tip to clear the slab before searching for space.
+  if (probe.flex.left.plastic?.Y || probe.flex.right.plastic?.Y) {
+    let raise = 0
+    for (const b of truckBoxes(probe))
+      if (b.kind === 'fork' || b.kind === 'load') raise = Math.max(raise, 0.02 - (b.o.y - b.b))
+    probe.h += raise
+  }
   probe.mass = massProps(probe)
   const { x, z } = s.o,
     yaw = s.yaw()

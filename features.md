@@ -54,6 +54,25 @@ Choose **O → Push test → Empty → Start run**. Press **5** and ease forward
 
 **Blade contact** tracks each fork separately. The two live values are the magnitude of the contact force and the resulting tip displacement. The direction describes the largest component. Heel means towards the truck and Nose means away from it. Peaks are independent maxima over the last second in this view. Vertical labels beside the blades include carried weight. The new contact table isolates the extra movement from pushing, scraping and striking objects.
 
+### Compare springback and permanent set
+
+Choose **O → Tip test → Yield test → Start run**. The preset uses the normal pallet and fork physics. It selects the Dockstocker, a 3,200 kg test pallet with its centre offset towards the right blade, and 20 mm of insertion. No preset force or bend is applied.
+
+1. Hold **Shift + ↑** for about 1.3 seconds, until Lift reads roughly **0.24 m**. Release it and watch the right blade. The teal dot shows its current position. The dashed line follows the original blade at the current tilt.
+2. Use **Shift + ↓** until the pallet is supported by the slab and load on the tip drops to zero. The amber diamond marks the estimated unloaded position. The amount that springs back is elastic. The remaining displacement is the **permanent set**.
+3. For a comparison, select **Yield test** again, choose **Both** and set **Lateral CoG offset** to **0 m**. Repeat the same motion. Both blades return to their original shape in the reference run.
+
+| Reading | Meaning |
+| --- | --- |
+| Tip Δ in the carriage panel | Total vertical tip displacement relative to the original profile. Amber indicates retained deformation. Press **5** for both blades. |
+| Permanent set | Magnitude of the unloaded tip offset in millimetres, plus the direction of its largest component. |
+| Trial | Elastic stress estimate divided by the assumed original yield strength. A peak above 100% can remain in history after the steel stops yielding. |
+| Peak | Highest trial percentage for this fork in this run. The separate contact peaks use a one-second window. |
+| Yielding / Set | Plastic strain is changing / an unloaded offset remains. The blade can still flex elastically. |
+| At limit | A local strain reached the numerical limit. Treat further displacement as illustrative. |
+
+**Tab** keeps the damage with the truck. Its forks can still bend while parked. **F8** recovers the chassis and keeps the bend. **Backspace** or starting another run installs straight forks. The stress overlay for the carriage bars remains a separate calculation.
+
 ## Load a pushback lane
 
 Open **O → Pushback → Start run** for the 7500 at **09-1-C**. The lane label gives the door, level and left, centre or right position seen from receiving. **F4** toggles a side view of the closest lane at fork height. **2** shows the whole truck and **4** puts the camera at the forks.
@@ -80,6 +99,7 @@ Press **O** to open Setup. The scene sets the initial position, load and task. R
 | Aisle | Check steering clearance from the cab, then switch to Overhead to see the path of the rear end. |
 | Trailer | Use the 4250 at Dock 02. Remove pallets and observe bed height and pitch as cargo leaves the trailer. |
 | Dock | Toggle snow on the dock plates. Compare individual tread speeds and wetness with ground speed. |
+| Tip test | Load one tip, choose Yield test to produce a permanent bend or compare both forks together. |
 | End lift | Try the 7500 side lift or select Dockstocker after End lift to set up the rear lift. |
 | Charging | Back into bay 05, leave the cab and check the charger and the battery in F2. |
 | Turn test | Run the same steering and braking sequence with different lift heights or load centres. |

@@ -1035,13 +1035,15 @@ export class Sim {
       // Cover one tick of travel at the thin nose, where a board can
       // otherwise be penetrated by more than the entire toe thickness.
       // Only the gap along the front contact normal can stop the truck.
+      const steel = a.forkSide<0 ? this.flex.left : this.flex.right
+      const recoverable = steel.tip-(steel.plastic?.tipY||0)
       const nose = a.kind === 'fork' && !this.flex.clamp && a.forkAt > this.flex.length - .03
         ? Math.min(.095, .002 + DT * (this.groundSpeed + this.omega.length() * a.o.distanceTo(this.com))) : 0
       const advance = nose || (a.kind === 'load' && !this.jaws && things.some(b => !b.p) ? DT * this.groundSpeed : 0)
       // Allow the deformed tip to regain its shape without losing
       // contact just because its elastic travel exceeds the skin.
       const gapToTruck = a.kind==='fork' ?
-        Math.max(.004,nose,Math.abs(a.forkSide<0?this.flex.left.tip:this.flex.right.tip)*DT/(DT+.012)+.001) : .004
+        Math.max(.004,nose,Math.abs(recoverable)*DT/(DT+.012)+.001) : .004
       // Only sweep towards the dock beam faces. No vertical inflation of
       // the beam opening, even at the highest approach speed at 60 TPS.
       const beamTravel = a.kind === 'mast' || a.kind === 'carriage' || a.kind === 'guard'
@@ -1275,7 +1277,7 @@ export class Sim {
     const rebounding = !!(this.flex.left.profile || this.flex.right.profile)
     if (this.jaws) supportedDrum(this, contacts)
     results(this, beams, contacts)
-    this.flexUpdated = finishBlades(this,steelRows) || rebounding || !!(this.flex.left.profile || this.flex.right.profile)
+    this.flexUpdated = finishBlades(this,steelRows,beams) || rebounding || !!(this.flex.left.profile || this.flex.right.profile)
     if(this.parkBodies)advanceParked(this,passive,contacts)
     stepScale(this, contacts, old)
     if (this.dockBed) {

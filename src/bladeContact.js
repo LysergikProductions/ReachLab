@@ -1,6 +1,8 @@
 // Elastic compliance of direct fork contacts. Coordinates in the blade
 // frame are X right, Y up, Z towards the heel. A compressive load applied
 // above the neutral axis can lift a tip even with no vertical reaction.
+import {updatePlastic} from './plastic.js'
+import {sideBend} from './flex.js'
 import {DT, truck, dockTruck, clamp} from './spec.js'
 import {E, width, thickness, beamPitch, spans, drop, supportDrop, tangent, contactAt} from './flex.js'
 import {sleeve, sleeveWidth, sleeveHeight} from './sleeves.js'
@@ -65,7 +67,9 @@ function couple(b,rows){
   const scale=1/(DT*(tau+DT))
   for(const a of rows){
     const r=a.row
-    const wire={terms:[],coeff:[]}
+    // When two blades touch, both compliance blocks contribute to
+    // the same velocity constraint with their own action/reaction sign.
+    const wire=r.bending||{terms:[],coeff:[]}
     for(const v of rows){
       if(a.bearing && v.bearing)continue
       const k=scale*flexibility(a,v)
@@ -82,31 +86,33 @@ function couple(b,rows){
     }
   }
 }
-export function bladeRows(s,contacts){
+export function bladeRows(s,contacts,parked=false){
   if(s.flex.clamp)return
   let rows, base, inv, section
   for(const c of contacts){
-    if(c.kind!=='fork' || Math.abs(c.side)!==1)continue
+    const second=parked && c.normal.b===s
+    const side=parked ? (second?c.forkB:c.normal.a===s?c.forkA:0) : c.kind==='fork'?c.side:0
+    if(Math.abs(side)!==1)continue
     if(!rows){
       rows=[[],[]]
-      base=s.world(face(s))
-      inv=s.q.clone().multiply(forkRot(s)).invert()
+      base=parked ? s.forkBase.clone().addScaledVector(s.axis,s.slide).applyQuaternion(s.q).add(s.o) : s.world(face(s))
+      inv=s.q.clone().multiply(parked?s.forkRot:forkRot(s)).invert()
       section=sections[2*Number(s.dock)+Number(s.flex.extended)]
     }
     const p=c.pair?c.point.clone():s.com.clone().add(c.normal.r)
     p.sub(base).applyQuaternion(inv)
-    const b=c.side<0?s.flex.left:s.flex.right
+    const b=side<0?s.flex.left:s.flex.right
     const u=clamp(-p.z,0,s.flex.length), m=moments(section,u)
-    const dx=p.x-c.side*truck.forkOffset-contactAt(b,'contactX',u)
+    const dx=p.x-side*truck.forkOffset-sideBend(b,u)
     const dy=p.y+drop(b,u)
-    const out=rows[c.side<0?0:1]
+    const out=rows[side<0?0:1]
     for(const row of c.pair?[c.normal,c.t,c.u]:[c.normal,c.sideways,c.longitudinal]){
-      const {x,y,z}=(row.axis||row.n).clone().applyQuaternion(inv)
+      const {x,y,z}=(row.axis||row.n).clone().applyQuaternion(inv).multiplyScalar(second?-1:1)
       out.push({u,m,row,x,y,z,dx,dy,mx:u*x+dx*z,my:u*y+dy*z})
     }
   }
   if(!rows)return
-  for(const c of contacts)if(c.beam && rows[c.side]?.length){
+  if(!parked)for(const c of contacts)if(c.beam && rows[c.side]?.length){
     const u=c.at, y=-c.cos
     rows[c.side].push({u,m:moments(section,u),row:c.normal,x:0,y,z:0,mx:0,my:u*y,bearing:true})
   }
@@ -115,10 +121,37 @@ export function bladeRows(s,contacts){
 }
 // Accumulate the signed response to the solved impulses along all 33
 // stations. Never add these impulses to the rigid truck a second time.
-export function finishBlades(s,block){
+// Form one signed section load for each real contact. Support pressure
+// and retained cargo are mutually exclusive. Do not apply the same
+// beam reaction again via the contact block's cross-coupling entries.
+function materialStep(s,b,rows,beam){
+  const loads=[]
+  for(const a of rows||[]){
+    if(a.bearing)continue
+    const f=impulse(a.row)/DT
+    if(f)loads.push({u:a.u,x:f*a.x,y:f*a.y,z:f*a.z,dx:a.dx,dy:a.dy})
+  }
+  if(beam?.length && !s.load){
+    for(const a of beam){
+      const force=a.normal.p*a.cos/DT
+      if(force)loads.push({u:a.at,x:0,y:-force,z:0,dx:0,dy:0})
+    }
+  }else if(!b.profile && b.force>0){
+    const arm=b.armN||0
+    loads.push({u:arm?truck.forkLength:b.at,x:0,y:arm-b.force,z:0,dx:0,dy:0})
+    if(arm)loads.push({u:b.armAt,x:0,y:-arm,z:0,dx:0,dy:0})
+  }
+  return updatePlastic(b,loads,DT)
+}
+export function finishBlades(s,block,beams){
   let changed=false
   for(let i=0;i<2;i++){
     const b=i?s.flex.right:s.flex.left, rows=block?.rows[i]
+    if(materialStep(s,b,rows,beams?.[i])){
+      b.tip=drop(b,s.flex.length)
+      b.angle=-Math.atan(tangent(b,s.flex.length))
+      changed=true
+    }
     if(!b.contactX && !rows?.length)continue
     const active=[]
     let fx=0,fy=0,fz=0

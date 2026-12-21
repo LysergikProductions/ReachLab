@@ -1,5 +1,6 @@
 // Continuous forged profile. A section is swept down the shank, through
-// concentric heel radii and along the blade. Only the elastic stations move.
+// concentric heel radii and along the blade. Stations follow elastic
+// deflection and any permanent change in the unloaded blade profile.
 import { sleeve, sleeveWidth, sleeveHeight } from './sleeves.js'
 import * as T from 'three'
 import { truck as spec, dockTruck, palletPocket } from './spec.js'
@@ -62,24 +63,31 @@ const plain = profiles(),
   dockPlain = profiles(false,dockTruck.blade),
   dockExtended = profiles(true,dockTruck.blade)
 const rowsFor=(extended,dock)=>dock ? (extended?dockExtended:dockPlain) : (extended?extendedProfile:plain)
-// Keep each section centred on the solver's material station. When
-// bending sideways, turn the width axis with the local tangent instead
-// of shearing the two edges at the rounded nose. The shank stays fixed.
+// Follow the same top-face datum as the collision chords. For contact
+// and residual bends rotate both cross-section axes, keeping the actual
+// thickness perpendicular to the tangent even after a large overload.
 function sectionPose(out, blade, u) {
   out.y = -drop(blade, u)
-  out.x = out.z = out.sin = 0
-  out.cos = 1
-  if (!u || !blade.contactX) return
+  out.x = out.z = out.sin = out.nx = out.nz = 0
+  out.cos = out.ny = 1
+  if (!u || (!blade.contactX && !blade.plastic?.Y)) return
   const half = beamPitch(blade) * .5
   const a = Math.max(0, u - half), b = Math.min(blade.extended ? sleeve.length : L, u + half)
   const dx = sideBend(blade, b) - sideBend(blade, a)
+  const dy = drop(blade, a) - drop(blade, b)
   const dz = b - a - (shortening(blade, b) - shortening(blade, a))
   out.x = sideBend(blade, u)
   out.z = shortening(blade, u)
-  if (dx) {
-    const length = Math.hypot(dx, dz)
-    out.sin = dx / length
-    out.cos = dz / length
+  const plan = dx ? Math.hypot(dx, dz) : dz
+  if (plan) {
+    out.sin = dx / plan
+    out.cos = dz / plan
+  }
+  const length = Math.hypot(plan, dy)
+  if (length) {
+    out.nx = -out.sin * dy / length
+    out.ny = plan / length
+    out.nz = out.cos * dy / length
   }
 }
 // Lowest projection of the actual flexed fork surfaces along gravity.
@@ -88,7 +96,7 @@ export function forkMinimum(flex, axis) {
   const rows = rowsFor(flex.extended,flex.dock)
   const side = spec.forkOffset * axis.x
   let lowest = Infinity
-  if (flex.left.contactX || flex.right.contactX) {
+  if (flex.left.contactX || flex.right.contactX || flex.left.plastic?.Y || flex.right.plastic?.Y) {
     const pose = {}
     for (const blade of [flex.left, flex.right]) {
       const offset = blade === flex.left ? -side : side
@@ -96,8 +104,9 @@ export function forkMinimum(flex, axis) {
         sectionPose(pose, blade, station)
         const move = offset + axis.x * pose.x + axis.y * pose.y + axis.z * pose.z
         const across = axis.x * pose.cos + axis.z * pose.sin
+        const normal = axis.x * pose.nx + axis.y * pose.ny + axis.z * pose.nz
         for (const p of points)
-          lowest = Math.min(lowest, move + across * p[0] + axis.y * p[1] + axis.z * p[2])
+          lowest = Math.min(lowest, move + across * p[0] + normal * p[1] + axis.z * p[2])
       }
     }
     return lowest
@@ -160,21 +169,32 @@ export function forkGeometry(extended = false, dock = false) {
   geo.computeBoundingSphere()
   geo.boundingSphere.radius += 0.22
   const poses = rows.map(() => ({}))
-  let F = 0,
+  let lastSet, lastVersion, F = 0,
     at = 0.6
   geo.userData.bend = (b) => {
     const dynamic = b.profile || b.contactX
-    if (!dynamic && F === b.force && at === b.at && F !== null) return
+    // Reusing the geometry across cabs must invalidate the old rest
+    // profile, even when both blades are unloaded or have the same set ID.
+    const set = b.plastic?.Y
+    const version = b.plastic?.version
+    const restChanged = lastSet !== set || lastVersion !== version
+    if (!restChanged && !dynamic && F === b.force && at === b.at && F !== null) return
+    lastSet = set
+    lastVersion = version
     F = dynamic ? null : b.force
     at = b.at
     for (let i = 0; i < rows.length; i++) sectionPose(poses[i], b, rows[i].station)
     // Always start from the forged geometry. An elastic return must
     // clear the old X/Z offsets even if vertical loading is unchanged.
     for (let k = 0; k < station.length; k++) {
-      const t = poses[station[k]], x = coords[3*k]
-      pos.setXYZ(k, x*t.cos+t.x, coords[3*k+1]+t.y, coords[3*k+2]+t.z+x*t.sin)
+      const t = poses[station[k]], x = coords[3*k], y = coords[3*k+1]
+      pos.setXYZ(k, x*t.cos+y*t.nx+t.x, y*t.ny+t.y, coords[3*k+2]+t.z+x*t.sin+y*t.nz)
     }
     pos.needsUpdate = true
+    if (restChanged) {
+      geo.computeBoundingSphere()
+      geo.boundingSphere.radius += 0.22
+    }
     geo.computeVertexNormals()
   }
   return geo

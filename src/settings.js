@@ -575,6 +575,12 @@ export function setup(onApply) {
         : briefs[loc]
     if (loc === 'endLift' && draft.truck === '4250')
       $('brief').textContent = 'Rear lift · Press Tab to leave D-01. Walk around to R-02 in bay 01 and board. Press L to level, then ease the tips under the rear sill of D-01. Use 5 and Shift + ↑.'
+    $('yieldTest').hidden = !tip
+    const yieldPreset=tip && draft.truck==='4250' && draft.kind==='cartons' &&
+      draft.attachment==='forks' && draft.testSide==='right' && draft.mass===3200 &&
+      draft.testInsertion===.02 && draft.lateral===-.27 && draft.depth===.20 && draft.cargoY===.60
+    $('yieldTest').setAttribute('aria-pressed',String(!!yieldPreset))
+    if(yieldPreset)$('brief').textContent='4250 · Right tip only · 3,200 kg. Hold Shift + ↑ for about 1.3 s, then lower with Shift + ↓. Watch the amber diamond for permanent set after unloading.'
     $('tipSetup').hidden = !tip
     $('hydro').hidden = tip || drum
     $('loads').querySelector('[data-kg="0"]').hidden = tip
@@ -680,6 +686,16 @@ export function setup(onApply) {
         mass: draft.kind === 'cartons' ? Math.min(1900, T.cap) : draft.mass || types[draft.kind].kg,
         limits: false,
       })
+    paint()
+  }
+  // A repeatable experiment using just the existing controls. No
+  // artificial contact force, strength override or initial deformation.
+  $('yieldTest').onclick=()=>{
+    selectTruck('4250',false)
+    Object.assign(draft,{spawn:'pick',kind:'cartons',attachment:'forks',mass:3200,
+      depth:.20,cargoY:.60,lateral:-.27,testSide:'right',testInsertion:.02,
+      extension:0,tilt:0,shift:0,height:.12,drumStack:false,drumSide:false})
+    if(draft.charge<10)draft.charge=def.charge
     paint()
   }
   for (const b of $('scenes').children) b.onclick = () => scene(b.dataset.loc)

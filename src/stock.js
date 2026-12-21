@@ -372,7 +372,7 @@ export function stockContacts(s, contacts) {
         for (const q of manifold(part, f, hit, skin)) {
           const c=f.sprung ? fixturePatch(s, a, q, 0.3, f)
             : patch(a, f.parked?wakeParked(s,f):null, q, f.kind === 'shelf' ? 0.34 : 0.3)
-          if(f.parked)c.headB=f.head
+          if(f.parked){c.headB=f.head; c.forkB=f.passiveSide}
           contacts.push(c)
         }
       }
