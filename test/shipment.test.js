@@ -66,16 +66,25 @@ test('Warehouse staging holds the whole shipment. The count reverses on re-lift 
   assert.equal(receipt(s).received,23)
 })
 
-test('The trailer run exports live shipment and bed values and both formats append rate, contact and plasticity channels',()=>{
+test('The trailer run exports live shipment and bed values and both formats append rate, contact, plasticity and fracture channels',()=>{
   const s=scene({palletKg:40,trailerHeight:-75,suspension:true,dockJoints:false})
   s.step({})
   const row=runSample(s,{})
   const header=csv([row]).split('\r\n')[0].split(',')
   const steel = ['left','right'].flatMap(side=>['trial_MPa','peak_trial_MPa','heel_H_MPa','trial_at_mm',
     'set_right_mm','set_down_mm','set_aft_mm','yielding','strain_limited'].map(field=>side+'_fork_'+field))
-  assert.equal(row.length,227+steel.length)
-  assert.deepEqual(header.slice(227),steel)
-  assert.ok(row.slice(227).every(Number.isFinite))
+  const fracture=['left','right'].flatMap(side=>['damage_pct','fatigue_pct','crack_depth_pct','damage_at_mm','broken',
+    'crack_depth_mm','K_MPa_sqrt_m','Kc_MPa_sqrt_m','crack_face','crack_cause','break_mode','crack_at_break_mm'].map(field=>side+'_fork_'+field))
+  function verify(data,offset){
+    const [keys,values]=csv([data]).split('\r\n').map(line=>line.split(','))
+    assert.equal(keys.length,values.length)
+    assert.deepEqual(keys.slice(offset),[...steel,...fracture])
+    for(let i=offset;i<keys.length;i++){
+      if(/_(face|cause|mode)$/.test(keys[i]))assert.equal(values[i],'')
+      else assert.ok(Number.isFinite(data[i]),keys[i])
+    }
+  }
+  verify(row,227)
   assert.equal(row[header.indexOf('physics_tps')],240)
   assert.equal(header.length,row.length)
   assert.equal(row[header.indexOf('pallets_in_trailer')],24)
@@ -97,8 +106,5 @@ test('The trailer run exports live shipment and bed values and both formats appe
   assert.equal(empty[header.indexOf('trailer_cargo_N')],0)
   const closed=new Sim({spawn:'dock'})
   closed.step({})
-  const dockRow=runSample(closed,{})
-  assert.equal(dockRow.length,208+steel.length)
-  assert.deepEqual(csv([dockRow]).split('\r\n')[0].split(',').slice(208),steel)
-  assert.ok(dockRow.slice(208).every(Number.isFinite))
+  verify(runSample(closed,{}),208)
 })

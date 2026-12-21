@@ -1,3 +1,4 @@
+import {unpackFragments} from './fragment.js'
 import {installBodies,packBodies,unpackBodies} from './parkedBody.js'
 import {fixed} from './geometry.js'
 import {packPush, unpackPush} from './pushback.js'
@@ -41,6 +42,7 @@ export function branch(s) {
   const b = { __proto__: Sim.prototype, ...s }
   for (const k of Object.keys(s)) if (s[k]?.clone) b[k] = s[k].clone()
   b.push=unpackPush(packPush(s))
+  b.fragments=s.fragments.length?unpackFragments(structuredClone(s.fragments)):[]
   b.cfg = { ...s.cfg }
   b.rpmSamples = s.rpmSamples.slice()
   if (s.dockBed) {

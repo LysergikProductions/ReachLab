@@ -1,3 +1,4 @@
+import {brokenPair} from './flex.js'
 import { Fleet } from './fleet.js'
 import { Walker } from './walking.js'
 import { PushReadout } from './pushReadout.js'
@@ -200,8 +201,9 @@ function start(conf, camera = cams[0]) {
     chooseCam('Blades')
     view.showLoad = true
     view.az = cfg.testSide === 'right' ? -2.07 : 2.07
-    view.elv = 0.26
-    view.zoom = 1.26
+    // From a shallow angle the other blade can hide the fallen steel.
+    view.elv = cfg.crackMM>0 ? .73 : .26
+    view.zoom = cfg.crackMM>0 ? 1.32 : 1.26
   }
   pause(false)
 }
@@ -578,9 +580,10 @@ function draw() {
     $('seeLoad').disabled = !inspected
     $('forkForces').hidden = !inspected || !view.showLoad
     if (view.showLoad && inspected) {
+      const flex=brokenPair(sim.flex)?sim.flex:gauges.flex
       for (const [id, b] of [
-        ['forceL', gauges.flex.left],
-        ['forceR', gauges.flex.right],
+        ['forceL', flex.left],
+        ['forceR', flex.right],
       ]) {
         const value = (b.force * 0.001).toFixed(1)
         if ($(id).textContent !== value) $(id).textContent = value
@@ -619,7 +622,7 @@ function error(e) {
     (window.self !== window.top ? 'Download the HTML and open it directly in Chrome or Edge. ' : '') +
     (graphics
       ? 'This simulator needs WebGL 2. Check graphics acceleration and restart the browser.'
-      : 'If this repeats, share this message with the simulator version (2.7.4).')
+      : 'If this repeats, share this message with the simulator version (2.8.0-alpha.1).')
   $('error').hidden = false
 }
 function frame(now) {

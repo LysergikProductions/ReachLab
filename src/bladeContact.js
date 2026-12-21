@@ -2,7 +2,7 @@
 // frame are X right, Y up, Z towards the heel. A compressive load applied
 // above the neutral axis can lift a tip even with no vertical reaction.
 import {updatePlastic} from './plastic.js'
-import {sideBend} from './flex.js'
+import {sideBend, bladeEnd, crackHinge} from './flex.js'
 import {DT, truck, dockTruck, clamp} from './spec.js'
 import {E, width, thickness, beamPitch, spans, drop, supportDrop, tangent, contactAt} from './flex.js'
 import {sleeve, sleeveWidth, sleeveHeight} from './sleeves.js'
@@ -53,6 +53,17 @@ function moments(section,u){
   for(let i=0;i<m.length;i++)m[i]+=(f-index)*(q[i]-p[i])
   return m
 }
+// Apply the same extra reciprocal stiffness integrals to the impulse
+// solve and the rebuilt shape. Never mutate the shared intact table.
+function damagedMoments(m,u,hinge) {
+  if (!hinge || u <= hinge.at) return m
+  const {at,x,y,depth,axial} = hinge, v = m.slice()
+  v[0]+=x; v[1]+=at*x; v[2]+=at*at*x
+  v[3]+=y; v[4]+=at*y; v[5]+=at*at*y
+  v[6]+=depth*y; v[7]+=depth*at*y
+  v[8]+=depth*depth*y; v[9]+=axial
+  return v
+}
 const impulse=r=>r.p??r.lambda
 export function bladeSpeed(row){
   const wire=row.bending
@@ -88,13 +99,14 @@ function couple(b,rows){
 }
 export function bladeRows(s,contacts,parked=false){
   if(s.flex.clamp)return
-  let rows, base, inv, section
+  let rows, base, inv, section, hinges
   for(const c of contacts){
     const second=parked && c.normal.b===s
     const side=parked ? (second?c.forkB:c.normal.a===s?c.forkA:0) : c.kind==='fork'?c.side:0
     if(Math.abs(side)!==1)continue
     if(!rows){
       rows=[[],[]]
+      hinges=[crackHinge(s.flex.left),crackHinge(s.flex.right)]
       base=parked ? s.forkBase.clone().addScaledVector(s.axis,s.slide).applyQuaternion(s.q).add(s.o) : s.world(face(s))
       inv=s.q.clone().multiply(parked?s.forkRot:forkRot(s)).invert()
       section=sections[2*Number(s.dock)+Number(s.flex.extended)]
@@ -102,7 +114,7 @@ export function bladeRows(s,contacts,parked=false){
     const p=c.pair?c.point.clone():s.com.clone().add(c.normal.r)
     p.sub(base).applyQuaternion(inv)
     const b=side<0?s.flex.left:s.flex.right
-    const u=clamp(-p.z,0,s.flex.length), m=moments(section,u)
+    const u=clamp(-p.z,0,bladeEnd(b)), m=damagedMoments(moments(section,u),u,hinges[side<0?0:1])
     const dx=p.x-side*truck.forkOffset-sideBend(b,u)
     const dy=p.y+drop(b,u)
     const out=rows[side<0?0:1]
@@ -114,10 +126,10 @@ export function bladeRows(s,contacts,parked=false){
   if(!rows)return
   if(!parked)for(const c of contacts)if(c.beam && rows[c.side]?.length){
     const u=c.at, y=-c.cos
-    rows[c.side].push({u,m:moments(section,u),row:c.normal,x:0,y,z:0,mx:0,my:u*y,bearing:true})
+    rows[c.side].push({u,m:damagedMoments(moments(section,u),u,hinges[c.side]),row:c.normal,x:0,y,z:0,mx:0,my:u*y,bearing:true})
   }
   for(let i=0;i<2;i++)if(rows[i].length)couple(i?s.flex.right:s.flex.left,rows[i])
-  return {rows,section}
+  return {rows,section,hinges}
 }
 // Accumulate the signed response to the solved impulses along all 33
 // stations. Never add these impulses to the rigid truck a second time.
@@ -148,8 +160,8 @@ export function finishBlades(s,block,beams){
   for(let i=0;i<2;i++){
     const b=i?s.flex.right:s.flex.left, rows=block?.rows[i]
     if(materialStep(s,b,rows,beams?.[i])){
-      b.tip=drop(b,s.flex.length)
-      b.angle=-Math.atan(tangent(b,s.flex.length))
+      b.tip=drop(b,bladeEnd(b))
+      b.angle=-Math.atan(tangent(b,bladeEnd(b)))
       changed=true
     }
     if(!b.contactX && !rows?.length)continue
@@ -171,9 +183,9 @@ export function finishBlades(s,block,beams){
     let peak=0
     for(let j=1;j<count;j++){
       const u=j*ds
-      let x=0,y=0,z=0,dx=0,dy=0
+      let x=0,y=0,z=0,dx=0,dy=0,partial
       for(const a of active){
-        const m=u<a.u?block.section.table[32*j]:a.m, f=a.force
+        const m=u<a.u?(partial??=damagedMoments(block.section.table[32*j],u,block.hinges[i])):a.m, f=a.force
         const rx=a.mx*m[0]-a.x*m[1], ry=a.my*m[3]-a.y*m[4]+a.z*m[6]
         x+=f*(u*rx-a.mx*m[1]+a.x*m[2])
         y+=f*(u*ry-a.my*m[4]+a.y*m[5]-a.z*m[7])
@@ -188,8 +200,8 @@ export function finishBlades(s,block,beams){
       peak=Math.max(peak,Math.abs(b.contactX[j]),Math.abs(b.contactY[j]),Math.abs(b.contactZ[j]))
     }
     if(!active.length && peak<1e-9)for(const key of fields)b[key]=null
-    b.tip=drop(b,s.flex.length)
-    b.angle=-Math.atan(tangent(b,s.flex.length))
+    b.tip=drop(b,bladeEnd(b))
+    b.angle=-Math.atan(tangent(b,bladeEnd(b)))
   }
   return changed
 }

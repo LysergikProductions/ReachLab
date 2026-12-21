@@ -1,3 +1,5 @@
+import { fragmentRows,advanceFragments } from './fragment.js'
+import { separateBlades } from './separation.js'
 // One live freight inventory, one suspended trailer and a separate powertrain,
 // battery and attachment for every truck. Each unattended chassis can move independently.
 import { pushContacts, advancePush } from './pushback.js'
@@ -40,6 +42,7 @@ function spare(first, i, ratio) {
   s.dockBed=first.dockBed
   s.push=first.push
   s.stock=first.stock
+  s.fragments=first.fragments
   s.awake=first.awake
   return {id:ident(s,i+1),sim:s}
 }
@@ -70,6 +73,13 @@ export class Fleet {
       const b=u.body, s=u.sim
       if(!b.awake && !u.moved)continue
       u.moved=b.awake
+      if(b.dropped && s.load){
+        s.load=null
+        s.pickup=s.borne=null
+        s.supportedKg=0
+        s.focusBox=null
+        s.flex.settle(null)
+      }
       s.h=b.initialH+b.slide
       s.slack=Math.max(0,b.initialSlack+b.slide)
       const normal=up.clone().applyQuaternion(b.q.clone().invert())
@@ -159,8 +169,9 @@ export class Fleet {
     const s=this.world
     s.clock+=DT
     this.charge(DT)
-    if (!s.awake.size && !s.dockBed && !s.pushMoving && !s.parkBodies.some(b=>b.awake)) return
+    if (!s.fragments.length && !s.awake.size && !s.dockBed && !s.pushMoving && !s.parkBodies.some(b=>b.awake)) return
     const rows=[]
+    if(s.fragments.length)fragmentRows(s,rows,[])
     const rolling=pushContacts(s,rows)
     wakeParkStock(s)
     if(s.awake.size)stockContacts(s,rows)
@@ -168,11 +179,13 @@ export class Fleet {
     bindParked(passive,rows)
     if(rows.length)s.solveContacts(rows,rolling?92:passive?60:Math.min(45,21+4*s.awake.size))
     advanceParked(s,passive,rows)
-    this.syncParked()
     const bed=s.dockBed, y=bed?.y, slope=bed?.slope
     if(bed) stepBed(s,rows)
     if(s.awake.size) advanceStock(s,rows)
     if(rolling)advancePush(s,rows)
+    if(s.fragments.length)advanceFragments(s,rows)
+    separateBlades(s,false)
+    this.syncParked()
     if(bed && (y!==bed.y || slope!==bed.slope)){
       syncBedCargo(s,{y,slope})
       positionVan(s.fixed,bed)
@@ -197,7 +210,7 @@ export class Fleet {
       unplug(this.chargers[s.chargingBay])
       this.chargeRevision++
     }
-    for(const key of ['clock','revision','motion','push','pushMoving','pushRevision','stock','awake','dockBed']) s[key]=previous[key]
+    for(const key of ['clock','revision','motion','push','pushMoving','pushRevision','stock','awake','dockBed','fragments']) s[key]=previous[key]
     if(s.focusBox && !s.stock.includes(s.focusBox)) s.focusBox=null
     s.near=null
     s.cfg.assist=previous.cfg.assist

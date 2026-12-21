@@ -5,6 +5,7 @@ import { sleeve, sleeveWidth, sleeveHeight } from './sleeves.js'
 import * as T from 'three'
 import { truck as spec, dockTruck, palletPocket } from './spec.js'
 import { heel, taper, width, thickness, radius, drop, beamPitch, sideBend, shortening } from './flex.js'
+import { showFracture } from './fractureSurface.js'
 const L = spec.forkLength
 function profiles(extended = false, gauge=spec.blade) {
   const rows = []
@@ -90,24 +91,48 @@ function sectionPose(out, blade, u) {
     out.nz = out.cos * dy / length
   }
 }
+// Intersect each of the eight longitudinal edges with the same material
+// station. In the curved heel the inside and outside edges cross that
+// station in different rings. Interpolate after bending so the two halves
+// share their actual cut line, including the taper and edge chamfers.
+function cutSection(rows, poses, u) {
+  const point = (i,j) => {
+    const t=poses[i], [x,y,z]=rows[i].points[j]
+    return new T.Vector3(x*t.cos+y*t.nx+t.x, y*t.ny+t.y, z+t.z+x*t.sin+y*t.nz)
+  }
+  return rows[0].points.map((_,j)=>{
+    let i=3 // skip the vertical shank
+    while(i<rows.length-1 && -rows[i].points[j][2]<u) ++i
+    const a=-rows[i-1].points[j][2], b=-rows[i].points[j][2]
+    return point(i-1,j).lerp(point(i,j), b===a?0:Math.max(0,Math.min(1,(u-a)/(b-a))))
+  })
+}
+const breakAt = b => b.plastic?.fracture?.broken ? b.plastic.fracture.at : null
+
 // Lowest projection of the actual flexed fork surfaces along gravity.
 // The cab follows only when both fork undersides clear the driver's eye.
 export function forkMinimum(flex, axis) {
   const rows = rowsFor(flex.extended,flex.dock)
   const side = spec.forkOffset * axis.x
   let lowest = Infinity
-  if (flex.left.contactX || flex.right.contactX || flex.left.plastic?.Y || flex.right.plastic?.Y) {
+  if (flex.left.contactX || flex.right.contactX || flex.left.plastic?.Y || flex.right.plastic?.Y ||
+      breakAt(flex.left)!==null || breakAt(flex.right)!==null) {
     const pose = {}
     for (const blade of [flex.left, flex.right]) {
       const offset = blade === flex.left ? -side : side
+      const cut = breakAt(blade)
+      const poses=cut===null ? null : []
       for (const { station, points } of rows) {
-        sectionPose(pose, blade, station)
-        const move = offset + axis.x * pose.x + axis.y * pose.y + axis.z * pose.z
-        const across = axis.x * pose.cos + axis.z * pose.sin
-        const normal = axis.x * pose.nx + axis.y * pose.ny + axis.z * pose.nz
-        for (const p of points)
+        const t=poses ? {} : pose
+        sectionPose(t, blade, station)
+        if(poses)poses.push(t)
+        const move = offset + axis.x * t.x + axis.y * t.y + axis.z * t.z
+        const across = axis.x * t.cos + axis.z * t.sin
+        const normal = axis.x * t.nx + axis.y * t.ny + axis.z * t.nz
+        for (const p of points) if (cut===null || -p[2]<=cut)
           lowest = Math.min(lowest, move + across * p[0] + normal * p[1] + axis.z * p[2])
       }
+      if(poses)for(const p of cutSection(rows,poses,cut)) lowest=Math.min(lowest,offset+p.dot(axis))
     }
     return lowest
   }
@@ -130,13 +155,14 @@ function finish(u, side, steel) {
   if (side === 4) return 0x7b5923
   return side % 2 ? 0xf4d185 : 0xe19420
 }
-export function forkGeometry(extended = false, dock = false) {
+export function forkGeometry(extended = false, dock = false, detached = false) {
   const rows = rowsFor(extended,dock)
   const geo = new T.BufferGeometry(),
     coords = [],
     colours = [],
     indices = [],
-    station = []
+    station = [],
+    corner = []
   // Flat strips at the edge breaks and smooth transitions in the length
   // direction keep the radius readable in the fork camera.
   const vertex = (i, j, hex) => {
@@ -144,6 +170,7 @@ export function forkGeometry(extended = false, dock = false) {
     const c = new T.Color(hex)
     colours.push(c.r, c.g, c.b)
     station.push(i)
+    corner.push(j % 8)
   }
   for (let j = 0; j < 8; j++) {
     for (let i = 0; i < rows.length; i++) {
@@ -157,6 +184,7 @@ export function forkGeometry(extended = false, dock = false) {
     }
   }
   for (const end of [0, rows.length - 1]) {
+    if (detached && !end) continue
     const a = station.length
     for (let i = 0; i < 8; i++) vertex(end, i, end ? 0x9eacb5 : 0x556370)
     for (let j = 1; j < 7; j++) indices.push(a, a + j + (end ? 0 : 1), a + j + (end ? 1 : 0))
@@ -169,7 +197,8 @@ export function forkGeometry(extended = false, dock = false) {
   geo.computeBoundingSphere()
   geo.boundingSphere.radius += 0.22
   const poses = rows.map(() => ({}))
-  let lastSet, lastVersion, F = 0,
+  geo.userData.section = u => cutSection(rows, poses, u)
+  let lastSet, lastVersion, lastCut, lastCrack, F = 0,
     at = 0.6
   geo.userData.bend = (b) => {
     const dynamic = b.profile || b.contactX
@@ -177,16 +206,30 @@ export function forkGeometry(extended = false, dock = false) {
     // profile, even when both blades are unloaded or have the same set ID.
     const set = b.plastic?.Y
     const version = b.plastic?.version
-    const restChanged = lastSet !== set || lastVersion !== version
+    const cut = breakAt(b)
+    const crack = b.plastic?.fracture?.crack
+    const restChanged = lastSet !== set || lastVersion !== version || lastCut !== cut || lastCrack !== crack
+    lastCrack = crack
+    lastCut = cut
     if (!restChanged && !dynamic && F === b.force && at === b.at && F !== null) return
     lastSet = set
     lastVersion = version
     F = dynamic ? null : b.force
     at = b.at
     for (let i = 0; i < rows.length; i++) sectionPose(poses[i], b, rows[i].station)
+    const rim = cut!==null ? cutSection(rows,poses,cut) : null
+    // A fresh fracture surface replaces the original flat end cap.
+    geo.setDrawRange(0,indices.length-(rim && !detached ? 18 : 0))
     // Always start from the forged geometry. An elastic return must
     // clear the old X/Z offsets even if vertical loading is unchanged.
     for (let k = 0; k < station.length; k++) {
+      // Collapse the discarded rings onto the actual cut. Keeping the
+      // topology fixed allows this GPU buffer to be reused after a swap.
+      if (rim && (detached ? -coords[3*k+2]<=cut : -coords[3*k+2]>=cut)) {
+        const p=rim[corner[k]]
+        pos.setXYZ(k,p.x,p.y,p.z)
+        continue
+      }
       const t = poses[station[k]], x = coords[3*k], y = coords[3*k+1]
       pos.setXYZ(k, x*t.cos+y*t.nx+t.x, y*t.ny+t.y, coords[3*k+2]+t.z+x*t.sin+y*t.nz)
     }
@@ -214,7 +257,9 @@ export function forkMeshes(parent) {
       const key = f.dock ? (f.extended ? 'dockSleeve' : 'dock') : (f.extended ? 'sleeve' : 'original')
       const active = t[key] ??= forkGeometry(f.extended,f.dock)
       t.mesh.geometry = active
-      active.userData.bend(i === 0 ? f.left : f.right)
+      const blade = i === 0 ? f.left : f.right
+      active.userData.bend(blade)
+      showFracture(t.mesh, blade)
     }
   }
 }

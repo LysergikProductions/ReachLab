@@ -71,7 +71,20 @@ Choose **O → Tip test → Yield test → Start run**. The preset uses the norm
 | Yielding / Set | Plastic strain is changing / an unloaded offset remains. The blade can still flex elastically. |
 | At limit | A local strain reached the numerical limit. Treat further displacement as illustrative. |
 
-**Tab** keeps the damage with the truck. Its forks can still bend while parked. **F8** recovers the chassis and keeps the bend. **Backspace** or starting another run installs straight forks. The stress overlay for the carriage bars remains a separate calculation.
+**Tab** keeps the damage with the truck. Its forks can still bend while parked. **F8** recovers the chassis and keeps the bend. **Backspace** restores the starting condition, including any initial crack in Tip test. The stress overlay for the carriage bars remains a separate calculation.
+
+## Follow a crack to separation
+
+In **O → Tip test**, choose **Fracture test** and **Start run**. Watch the far blade in **5 · Blades** as you hold **Shift + ↑**. The right heel starts with a 1.8 mm surface flaw. In the reference lift the crack grows to about 2.08 mm, then the fork breaks at roughly 0.21 m lift height. There is no timer. Changing the load, engagement or crack size can change the outcome. **Yield test** selects the same setup with fresh steel.
+
+- **Right heel crack** sets the initial depth from 0 to 6 mm for bare forks in Tip test. It always affects the right blade. Choose **Both** to see how a load can shift to the remaining blade.
+- **Damage** tracks progress towards crack initiation at the most affected section. **Fatigue** gives the portion due to repeated loading. A pre-existing crack starts at 100% damage, with its own depth and position.
+- **K** shows the estimated opening stress intensity alongside the assumed toughness in MPa√m. The depth bar tracks the fraction cracked through the section.
+- **Broken** marks the cut with a red cross. **From heel** is the distance along the original blade. The line under the depth bar gives the estimated failure mechanism and the crack depth just before separation.
+
+The stub remains solid and the rest becomes a loose piece of steel. Another truck can push the piece or lift it if its tips can get underneath. A bent piece can leave a useful gap. A flat piece may simply slide along the slab. You can hear the break separately from the sound of the steel landing.
+
+A crack or break stays with that truck through **Tab** and **F8**. Press **Backspace** to reset this experiment. Cracks can also develop during normal play. Fork extensions use a combined section. The drum gripper is outside this experiment.
 
 ## Load a pushback lane
 
@@ -99,7 +112,7 @@ Press **O** to open Setup. The scene sets the initial position, load and task. R
 | Aisle | Check steering clearance from the cab, then switch to Overhead to see the path of the rear end. |
 | Trailer | Use the 4250 at Dock 02. Remove pallets and observe bed height and pitch as cargo leaves the trailer. |
 | Dock | Toggle snow on the dock plates. Compare individual tread speeds and wetness with ground speed. |
-| Tip test | Load one tip, choose Yield test to produce a permanent bend or compare both forks together. |
+| Tip test | Compare Yield test and Fracture test, change the initial right heel crack or load both blades. |
 | End lift | Try the 7500 side lift or select Dockstocker after End lift to set up the rear lift. |
 | Charging | Back into bay 05, leave the cab and check the charger and the battery in F2. |
 | Turn test | Run the same steering and braking sequence with different lift heights or load centres. |

@@ -1,3 +1,4 @@
+import {fragmentHulls} from './fragment.js'
 import { floorHeight } from './dockSurface.js'
 // Explicit operator action, never used to change the outcome of a tip.
 // Save sparse ground positions only. A pallet may have moved since a point
@@ -63,6 +64,7 @@ export function clearPose(s, restPose) {
         probe.q.multiply(new Quaternion().setFromAxisAngle(new Vector3(1,0,0),Math.atan2(h-y,front)))
     }
     const things = nearby(probe)
+    for(const f of s.fragments)things.push(...fragmentHulls(f))
     for (const b of truckBoxes(probe)) {
       if (!within(b.o.x,b.o.z,0.08) || (s.cfg.spawn!=='trailer' && (b.o.x + b.a > warehouse.east - 0.08 || b.o.x - b.a < warehouse.west + 0.08 || b.o.z + b.c > warehouse.south - 0.08 || b.o.z - b.c < warehouse.north + 0.08)))
         return false

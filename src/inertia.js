@@ -1,3 +1,4 @@
+import { fragmentMass } from './fragmentMass.js'
 import { pinHeight, pinSetback } from './pivot.js'
 import { halfDepth } from './palletDims.js'
 import { gripperMass } from './freight.js'
@@ -148,32 +149,39 @@ export function massProps(s, prev = null, dt = 1) {
     const x = spec.forkOffset * side,
       tine = spec.forks / 2,
       blade = side < 0 ? s.flex.left : s.flex.right
+    const cut=blade.plastic?.fracture
+    const lost=cut?.broken?fragmentMass(blade).core:0
+    const length=lost?Math.min(section.length,cut.at):section.length
+    const at=lost ? section.u*length/section.length : section.u
     onFace(
       'Forks',
-      tine * 0.625,
-      x + sideBend(blade, section.u),
-      section.y - drop(blade, section.u),
-      -section.u + shortening(blade, section.u),
+      Math.max(0,tine * 0.625 - lost),
+      x + sideBend(blade, at),
+      section.y - drop(blade, at),
+      -at + shortening(blade, at),
       spec.forkWidth,
       spec.blade,
-      section.length,
-      -Math.atan(tangent(blade, section.u)),
+      length,
+      -Math.atan(tangent(blade, at)),
     )
     onFace('Forks', tine * 0.375, x, 0.272, T.blade / 2, spec.forkWidth, 0.59, T.blade)
   }
   if (s.cfg.attachment === 'extensions') {
     for (const side of [-1, 1]) {
       const blade = side < 0 ? s.flex.left : s.flex.right
+      const cut=blade.plastic?.fracture
+      const length=cut?.broken?cut.at:sleeve.length
+      const at=cut?.broken ? .701*length/sleeve.length:.701
       onFace(
         'Extensions',
-        sleeve.mass / 2,
-        side * spec.forkOffset + sideBend(blade, .701),
-        -0.026 - drop(blade, 0.701),
-        -0.701 + shortening(blade, .701),
+        Math.max(0,sleeve.mass / 2 - (cut?.broken ? fragmentMass(blade).shell : 0)),
+        side * spec.forkOffset + sideBend(blade, at),
+        -0.026 - drop(blade, at),
+        -at + shortening(blade, at),
         sleeve.width,
         sleeve.thickness,
-        sleeve.length,
-        -Math.atan(tangent(blade, 0.701)),
+        length,
+        -Math.atan(tangent(blade, at)),
       )
     }
   } else if (s.cfg.attachment === 'clamp') {

@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Reach Lab 2.7.4 • ReachWorks 7500 &amp; 4250</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Reach Lab 2.8.0-alpha.1 • ReachWorks 7500 &amp; 4250</title>
 <style>/*CSS*/</style></head>
 <body>
 <section id="boot" role="status" aria-live="polite">
- <div><b>REACH<span>LAB</span> <small>2.7.4</small></b>
+ <div><b>REACH<span>LAB</span> <small>2.8.0-alpha.1</small></b>
  <h1 id="bootStep">Opening the simulator…</h1>
  <p id="bootHelp">If this screen stays here, download the HTML file and open it in desktop Chrome or Edge.</p>
  <noscript>JavaScript is disabled in this window.</noscript>
@@ -137,7 +137,7 @@
    <button id="gripButton" hidden><span id="gripAction">Close jaws</span><kbd>Enter</kbd></button>
    <div class="meter" id="liftMeter" title="The mark shows the end of free lift at 2.083 m. An arrow shows the direction of the mast changeover."><span id="liftLabel">Lift</span><div><i id="liftBar"></i></div><b id="lift">0.34 m</b></div>
    <div class="meter" id="reachMeter"><span>Reach</span><div><i id="reachBar"></i></div><b id="reach">0 mm</b></div>
-   <button id="bendView" aria-pressed="false" title="Tip drop from the original profile · Press 5 for permanent set"><span id="tipLabel">Tip flex</span><span>L <b id="tipL">0.0</b></span><span>R <b id="tipR">0.0</b> mm</span><kbd>5</kbd></button>
+   <button id="bendView" aria-pressed="false" title="Tip drop from the original profile · Press 5 for permanent set"><span id="tipLabel">Tip flex</span><span>L <b id="tipL">0.0</b></span><span>R <b id="tipR">0.0</b><span id="tipUnit"> mm</span></span><kbd>5</kbd></button>
    <div class="line"><span>Tilt</span><b id="tilt"></b><i></i><span>Shift</span><b id="shift"></b></div>
  </section>
 </aside>
@@ -296,7 +296,8 @@
  <button data-loc="endLift" type="button" title="7500 for a side lift of D-05 or 4250 to set up a rear lift of D-01">End lift</button>
  </div>
  <div id="scenarioIntro"><div class="intro" id="brief"></div>
- <button id="yieldTest" type="button" hidden title="Use the 4250, a 3,200 kg test load and one right tip">Yield test</button></div>
+ <button id="yieldTest" type="button" hidden title="Use the 4250, a 3,200 kg test load and one right tip">Yield test</button>
+ <button id="fractureTest" type="button" hidden title="Same pallet and lift with a pre-existing crack in the right fork">Fracture test</button></div>
  <section id="saltManifest" hidden aria-label="Fine salt manifest">
    <div class="bedSetup">
      <div>
@@ -618,7 +619,10 @@
  <h3>Blade contact</h3>
  <p>Press <b>5</b> to inspect the two blades. The table shows direct contact force in kN and the resulting tip movement in mm for each blade. The direction names the largest component. Heel means towards the truck. Each peak covers the last second in this view.</p>
  <p>The dashed line follows the original blade. The teal dot tracks the actual tip. An amber diamond marks where a yielded tip would settle without load. The steel can spring back partway and keep a bend. The contact table isolates recoverable motion due to direct contact. The tip labels include cargo and permanent set.</p>
- <p><b>Trial</b> compares the current elastic stress estimate with the assumed 825 MPa yield strength. <b>Peak</b> retains the largest comparison this run. <b>Yielding</b> means plastic strain is changing. <b>Set</b> is the remaining tip offset in millimetres. <b>At limit</b> flags an extreme load beyond the model’s strain range. Impact peaks vary with time step. This is an estimate of fork bending and excludes cracking, fatigue and fracture.</p>
+ <p><b>Trial</b> compares the current elastic stress estimate with the assumed 825 MPa yield strength. <b>Peak</b> retains the largest comparison this run. <b>Yielding</b> means plastic strain is changing. <b>Set</b> is the remaining tip offset in millimetres. <b>At limit</b> flags an extreme load beyond the model’s strain range. Impact peaks vary with time step.</p>
+ <p><b>Damage</b> tracks progress towards the first crack at the most damaged section. <b>Fatigue</b> shows how much of that score comes from repeated loading. At 100% damage a crack starts. The depth bar shows how far it extends through the steel. <b>From heel</b> locates that section along the original blade. The line below gives the starting face and cause, then the estimated stress intensity <b>K</b> and the assumed fracture toughness.</p>
+ <p>A red cross marks a broken blade. The number beside it is the length still attached, measured from the heel. The remaining steel can still make contact. The depth bar fills when the blade breaks. The line below gives the failure mode and crack depth at separation. Fracture is experimental and depends on estimated material properties.</p>
+ <p><b>Setup → Tip test → Fracture test</b> starts with a 1.8 mm crack at the right heel. Hold <b>Shift + ↑</b> and watch the crack indicator in Blades view. The broken section can fall and collide with other objects. F8 keeps the damage. A new run restores its starting condition.</p>
  <p><b>Setup → Tip test → Yield test</b> selects the 4250 with a 3,200 kg test pallet. Hold <b>Shift + ↑</b> for about 1.3 seconds, then lower with <b>Shift + ↓</b>. Check the right blade after the load comes off. For comparison, select both blades and centre the lateral CoG offset. A new run replaces the forks. Changing cabs or using F8 keeps the bend.</p>
  <h3>Battery and load display</h3>
  <p>The white triangle fills from left to right in proportion to <b>Ground</b> speed in either direction. Full width corresponds to the truck’s straight-line maximum, 12.875 km/h on the 4250 and 12.9 km/h on the 7500. Both round to 12.9 km/h on the display. Lower speed caps leave that scale unchanged.</p>
@@ -705,7 +709,7 @@
  <p>The simple moving average (SMA) uses one sample per physics tick. The sample count scales with the rate to preserve the selected time window. A longer window steadies the reading and takes longer to show a change. The load, fork forces and tip flex refresh 24 times per simulated second by default.</p>
  <p>For a close look at an impact, choose Raw and enable Refresh every frame. Stability alerts, truck motion and CSV samples always use the original simulation values.</p>
  <h3>Fork flex</h3>
- <p>Tip flex measures each tip’s total displacement below its original profile in millimetres. An amber readout means the blade retains a bend after unloading. Lift is the height at the heel. Tilt is the commanded fork angle relative to the chassis. Level forks under load can still have drooping tips.</p>
+ <p>Tip flex measures each tip’s total displacement below its original profile in millimetres. An amber <b>Tip Δ</b> signals a permanent bend. At 1% damage the button shows the damage score instead. Red indicates a cracked or broken blade. Press 5 for details. Lift is the height at the heel. Tilt is the commanded fork angle relative to the chassis. Level forks under load can still have drooping tips.</p>
  <p>Press 5 or click Tip flex for a close-up. The dashed lines show the original straight profiles at the current tilt. The load stays in the simulation while hidden. Click Show pallet to see the translucent deck and runners. Gold arrows mark the estimated load position along each blade. Forces are shown in kN. Drag to orbit, use the wheel to zoom and press 5 again to return to the same sight line. In mouse travel mode use middle drag to orbit.</p>
  <p>Try the nominal load preset on Open floor. Compare a load centre of 0.60 m with 0.90 m, then try a lateral offset of 0.20 m. Watch the tips respond as lift starts and stops. The run CSV includes both tip drops, tip angles and estimated blade reactions.</p>
  <h3>Stability preview</h3>

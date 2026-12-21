@@ -98,9 +98,10 @@ test('The unloaded mesh and contact chords keep the same bent and shortened nose
   mesh.dispose()
 })
 
-test('Extreme overload leaves a continuous blade with positive contact chord lengths', () => {
+test('Extreme overload leaves a continuous stub with positive contact chord lengths', () => {
   const s = new Sim({truck:'4250', spawn:'open', mass:0, height:1.8, tilt:0})
   setBlade(s.flex.right,0,-80000)
+  assert.ok(s.flex.right.plastic.fracture.broken)
   s.flex.pose(null)
   const chords = truckBoxes(s).filter(b=>b.forkSide===1)
   let tip=s.world(face(s)).add(new Vector3(s.spec.forkOffset,0,0).applyQuaternion(s.q.clone().multiply(forkRot(s))))

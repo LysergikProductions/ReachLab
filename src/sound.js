@@ -1,4 +1,5 @@
 import { hornField } from './horn.js'
+import { Vector3 } from 'three'
 import bank from '../audio/bank.js'
 import { driveIndex } from './wheels.js'
 import { clamp, def, hoistRate, truck, payloadKg } from './spec.js'
@@ -82,6 +83,41 @@ function material(c, id) {
     a[i] = ((word << 16) >> 16) / 32768
   }
   return b
+}
+
+// A short, irregular burst as the section parts, followed by the staggered
+// decay of the carriage and free blade. These are approximate resonances,
+// synthesized once for the existing mechanical cue and warehouse mix.
+function snap(c) {
+  const sr = 24000
+  const buffer = c.createBuffer(1, sr * .42, sr)
+  const a = buffer.getChannelData(0)
+  let seed = 16099, low = 0, peak = 0
+  for (let i = 0; i < a.length; i++) {
+    const t = i / sr
+    seed = (Math.imul(1664525, seed) + 1013904223) >>> 0
+    const v = seed / 2147483648 - 1
+    low += .21 * (v - low)
+    const burst = Math.exp(-410 * t) + .86 * Math.exp(-510 * Math.abs(t - .0037)) +
+      .46 * Math.exp(-430 * Math.abs(t - .0091))
+    a[i] = (v - low) * burst + low * .64 * Math.exp(-75 * t)
+  }
+  // Inharmonic partials of the loose steel and a low carriage knock.
+  for (const [hz, level, decay] of [
+    [112, .51, 57], [184, .35, 16], [482, .31, 20], [993, .38, 17],
+    [1626, .23, 31], [2434, .19, 38], [3491, .21, 75], [4803, .19, 109],
+  ]) {
+    for (let i = 0; i < a.length; i++) {
+      const t = i / sr
+      a[i] += level * Math.sin(2 * Math.PI * hz * t) * Math.exp(-decay * t)
+    }
+  }
+  for (let i = 0; i < a.length; i++) {
+    a[i] *= Math.min(1, i / 5, (a.length - 1 - i) / 340)
+    peak = Math.max(peak, Math.abs(a[i]))
+  }
+  for (let i = 0; i < a.length; i++) a[i] *= .99 / peak
+  return buffer
 }
 
 // Early returns from concrete, walls and racks, followed by a diffuse,
@@ -176,6 +212,8 @@ export class MachineAudio {
     this.cues = {}
     for (const id of ['up', 'down', 'floor', 'brake', 'steel', 'wood', 'body', 'switch'])
       this.cues[id] = material(c, id)
+    this.cues.snap = snap(c)
+    this.fragmentHits = new WeakMap()
     this.cueLevel = 1
     this.serial = 0
     const loop = c.createBufferSource()
@@ -417,6 +455,7 @@ export class MachineAudio {
   }
   quiet() {
     this.footstep=0
+    this.fragmentSim = null
     this.hornOff(true)
     for (const tail of this.hornTails) tail.stop()
     this.hornTails.clear()
@@ -427,7 +466,39 @@ export class MachineAudio {
     this.level(0, false)
     this.last = null
   }
+  // Sample per-piece events once, even when several physics ticks fall
+  // between audio frames. Re-entering a run only establishes the baseline.
+  fragmentSounds(s, camera) {
+    const live = this.fragmentSim === s && this.fragmentClock <= s.clock
+    const last = this.fragmentClock
+    this.fragmentSim = s
+    this.fragmentClock = s.clock
+    let clank = false
+    if (!s.fragments?.length) return clank
+    for (const f of s.fragments) {
+      const broke = live && !this.fragmentHits.has(f) && f.brokeAt >= last
+      const struck = live && f.hitAt >= last && f.hitAt !== this.fragmentHits.get(f) && f.hitJoules > 1
+      this.fragmentHits.set(f, f.hitAt)
+      if (!broke && !struck) continue
+      let level = 1, pan = f.side || 0
+      if (camera && f.o) {
+        const ray = new Vector3().subVectors(f.o, camera.position)
+        const distance = ray.length()
+        level = Math.min(1, 4 / (2 + distance))
+        pan = ray.applyQuaternion(camera.quaternion.clone().invert()).x / Math.max(1, distance)
+      }
+      const pitch = clamp(Math.sqrt(26 / (f.mass || 26)), .79, 1.37)
+      if (broke) this.cue('snap', .84 * level, 1, pan, pitch)
+      if (struck) {
+        const energy = sat(.12 + Math.log1p(2 * f.hitJoules) / 8.5)
+        this.cue('steel', (.12 + .68 * energy) * level, energy, pan, .86 * pitch)
+        clank = true
+      }
+    }
+    return clank
+  }
   update(s, alarm, camera) {
+    const clank = this.fragmentSounds(s, camera)
     if (this.horn || this.c.currentTime < this.hornUntil) this.placeHorn(s, camera)
     const w = s.wheels[driveIndex(s)],
       prev = this.last?.s === s ? this.last : null
@@ -558,7 +629,8 @@ export class MachineAudio {
       }
       if (w.brakeHits > prev.brakeHits || (locked && !prev.locked)) this.cue('brake', 0.245, 0.44, -0.31)
       if (prev.lockCount !== s.lockCount) this.lockBeep()
-      if (s.hitCount > prev.hitCount) {
+      // The contact microphone can also have picked up the detached steel.
+      if (s.hitCount > prev.hitCount && !(clank && s.hitKind === 'steel')) {
         const e = sat(s.hitStrength)
         this.cue(s.hitKind, 0.115 + 0.7 * e, 0.105 + 0.885 * e, s.hitPan, 0.95 + 0.062 * e)
       }
@@ -743,6 +815,7 @@ export function wireAudio(allowed, view) {
           active = true
         }
         if(walker) {
+          engine.fragmentSounds(s, view.cam)
           const step=Math.floor(walker.phase/Math.PI)
           if (step>0 && step!==engine.footstep && walker.speed>.3)
             engine.footfall(step,walker.speed,walker.x < -13 && walker.x > -18)

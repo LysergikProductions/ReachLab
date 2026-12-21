@@ -1,14 +1,22 @@
-# ReachLab 2.7.4
+# ReachLab 2.8.0-alpha.1
 
 Drive a reach truck in a narrow aisle, place a pallet on a rack or unload a trailer with a Dockstocker. ReachLab is a 3D forklift simulator that runs offline in a desktop browser. The instruments show how steering, lift height and load position change the forces on the truck.
 
-[**Download ReachLab 2.7.4**](https://github.com/LysergikProductions/ReachLab/raw/refs/heads/main/ReachLab.html) · [Feature guide](features.md) · [Technical reference](REFERENCE.md) · [Cab and vehicle screenshots from 2.6](screenshots/)
+[**Download ReachLab 2.8.0-alpha.1**](https://github.com/LysergikProductions/ReachLab/raw/refs/heads/experimental/fork-fracture/ReachLab.html) · [Feature guide](features.md) · [Technical reference](REFERENCE.md) · [Cab and vehicle screenshots from 2.6](screenshots/)
+
+## Break a fork in the experimental build
+
+Open **O → Tip test → Fracture test → Start run**. Hold **Shift + ↑** for about one second. The 4250 starts with a 1.8 mm crack at the right heel and only 20 mm of its tip under a 3,200 kg test pallet. Watch the depth and stress intensity in **5 · Blades**. The loose steel falls, rings on impact and stays in the warehouse when you switch cabs.
+
+Repeat with **Yield test** for the same lift on intact steel. You can also set the starting crack depth yourself. Other scenes start with intact blades. A hard impact or repeated loading can initiate a new crack during the run. **F8** preserves damage. **Backspace** restores the selected starting condition.
+
+This branch uses estimated material properties. The [fracture model and tests](REFERENCE.md#fork-fracture) explain the assumptions, limits and tick-rate sensitivity. For the stable build, see [main](https://github.com/LysergikProductions/ReachLab/tree/main).
 
 ## See how much bend remains
 
 Choose **O → Tip test → Yield test → Start run**. The 4250 starts in Blades view with just the right tip under a heavy test pallet. Hold **Shift + ↑** for about 1.3 seconds, release, then lower with **Shift + ↓** until the pallet rests on the floor. Watch the teal tip return towards the amber diamond. The gap from the dashed original line is the permanent bend.
 
-Both trucks now track permanent deformation independently on each blade. End contact, load position and the blade section all matter. A bend changes the steel you see and where the next contact occurs. Switching trucks and **F8** preserve it. Restarting the run gives you new forks. See the [material model and checks](REFERENCE.md#permanent-bending) for estimates and limitations.
+Both trucks now track permanent deformation independently on each blade. End contact, load position and the blade section all matter. A bend changes the steel you see and where the next contact occurs. Switching trucks and **F8** preserve it. Restarting restores the selected starting forks. See the [material model and checks](REFERENCE.md#permanent-bending) for estimates and limitations.
 
 ## Lift one side of a parked truck
 

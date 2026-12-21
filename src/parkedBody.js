@@ -2,7 +2,7 @@
 // but the operator has stepped off. Keep the solver data transferable:
 // no Sim, fleet, mesh or battery references inside a passive body.
 import {Quaternion, Matrix3, Vector3 as V} from 'three'
-import {massProps, rotateTensor, up, right, forward, forkRot, face} from './inertia.js'
+import {massProps, rotateTensor, up, right, forward, forkRot, face, loadBase, loadRot} from './inertia.js'
 import {DT} from './spec.js'
 import {obb,forkChords} from './geometry.js'
 import {parkedShapes} from './parkedShapes.js'
@@ -11,17 +11,16 @@ const slidePart=k=>['fork','shank','carriage','load'].includes(k)
 const axes=[right,up,forward]
 export function parkBody(unit){
   const s=unit.sim
-  const {c,mass,inv,parts}=massProps({...s,cfg:{...s.cfg,operator:0}})
-  const moving=parts.filter(p=>['Carriage','Forks','Pallet','Extensions','Gripper'].includes(p.name))
-  const head=moving.reduce((m,p)=>m+p.m,0)
+  const cfg={...s.cfg,operator:0}
+  const props=massProps({...s,cfg})
   const axis=s.dock?up.clone().applyQuaternion(forkRot(s)):up.clone()
-  const moment=new V()
-  for(const p of moving)moment.addScaledVector(p.pos.clone().sub(c).cross(axis),p.m)
   const b={
-    id:unit.id, dock:s.dock, flex:s.flex, forkBase:face(s), forkRot:forkRot(s), forkRevision:0, mass, im:1/mass, localInv:inv, c, axis, moment, beta:head/mass,
-    reduced:head*(1-head/mass)-moment.dot(moment.clone().applyMatrix3(inv)),
+    rig:{cfg,h:s.h,slack:s.slack,stageProgress:s.stageProgress,
+      tilt:s.tilt,reach:s.reach,shift:s.shift,mastDX:s.mastDX,mastDZ:s.mastDZ},
+    cargo:s.load?{p:{...s.load},base:loadBase(s),rot:loadRot(s).toArray()}:null,
+    id:unit.id, dock:s.dock, flex:s.flex, forkBase:face(s), forkRot:forkRot(s), forkRevision:0, axis, moment:new V(),
     slide:0, speed:0, initialH:s.h, initialSlack:s.slack, max:s.spec.lift-s.h,
-    o:s.o,q:s.q,com:s.world(c),v:new V(),omega:new V(),L:new V(),inv:rotateTensor(inv,s.q),
+    o:s.o,q:s.q,com:s.world(props.c),v:new V(),omega:new V(),L:new V(),inv:rotateTensor(props.inv,s.q),
     awake:!!s.lifted||!!s.parkContact||!!(s.dockBed&&s.o.x< -12)||
       [s.flex.left,s.flex.right].some(b=>b.plastic?.flowing||b.profile||Math.abs(b.contactFy||0)>5000), rest:0, angle:s.angle||0, wheels:s.wheels.map(w=>({
       x:w.x,z:w.z,radius:w.radius,width:w.width,k:w.k,damping:w.damping,steer:w.steer,
@@ -29,6 +28,7 @@ export function parkBody(unit){
       normal:w.normal,surfaceX:w.surfaceX??s.o.x,surfaceZ:w.surfaceZ??s.o.z,surfaceN:w.surfaceN,
     })),
   }
+  resizeHead(b,props)
   const back=s.q.clone().invert()
   const shapes=parkedShapes(s)
   b.kinds=shapes.map(a=>a.kind)
@@ -44,6 +44,21 @@ export function parkBody(unit){
   })
   return b
 }
+// Recompute the passive carriage coordinate when steel or cargo separates.
+export function resizeHead(b,{mass,c,inv,parts}){
+  b.mass=mass
+  b.im=1/mass
+  b.localInv=inv
+  b.c=c
+  let head=0
+  b.moment.set(0,0,0)
+  for(const p of parts)if(['Carriage','Forks','Pallet','Extensions','Gripper'].includes(p.name)){
+    head+=p.m
+    b.moment.addScaledVector(p.pos.clone().sub(c).cross(b.axis),p.m)
+  }
+  b.beta=head/mass
+  b.reduced=head*(1-b.beta)-b.moment.dot(b.moment.clone().applyMatrix3(inv))
+}
 // Chassis-space blade chords use the original guide origin. The pose
 // function adds carriage float later, exactly once.
 export function refreshForks(b){
@@ -55,7 +70,7 @@ export function refreshForks(b){
     a.o.toArray(b.shape,j)
     for(let m=0;m<3;m++)a.e[m].toArray(b.shape,j+3+3*m)
     b.shape.set(a.l,j+12)
-    b.boxes[i].l[2]=a.l[2]
+    b.boxes[i].l=[...a.l]
   }
   b.forkRevision++
 }
@@ -105,6 +120,9 @@ export function unpackBodies(raw){
     b.forkRot=new Quaternion(d.forkRot._x,d.forkRot._y,d.forkRot._z,d.forkRot._w)
     // Parked contacts mutate station data, too. Isolate each prediction.
     b.shape=d.shape.slice()
+    b.kinds=d.kinds.slice()
+    b.tines=d.tines.slice()
+    if(d.cargo)b.cargo=structuredClone(d.cargo)
     b.flex=structuredClone(d.flex)
     b.q=new Quaternion(d.q._x,d.q._y,d.q._z,d.q._w)
     for(const k of ['localInv','inv'])b[k]=new Matrix3().fromArray(d[k].elements)

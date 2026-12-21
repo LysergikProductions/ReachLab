@@ -99,7 +99,7 @@ export function unpackPush(data){
   }
   return list
 }
-function engage(s,c){
+export function engage(s,c){
   c.active=true
   s.pushMoving=true
   const a=c.body??=body(c)

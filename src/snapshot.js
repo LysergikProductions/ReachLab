@@ -1,3 +1,4 @@
+import {unpackFragments} from './fragment.js'
 // A transfer record for immediate postMessage. The browser clones this
 // graph on send, preserving IEEE doubles, typed arrays and object aliases.
 // Keep the solver's stock and awake orders distinct. The latter determines
@@ -96,6 +97,7 @@ export function restore(data) {
   if (data.flex instanceof ForkFlex) data = structuredClone(data)
   const s = { __proto__: Sim.prototype, ...data }
   s.push=unpackPush(data.push)
+  s.fragments=unpackFragments(data.fragments||[])
   if(data.parkBodies)installBodies(s,unpackBodies(data.parkBodies),s.dockBed?trailerWorld(s.dockBed):fixed)
   else if (data.fixed === 'fleet') {
     const methods=Object.getPrototypeOf(rack[0])

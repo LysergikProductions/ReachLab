@@ -1,3 +1,7 @@
+import { nearFragments,fragmentRows,advanceFragments } from './fragment.js'
+import { separateBlades } from './separation.js'
+import { seedCrack } from './plastic.js'
+import { crackPreset } from './fracturePreset.js'
 import {trimPatches,truckParked,parkedRows,wakeParkStock,bindParked,advanceParked} from './parkedDynamics.js'
 import {bladeRows, bladeSpeed, finishBlades} from './bladeContact.js'
 import {initPush, truckCart, pushContacts, advancePush} from './pushback.js'
@@ -22,7 +26,7 @@ import { resetContactSound, incoming, landed, jointSound } from './acoustics.js'
 import { resetMast, stepSway, stageSpeed, finishStage, mastExtension } from './mast.js'
 import { resetHoist, metered, resistTilt, seatGoal, guideRows, slide, settleGuide } from './hoist.js'
 import { free, stable, supports, results, tryStick, carried } from './bearing.js'
-import { ForkFlex, drop, pocketBase } from './flex.js'
+import { ForkFlex, drop, pocketBase, bladeEnd, plasticDrop } from './flex.js'
 import { CoastMeter, coastForces, validCoast, stoppedSpeed } from './coast.js'
 import { clearPose, remember } from './recovery.js'
 import { buildWheels, swivel, dockDriveAngle, spinSpeed, finishWheel, setDriveBrake } from './wheels.js'
@@ -190,6 +194,7 @@ export class Sim {
     this.tip = false
     this.fallen = false
     this.events = []
+    this.fragments = []
     this.lastImpact = -1
     this.legLeftN = this.legRightN = this.legImpactSpeed = this.legHitCount = 0
     this.lastLegTouch = -Infinity
@@ -293,6 +298,7 @@ export class Sim {
     resetMast(this)
     this.bearingShare = 0
     this.flex = new ForkFlex(this.load, this.tilt, cfg.attachment, this.dock)
+    if (crackPreset(cfg)) seedCrack(this.flex.right,cfg.crackMM)
     // A low custom start with full extension and negative tilt can
     // still put the rear runner over a leg as the heel swings aft.
     // Lift only at spawn. During play, a runner is free to land and roll.
@@ -1019,13 +1025,15 @@ export class Sim {
     // Contact with concrete, pallet faces, beams, upright frames or walls.
     // Wheel rows are already built separately. Only skip hull generation
     // when the nearby list is empty and every floor probe is out of range.
-    const boxes = !things.length && hullsClearOfFloor(this) ? [] : truckBoxes(this)
+    const steelNearby = nearFragments(this)
+    const boxes = !steelNearby && !things.length && hullsClearOfFloor(this) ? [] : truckBoxes(this)
     const bodySpin = mastOmega(this)
     const hinge = bodySpin?.clone().applyQuaternion(this.q) || null
     // An AABB rejection cannot remove a possible manifold. Keep all
     // blade segments for the separate elastic support stage below.
     const pairs = []
     let shiftRate, pivot, rot
+    const looseSteel=steelNearby ? new Map() : null
     for (const a of boxes) {
       pairs.length = 0
       const sweep = a.kind === 'leg' ? Math.max(0.003, DT * 0.8) : 0.003
@@ -1036,8 +1044,8 @@ export class Sim {
       // otherwise be penetrated by more than the entire toe thickness.
       // Only the gap along the front contact normal can stop the truck.
       const steel = a.forkSide<0 ? this.flex.left : this.flex.right
-      const recoverable = steel.tip-(steel.plastic?.tipY||0)
-      const nose = a.kind === 'fork' && !this.flex.clamp && a.forkAt > this.flex.length - .03
+      const recoverable = steel.tip-plasticDrop(steel,bladeEnd(steel))
+      const nose = a.kind === 'fork' && !this.flex.clamp && a.forkNose
         ? Math.min(.095, .002 + DT * (this.groundSpeed + this.omega.length() * a.o.distanceTo(this.com))) : 0
       const advance = nose || (a.kind === 'load' && !this.jaws && things.some(b => !b.p) ? DT * this.groundSpeed : 0)
       // Allow the deformed tip to regain its shape without losing
@@ -1059,7 +1067,7 @@ export class Sim {
         pairs.push(b)
       }
       const held = a.kind === 'load' && this.flex.clamp && !this.tip
-      if (!pairs.length && !held && a.o.y - a.b > floorCeiling(a,this)) continue
+      if (!looseSteel && !pairs.length && !held && a.o.y - a.b > floorCeiling(a,this)) continue
       const dv = rel.clone()
       const underside = !this.tip && (a.kind === 'fork' || a.kind === 'carriage')
       if (a.kind === 'fork' || a.kind === 'load' || a.kind === 'carriage') {
@@ -1088,6 +1096,10 @@ export class Sim {
       if (!this.dock && a.kind === 'mast' && a.stage)
         dv.add(new V(this.mastVX || 0, (mastExtension(this) - oldRails) / DT, this.mastVZ || 0).applyQuaternion(this.q))
       const spin = (a.kind === 'fork' || a.kind === 'load' || a.kind === 'carriage' || (a.kind === 'mast' && this.dock)) ? hinge : null
+      if(looseSteel){
+        looseSteel.set(a,dv)
+        if (!pairs.length && !held && a.o.y - a.b > floorCeiling(a,this))continue
+      }
       for (const pt of held ? drumFeet(a, this.cfg.slope, this) : floorPoints(a, this)) {
         const n = new V(),
           dep = floorTerrain(this,pt.x,pt.z,n) - pt.y
@@ -1203,6 +1215,7 @@ export class Sim {
     }
     if(this.parkBodies)trimPatches(contacts,firstHull)
     const beams = supports(this, things, boxes, rel, contacts)
+    if(this.fragments.length)fragmentRows(this,contacts,looseSteel?boxes:[],a=>looseSteel.get(a).clone())
     const rolling=pushContacts(this,contacts)
     wakeParkStock(this)
     if (this.awake.size) stockContacts(this, contacts)
@@ -1290,6 +1303,7 @@ export class Sim {
       }
     } else advanceStock(this, contacts)
     if(rolling)advancePush(this,contacts)
+    if(this.fragments.length)advanceFragments(this,contacts)
     stepPack(this)
     this.com.addScaledVector(this.v, DT)
     const rate = this.omega.length()
@@ -1337,6 +1351,7 @@ export class Sim {
       this.demand.lerp(measured, 1 - Math.exp(-DT / 0.016))
     }
     this.lastV.copy(this.v)
+    separateBlades(this)
     this.clock += DT
     if (this.holdTime) {
       const box = this.pickup?.box
