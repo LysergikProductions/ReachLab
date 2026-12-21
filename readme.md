@@ -1,8 +1,18 @@
-# ReachLab 2.7.1
+# ReachLab 2.7.2
 
 Drive a reach truck in a narrow aisle, place a pallet on a rack or unload a trailer with a Dockstocker. ReachLab is a 3D forklift simulator that runs offline in a desktop browser. The instruments show how steering, lift height and load position change the forces on the truck.
 
-[**Download ReachLab 2.7.1**](https://github.com/LysergikProductions/ReachLab/raw/refs/heads/main/ReachLab.html) · [Feature guide](features.md) · [Technical reference](REFERENCE.md) · [Cab and vehicle screenshots from 2.6](screenshots/)
+[**Download ReachLab 2.7.2**](https://github.com/LysergikProductions/ReachLab/raw/refs/heads/main/ReachLab.html) · [Feature guide](features.md) · [Technical reference](REFERENCE.md) · [Cab and vehicle screenshots from 2.6](screenshots/)
+
+## Plug in a truck
+
+Choose **O → Charging → Start run** to line up with bay 05 by Dock 03. Reverse slowly with **Shift + S**. When the prompt changes, hold **Space** to stop and press **Tab** to step off. Walk around the truck to see the charger cable plugged into the battery and the truck lead clipped to the body. Press **F2** for charge, current and time remaining. The pack keeps charging while you drive another truck. Boarding reconnects the drive lead. Press **6 → Battery** to inspect the connection.
+
+Four spares start on charge, with their forks fully lowered and tilted down. The starting truck keeps its scenario pose. The simulated 36 V lead-acid packs take about 7 h 52 min to go from 20% to full.
+
+## See the blades flex
+
+Choose **O → Push test → Empty → Start run**. Press **5** and hold **Shift + W** to push the first pallet with the tips. Each blade responds independently to the contact point and direction of force. The panel shows direct force in kN, tip movement in mm and one-second peaks. Back away to watch the blades recover. See [blade contact](REFERENCE.md#blade-contact) for how the model handles impacts and how to read the measurements.
 
 ## Try the two-deep lanes
 
@@ -13,7 +23,7 @@ All twelve doors have three levels of three lanes. The lowered 4250 fits under t
 ## From the trailer to the top beam
 
 1. In **O → Trailer → Start run**, take the 4250 into the trailer at Dock 02. Bring a pallet onto the receiving floor. Lower it fully and back the forks clear.
-2. Park near the green battery bays by Dock 03. Hold **Space** until stopped and press **Tab** to step out.
+2. Reverse into a free green battery bay by Dock 03. Hold **Space** until stopped and press **Tab** to step out.
 3. Walk to the rear step of **R-02** or **R-03**. Press **Tab** when the boarding prompt appears. The truck opens in Cab view.
 4. Return to your pallet in the 7500 and choose an empty rack position. **F2** shows the 15 aisles, cross aisle and parked fleet.
 

@@ -1,3 +1,4 @@
+import { BatteryLeads } from './batteryLeads.js'
 // A parked machine keeps its actual Sim pose and carried load. Use one
 // merged exterior per parked pose, retaining the solver's fork profiles,
 // flex, sleeves, attachment and head transforms. The nearest machine on
@@ -231,7 +232,11 @@ function livery(root,s) {
       decal(pivot,logo(),k*.338,1.261,.005,.745,.085,angle).rotateZ(pi/2)
     }else{
       decal(root,type,k*.541,.907,-.423,.178,.056,angle)
-      decal(root,logo(),k*.54,.665,-.151,.433,.049,angle).rotateZ(pi/2)
+      if(k>0)decal(root,logo(),k*.54,.665,-.151,.433,.049,angle).rotateZ(pi/2)
+      else{
+        decal(root,logo(),-.54,.688,-.391,.264,.030,angle)
+        decal(root,sign('36 V    /    875 Ah','#24292c','#fff8e5',6,'bold'),-.54,.648,-.391,.188,.031,angle)
+      }
       decal(root,logo(),k*.523,2.304,-.202,.51,.058,angle)
     }
   }
@@ -263,9 +268,15 @@ function plateArt(ctx,id,s) {
 function identification(root) {
   const panel=texture(640,160,()=>{})
   const surface=new T.MeshBasicMaterial({map:panel})
-  return (id,s)=>{
-    plateArt(panel.image.getContext('2d'),id,s)
-    panel.needsUpdate=true
+  let last
+  return (id,s,refreshOnly=false)=>{
+    const key=id+'/'+Math.round(s.pack.charge)
+    if(last!==key) {
+      plateArt(panel.image.getContext('2d'),id,s)
+      panel.needsUpdate=true
+      last=key
+    }
+    if(refreshOnly)return
     releaseBatch(root)
     const d=s.dock, y=d ? 2.18 : 2.281
     const mount=group(root)
@@ -296,6 +307,7 @@ class Standby {
     this.tag=identification(group(this.root))
     this.body=group(this.root)
     this.frame=group(this.body)
+    this.leads=new BatteryLeads(this.body)
     this.livery=group(this.body)
     this.head=group(this.body)
     this.bend=forkMeshes(this.head)
@@ -386,6 +398,8 @@ export class ParkedArt {
         continue
       }
       if(slot.sim!==unit.sim)slot.park(unit)
+      else slot.tag(unit.id,unit.sim,true)
+      slot.leads.update(unit.sim)
       slot.body.visible=slot.shade.visible=unit!==closest
       slot.under.visible=unit!==closest&&!!unit.sim.load
     }
@@ -395,7 +409,10 @@ export class ParkedArt {
     if(!active){
       truck.g.visible=truck.shadow.visible=!!closest
       truck.pshadow.visible=!!closest?.sim.load
-      if(closest&&closest!==this.close){
+      if(closest&&(closest!==this.close || this.prevPct!==Math.round(closest.sim.pack.charge) ||
+          this.prevBay!==closest.sim.chargingBay)){
+        this.prevPct=Math.round(closest.sim.pack.charge)
+        this.prevBay=closest.sim.chargingBay
         truck.deck.preview=truck.deck.videoFillsScreen=false
         truck.update(closest.sim)
         truck.inspection.visible=false

@@ -1,6 +1,6 @@
 /* The manifest replaces the ordinary load editor in the Trailer scenario. */
 #scenes {
-  grid-template-columns: 1.24fr 1.27fr .92fr 1fr .72fr 1.21fr .72fr .74fr 1.24fr .74fr 1.13fr 1.1fr;
+  grid-template-columns: 1.24fr 1.27fr .92fr 1fr .72fr 1.21fr .72fr .74fr 1.24fr 1.19fr .74fr 1.13fr 1.1fr;
 }
 #scenes [data-loc="pushback"] {
   color: #ffc384;

@@ -22,7 +22,22 @@ Walk to the rear step of another truck. Its ID, model and battery readings appea
 | D-04 | 4250 | 69% | 85% |
 | D-05 | 4250 | 24% | 59% |
 
-The four spares start at the battery bays near Dock 03. A spare value close to your configured starting value is reduced by three percentage points so the gauges stay distinct. Battery health affects usable capacity and voltage under load. The chargers are scenery. Parked trucks retain their remaining charge. Mechanical wear is outside this version.
+The four spares start connected to chargers near Dock 03. Their forks are fully lowered and tilted forward to −3°. The undersides contact the slab near the start of the taper. The thin noses sit slightly higher. Press **L** after boarding to level the blades. Leaving a truck during a run keeps the fork position you chose. A spare value close to your configured starting value is reduced by three percentage points so the gauges stay distinct. Battery health affects usable capacity and voltage under load. Mechanical wear is outside this version.
+
+### Charge a battery
+
+1. Choose **O → Charging → Start run**. This lines either truck up with the empty fifth bay. The preset uses 37% if Setup began at 0% or 100%. You can set another starting percentage before applying it.
+2. Inspect the connector with **6 → Battery**, then return to the cab with **1**. Hold **Shift + S** to back in with the forks facing out. Follow the alignment cue. Hold **Space** until stopped and press **Tab** to step down.
+3. Walk to the battery side of the truck. The vehicle lead sits in its clip and the two charger cables run to the pack. The cabinet changes from **STANDBY** to **CHARGING**. The cabinet and **F2** show progress while you walk or use a different truck.
+4. At **FULL**, the current stops. You can reboard at any charge level. The lead returns to the cabinet, the vehicle reconnects to the pack and the station returns to **STANDBY**. Parking outside the bays preserves the charge.
+
+The charger runs on simulation time. From 20% it takes about 4 h 10 min to reach 80% and about 7 h 52 min to reach 100%. Pause freezes charging. Reset starts a new run.
+
+### Check blade reactions
+
+Choose **O → Push test → Empty → Start run**. Press **5** and ease forward with **Shift + W**. The bare tips will meet the face of the first pallet. A glancing hit can move a tip sideways, a push above the centre of the steel can lift it, and a straight push through the centre mainly compresses it. Reversing unloads the blades. Try the same contact on one side only.
+
+**Blade contact** tracks each fork separately. The two live values are the magnitude of the contact force and the resulting tip displacement. The direction describes the largest component. Heel means towards the truck and Nose means away from it. Peaks are independent maxima over the last second in this view. Vertical labels beside the blades include carried weight. The new contact table isolates the extra movement from pushing, scraping and striking objects.
 
 ## Load a pushback lane
 
@@ -50,6 +65,7 @@ Press **O** to open Setup. The scene sets the initial position, load and task. R
 | Aisle | Check steering clearance from the cab, then switch to Overhead to see the path of the rear end. |
 | Trailer | Use the 4250 at Dock 02. Remove pallets and observe bed height and pitch as cargo leaves the trailer. |
 | Dock | Toggle snow on the dock plates. Compare individual tread speeds and wetness with ground speed. |
+| Charging | Back into bay 05, leave the cab and check the charger and the battery in F2. |
 | Turn test | Run the same steering and braking sequence with different lift heights or load centres. |
 
 ![Reach truck operator view looking between the racks with the mast, steering dial, fork preview and live load readings](screenshots/reach-cab.jpg)
@@ -77,7 +93,7 @@ Press **O** to open Setup. The scene sets the initial position, load and task. R
 | 2 | Orbit. Drag to rotate around the truck and use the wheel to zoom. |
 | 3 | Overhead. Watch the path through an aisle or turn. |
 | 4 | Forks. Look along the blades from the carriage. |
-| 5 | Blades. Inspect the fork position and contacts. |
+| 5 | Blades. Inspect left and right forces, tip deflection and one-second peaks. |
 | 6 | Inspect. Choose a mechanism, isolate supported assemblies and move the controls. Esc returns to the warehouse. |
 
 With **Follow pallet edge or fork tips** enabled, the cab view eases back as the fork undersides pass eye level. It makes smaller corrections as the carriage slows. Move the view manually to take over. **Home** or a new lift command that moves the carriage resumes tracking above eye level.

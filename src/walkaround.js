@@ -5,6 +5,7 @@ import { texture, V } from './art.js'
 import { homeEye, placeInCab } from './cab.js'
 import { mastExtension } from './mast.js'
 import { face, forkRot, onDockMast } from './inertia.js'
+import { joint } from './plugSpec.js'
 import { ramLength } from './dockTilt.js'
 
 const presets = [
@@ -48,7 +49,12 @@ const fingerViews=[
 ]
 const isHandle=(dock,id)=>id===(dock?6:2)
 const isConsole=(dock,id)=>id===(dock?8:5)
+const batteryView=10
 function detailPreset(dock,id,solo){
+  if(id===batteryView){
+    const p=joint(dock)
+    return [[p.x,p.y-.086,p.z],-1.35,.24,.712,34]
+  }
   if(solo && isHandle(dock,id))return fingerViews[dock?1:0]
   if(solo && isConsole(dock,id))return atControls(dock)
   if(solo && !dock && id===6)return dataPlate
@@ -137,7 +143,7 @@ export function setDetail(v,id,enabled=true) {
       b.dataset.original=b.textContent
       b.dataset.tip=b.title
     }
-    b.hidden=!dock && k>=presets.length
+    b.hidden=!dock && k>=presets.length && k!==batteryView
     const caption=dock?labels[k]:cabLabels[k]
     b.textContent=caption?.[0]??b.dataset.original
     b.title=caption?.[1]??b.dataset.tip
@@ -202,7 +208,7 @@ export function aimDetail(v,s,bias,left,right){
   const scale=operator?1:Math.max(1,v.h*room/Math.max(v.w-left-right,300))*(clean?1:1.078)
   // Widen the lens for tight views instead of backing through the guard
   // or switching to a distant mesh. Clear the two bars on short screens.
-  const close=display || finger || (!s.dock && v.detail>=5)
+  const close=v.detail===batteryView || display || finger || (!s.dock && v.detail>=5)
   const inset=close && !clean ? v.h/Math.max(336,v.h-315) : 1
   const lens=Math.max(scale,inset*(finger || plate ? .90 : display ? .64 : .548))
   cam.position.copy(target).addScaledVector(delta.applyQuaternion(s.q),distance*v.zoom*(close?1:scale))
@@ -245,7 +251,7 @@ export function drawDetail(v,s) {
       const chosen=[null,[d.gear.rear],[d.gear.front],
         [d.pivot,truck.head,d.tilt.fixed],[d.tilt.fixed,d.tilt.moving],
         [d.carrier.slide,truck.head],[truck.deck.dockControls.handle],
-        d.shell.children.filter(part=>part.userData.serviceUnit)][k]
+        [...d.shell.children.filter(part=>part.userData.serviceUnit),truck.leads.root]][k]
       const route=new Set()
       for(const leaf of chosen) for(let o=leaf;o;o=o.parent)route.add(o)
       function hideOther(root){
@@ -272,7 +278,7 @@ export function drawDetail(v,s) {
   scene.background=backdrop();scene.fog=null
   const shadow=sun.shadow, sc=shadow.camera, oldBias=shadow.normalBias
   const tall=Math.max(2.5,s.h+1.219)
-  const size=(s.dock?[tall,.74,1.36,tall,.95,1.46,.68,2.2,.86,.42]:
+  const size=v.detail===batteryView ? .66 : (s.dock?[tall,.74,1.36,tall,.95,1.46,.68,2.2,.86,.42]:
     [1.19,1.47,.7,2.33,Math.max(3,s.spec.collapsed+mastExtension(s)),1.25,.68,.42])[v.detail]
   sc.left=sc.bottom=-size;sc.top=sc.right=size;sc.updateProjectionMatrix()
   shadow.normalBias=.0011*size

@@ -10,11 +10,11 @@ const electronics = 150,
 // 36 V open-circuit reference at 10% intervals. The last measured
 // point at the low end is 10%. Extrapolate the bottom interval.
 const curve = [34.07, 34.52, 34.97, 35.44, 35.87, 36.31, 36.72, 37.12, 37.49, 37.85, 38.2]
-function rested(charge) {
+export function rested(charge) {
   const i = Math.min(9, Math.floor(charge * 0.1))
   return curve[i] + (curve[i + 1] - curve[i]) * (charge * 0.1 - i)
 }
-function resistance(charge, health) {
+export function resistance(charge, health) {
   const age = 1 + 2.9 * (1 - health / 100)
   const low = 1 - charge / 100
   return 0.0056 * age * (1 + 0.85 * low * low)

@@ -424,10 +424,11 @@ function step(forced) {
   const brakeTap = !scripted && brakePending && !keys.has('Space') && !usb.input?.brake
   brakePending = false
   if (gripPending) {
-    sim.step({ ...u, grip: true })
+    fleet.step({ ...u, grip: true })
     gripPending = false
     predictor.reset()
-  } else sim.step(u)
+  } else fleet.step(u)
+  view.sampleBladeContact?.(sim)
   sim.operatorInput = u
   if (!scripted && !forced && view.autoSight && u.lift && view.sight.manual)
     view.sight.operatorLift(sim, u.lift, beforeLift)
@@ -466,7 +467,7 @@ function draw() {
     showReceipt(sim,toast)
     $('runNotice').hidden=!paused
     $('runNotice').textContent='Paused · P to resume'
-    const key=[walker.x,walker.z,walker.floor,walker.yaw,walker.pitch,walker.gait,walker.phase,sim.motion,sim.dockBed?.y].map(v=>(v||0).toFixed(5)).join('|')
+    const key=[walker.x,walker.z,walker.floor,walker.yaw,walker.pitch,walker.gait,walker.phase,fleet.chargeRevision,sim.motion,sim.dockBed?.y].map(v=>(v||0).toFixed(5)).join('|')
     if (lastVisual!==key || view.dirty) {
       lastVisual=key
       view.dirty=false
@@ -516,6 +517,11 @@ function draw() {
       Math.round(sim.pack.charge),
       +sim.powerLoss, +!!sim.operatorInput?.powerLoss, +!!sim.pack.depleted,
       sim.groundSpeed, sim.speed,
+      view.mode === 'Blades' ? sim.clock : 0,
+      sim.flex.left.contactX?.at(-1) || 0,
+      sim.flex.right.contactX?.at(-1) || 0,
+      sim.flex.left.contactZ?.at(-1) || 0,
+      sim.flex.right.contactZ?.at(-1) || 0,
       sim.flex.left.tip,
       sim.flex.right.tip,
       sim.flex.left.at,
@@ -539,6 +545,7 @@ function draw() {
       view.showCargoCog,
       sim.revision,
       sim.motion,
+      fleet.chargeRevision,
       sim.focusBox?.p.id,
       view.w,
       view.h,
@@ -609,7 +616,7 @@ function error(e) {
     (window.self !== window.top ? 'Download the HTML and open it directly in Chrome or Edge. ' : '') +
     (graphics
       ? 'This simulator needs WebGL 2. Check graphics acceleration and restart the browser.'
-      : 'If this repeats, share this message with the simulator version (2.7.1).')
+      : 'If this repeats, share this message with the simulator version (2.7.2).')
   $('error').hidden = false
 }
 function frame(now) {
@@ -1052,7 +1059,7 @@ function wire() {
     if (e.repeat) return
     if (k === 'Digit6' || k === 'Numpad6') {
       if (view.mode !== 'Orbit') chooseCam('Orbit')
-      setDetail(view,(view.detail+1)%(sim.dock?10:8))
+      setDetail(view,view.detail===10?0:!sim.dock&&view.detail===7?10:view.detail+1)
     }
     if (k==='Escape' && view.detail>=0) setDetail(view,-1)
     if (k === 'Digit5' || k === 'Numpad5') switchBlades()

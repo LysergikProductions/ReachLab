@@ -1,3 +1,4 @@
+import {bladeRows, bladeSpeed, finishBlades} from './bladeContact.js'
 import {initPush, truckCart, pushContacts, advancePush} from './pushback.js'
 import { configureTurnBands, resetTurnLimit, stepTurnLimit, governGroundSpeed } from './dockSpeed.js'
 import { resetDriveRpm, sampleDriveRpm, steeringRate, baseRate } from './steeringRate.js'
@@ -747,6 +748,7 @@ export class Sim {
         row.axis.dot(this.v) -
         row.t.dot(this.omega) -
         row.soft * row.lambda -
+        (row.bending ? bladeSpeed(row) : 0) -
         (row.guide ? row.gh * row.guide.speed : 0)) *
       row.k
     const d = clamp(row.lambda + dl, lo, hi) - row.lambda
@@ -1024,7 +1026,12 @@ export class Sim {
       // A carried pallet can cross a large fraction of a board between
       // samples at 60 TPS. Solve the closing gap before penetration can
       // create a large separation impulse against a trapped pallet.
-      const advance = a.kind === 'load' && !this.jaws && things.some(b => !b.p) ? DT * this.groundSpeed : 0
+      // Cover one tick of travel at the thin nose, where a board can
+      // otherwise be penetrated by more than the entire toe thickness.
+      // Only the gap along the front contact normal can stop the truck.
+      const nose = a.kind === 'fork' && !this.flex.clamp && a.forkAt > this.flex.length - .03
+        ? Math.min(.095, .002 + DT * (this.groundSpeed + this.omega.length() * a.o.distanceTo(this.com))) : 0
+      const advance = nose || (a.kind === 'load' && !this.jaws && things.some(b => !b.p) ? DT * this.groundSpeed : 0)
       // Only sweep towards the dock beam faces. No vertical inflation of
       // the beam opening, even at the highest approach speed at 60 TPS.
       const beamTravel = a.kind === 'mast' || a.kind === 'carriage' || a.kind === 'guard'
@@ -1102,7 +1109,7 @@ export class Sim {
         const drumTop = this.jaws && a.kind === 'load' && b.p?.kind === 'drum' && b.o.y > a.o.y + a.b - 0.006
         const runner = a.kind === 'leg' && b.p && b.o.y > a.o.y + a.b
         const beam = beamTravel && b.kind === 'pushback beam'
-        const padding = beam ? beamTravel : advance && b.p && b.p.kind !== 'drum' ? advance : runner ? Math.max(0.003, DT * 0.8) :
+        const padding = beam ? beamTravel : nose ? Math.max(.003, nose) : advance && b.p && b.p.kind !== 'drum' ? advance : runner ? Math.max(0.003, DT * 0.8) :
           drumTop || held || (underside && (b.kind === 'shelf' || (b.p && a.o.y > b.o.y + b.b - 0.006))) ? 0.003 : 0
         if (Math.abs(a.o.y - b.o.y) > a.b + b.b + padding) continue
         if (b.cart!=null) {
@@ -1111,7 +1118,7 @@ export class Sim {
         }
         if (b.p) {
           const start = contacts.length
-          const touched = truckStock(this, a, b, dv, contacts, padding, spin)
+          const touched = truckStock(this, a, b, dv, contacts, padding, spin, nose)
           for (let i = start; i < contacts.length; i++) {
             contacts[i].side ??= a.forkSide
           }
@@ -1127,7 +1134,8 @@ export class Sim {
           const under = underside && hit.n.y > 0.6
           const support = held && hit.n.y > 0.6
           const beamFace = beam && Math.abs(hit.n.x) > .9
-          if (hit.depth <= 0 && !beamFace && (beam || (!under && !support))) continue
+          const toeFace = nose && hit.n.dot(a.e[2]) > .75
+          if (hit.depth <= 0 && !beamFace && !toeFace && (beam || (!under && !support))) continue
           // Clip the tall mast to the narrow beam face. A point halfway
           // along the mast gives the wrong lever arm as the truck pitches.
           for (const hp of beamFace ? manifold(a,b,hit,padding) : [hit]) {
@@ -1141,7 +1149,7 @@ export class Sim {
             const c = this.impact(hp.point, hp.n, hp.depth, v, 0.29)
             // The attachment displacement is already in the hull pose.
             // Allow all remaining travel up to the beam within this tick.
-            if (beamFace && hp.depth <= 0) c.normal.goal = hp.depth / DT
+            if ((beamFace || toeFace) && hp.depth <= 0) c.normal.goal = hp.depth / DT
             if (b.sprung) { c.bedX = hp.point.x; c.bedZ = hp.point.z }
             c.kind = a.kind
             c.side = a.forkSide
@@ -1188,6 +1196,7 @@ export class Sim {
       Math.abs(this.speed) > 0.6 && contacts.some(c => c.stock && !c.beam)
     const passes = rapidImpact ? 65 : guide?.pressure ? 40 :
       this.awake.size ? Math.min(45, 21 + 4 * this.awake.size) : 13
+    const steelRows=bladeRows(this,contacts)
     this.solveContacts(contacts, rolling?Math.max(passes,92):passes)
     for (const a of contacts)
       if (a.w) {
@@ -1246,7 +1255,7 @@ export class Sim {
     const rebounding = !!(this.flex.left.profile || this.flex.right.profile)
     if (this.jaws) supportedDrum(this, contacts)
     results(this, beams, contacts)
-    this.flexUpdated = rebounding || !!(this.flex.left.profile || this.flex.right.profile)
+    this.flexUpdated = finishBlades(this,steelRows) || rebounding || !!(this.flex.left.profile || this.flex.right.profile)
     stepScale(this, contacts, old)
     if (this.dockBed) {
       const { y, slope } = this.dockBed

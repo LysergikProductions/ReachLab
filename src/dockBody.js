@@ -176,7 +176,7 @@ function battery(g) {
     block(g,graphite,s*482,601,-645,13,819,533,6)
     block(g,graphite,0,581,-645+s*260,952,778,13,6)
     block(g,rim,0,965,-645+s*258,955,21,17,6)
-    decal(g,pack,s*.4894,.614,-.644,.30,.097,s*pi/2)
+    decal(g,pack,s*.4894,s<0 ? .692 : .614,-.644,.30,.097,s*pi/2)
   }
   for(let i=0;i<3;i++)for(let j=0;j<6;j++){
     const x=(j-2.5)*156,z=-645+(i-1)*166,dir=i===1?-1:1
@@ -190,16 +190,18 @@ function battery(g) {
     if(j<5)block(g,rubber,x+78,973,z,83,9,32,4)
     else if(i<2)block(g,rubber,437*dir,974,z+83,32,9,184,4)
   }
-  // Power pair from opposite ends of the serpentine bank. The terminal
-  // shrouds and cables lie under the removable insulating cover.
-  for(let s of both){
+  // Opposite ends of the serpentine cell bank terminate at the left
+  // battery gate. The external quick-disconnect completes the DC circuit.
+  for(const s of both) {
     const z=-645+s*166
     block(g,s>0?crimson:rubber,437*s,984,z,33,29,49,6)
-    loom(g,s>0?crimson:rubber,9,[[s*437,990,z],[s*448,1000,z-55],
-      [s*390,1000,-879],[s*308,1000,-895],[s*267,997,-914],[s*233,979,-939],[s*219,864,-984]])
-    block(g,graphite,s*212,864,-984,59,91,49,6)
-    block(g,brace,s*212,845,-945,62,63,40,4)
-    block(g,rim,s*212,848,-984,63,21,53,4)
+    const bend=s>0 ? [[448,1000,-543],[448,1000,-843],[412,1001,-890],
+      [283,1001,-895],[-346,1001,-895],[-438,1001,-890],[-458,986,-884],
+      [-462,939,-884],[-462,879,-878],[-470,846,-857]]
+      : [[-447,1000,-813],[-461,990,-822],[-466,933,-826],
+        [-466,860,-826],[-471,814,-848]]
+    const y=821+s*17.45
+    loom(g,s>0?crimson:rubber,9,[[s*437,990,z],...bend,[-493,y,-852],[-522,y,-852]])
   }
   // Front carrier and fixed plate receiving the two tilt ram clevises.
   block(g,graphite,0,531,-920,998,704,10,5)
@@ -210,6 +212,22 @@ function battery(g) {
 // Terminal positions at the motors match the independent drive units.
 // These are visual approximations. The electrical solver remains separate.
 function drives(g) {
+  // Truck side of the quick-disconnect. Its separate pair runs from
+  // the left shoulder to the common controller bus. Keep both of these
+  // below the supply glands so the harnesses stay apart along the pack.
+  for (const s of both) {
+    const y=702+s*17.45
+    const h=274+s*17.45, rear=-330-s*14
+    const path=s>0 ? [[-198,934,-999],[124,934,-999]] : []
+    loom(g,s>0?crimson:rubber,8.6,[[-523,y,-329],[-502,y,-330],[-488,y-18,rear],
+      [-490,h+86,rear],[-499,h+28,rear-8],[-499,h,-411],[-499,h,-493],[-499,h,-784],
+      [-499,h,-872+s*21],[-490,h+28,-912+s*21],[-474,h+100,-963+s*15],[-466-13*s,510,-975+s*6],
+      [-444-16*s,650,-984],[-395-16*s,y+33,-984-s*10],[-329,804,-984-s*14],[-280,904,-984-s*14],
+      ...path,[s*211,902,-984],[s*212,866,-984]])
+    block(g,graphite,s*212,864,-984,59,91,49,6)
+    block(g,brace,s*212,845,-945,62,63,40,4)
+    block(g,rim,s*212,848,-984,63,21,53,4)
+  }
   for(let y of [628,649])lathe(g,y>640?crimson:rubber,0,y,-962,8,43,'x')
   for (let side of both) {
     const p=group(g);p.scale.x=side
@@ -499,7 +517,7 @@ function gates(g) {
       block(p,graphite,503,557,z,4,307,13,2)
     }
     // Flat neutral pack finish, small voltage and capacity label.
-    decal(g,pack,side*.503,.675,-.645,.27,.089,side*pi/2)
+    decal(g,pack,side*.503,side<0 ? .695 : .675,-.645,.27,.089,side*pi/2)
     const upper=new T.Shape()
     upper.moveTo(-926,404);upper.lineTo(-926,1039)
     upper.quadraticCurveTo(-862,1103,-712,1103)

@@ -98,6 +98,7 @@ const briefs = {
   pick: 'The test pallet starts on the floor. Hold Shift + W to enter its pockets, then stop and lift with ↑. Fork position is preset for this exercise.',
   tip: 'Start with the tips just below the pallet deck. Hold Shift + ↑ to lift slowly. Watch which edge rises first, then compare one blade with two at the same depth.',
   rack: 'Start over the first beam. Hold Shift + ↓ to place the pallet, then Q to retract. This starting pose keeps the forks aligned with the shelf.',
+  charging: 'Bay 05 · Back in with Shift + S. Stop with Space when the bay prompt appears, then press Tab to step off and connect. F2 shows the charging current and time remaining.',
   pushback: 'Dock 09 · Level 1 · Centre. Press F4. Ease forward with Shift + W, brake near 790 mm of cart travel, then nudge to 1,200 mm. Lower onto the fixed rails.',
   aisle: 'Start between two racks with the forks pointing down the aisle. Try the cab or overhead view here.',
   drain:
@@ -599,6 +600,18 @@ export function setup(onApply) {
     })
   }
   function scene(loc) {
+    if (loc === 'charging') {
+      if (draft.spawn === 'turn') draft.limits = true
+      delete draft.testSide
+      delete draft.testInsertion
+      Object.assign(draft, {
+        spawn: 'charging', attachment: 'forks', kind: 'cartons', mass: 0,
+        depth: .6, lateral: 0, cargoY: .6, shift: 0, extension: 0, tilt: 0, height: .17,
+        drumStack: false, drumSide: false, charge: draft.charge>0 && draft.charge<100 ? draft.charge : 37,
+      })
+      paint()
+      return
+    }
     if (loc === 'pushback') {
       if (draft.spawn === 'turn') draft.limits = true
       delete draft.testSide

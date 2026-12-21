@@ -3,6 +3,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Vector3 as V } from 'three'
+import { contactAt, taper } from '../src/flex.js'
 import { Sim } from '../src/physics.js'
 import { DT, DEG, G, truck as T, setPhysicsRate, physicsRates } from '../src/spec.js'
 import { truckBoxes, intrudes, legOverlap } from '../src/geometry.js'
@@ -90,7 +91,13 @@ for (const hz of physicsRates) {
     const s = new Sim({ height:T.minLift, mass:0 })
     run(s, 1.5, { tilt:-1 })
     run(s, 0.3)
-    near(s.slack, 0.028, 0.002)
+    // At the start of the taper, elastic lift and chain slack together
+    // provide the clearance formerly taken up entirely by the chain.
+    for(const blade of [s.flex.left,s.flex.right]) {
+      const lift = contactAt(blade,'contactY',taper)
+      assert.ok(lift > .0005 && lift < .003)
+      near(s.slack + lift, 0.028, 0.002)
+    }
     near(s.underForce/G, s.cfg.carriage+T.forks, 3)
     assert.ok(s.wheels.every(w => w.normal > 0) && s.firstLift === null)
     const lowest = Math.min(...truckBoxes(s).filter(a => a.kind === 'fork').map(a => a.o.y - a.b))

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Sim } from '../src/physics.js'
+import { Sim, levelTilt } from '../src/physics.js'
 import { Fleet } from '../src/fleet.js'
 import { Walker } from '../src/walking.js'
 import { receipt } from '../src/shipment.js'
@@ -83,6 +83,12 @@ for (const rate of [60, 120, 240]) {
     assert.notEqual(truck.pack.charge, charge)
     assert.notEqual(truck.pack.health, dock.pack.health)
 
+    // The parked 7500 starts with the blades tilted onto the slab.
+    // Use the same levelling control as the cab before taking up slack.
+    assert.equal(truck.tilt,truck.spec.tiltDown)
+    run(2.5, () => ({tilt:levelTilt(truck)}), () => truck.tilt===0 && truck.act.tilt===0)
+    assert.equal(truck.slack,0)
+
     // Use the unsteered load-wheel axle to track the centre of the lane.
     // A wrapped heading error keeps the feedback continuous through ±π.
     const west = Math.PI / 2
@@ -91,7 +97,7 @@ for (const rate of [60, 120, 240]) {
     const heading = (yaw, drive, correction = 0) => ({
       drive, steer:clamp((wrap(truck.yaw() - yaw) + correction) * Math.sign(drive) * 2.1, -.8, .8),
     })
-    run(.19, {lift:1, fine:true})
+    run(.23, {lift:1, fine:true})
     run(15, {drive:.3}, () => pivotZ() < staged.o.z + 2.4)
     run(8, {drive:.38, steer:-.45}, () => truck.yaw() > 1.2)
     run(12, () => heading(west, .25, (pivotZ() - staged.o.z) * .47), () => truck.o.x < staged.o.x + 3.5)

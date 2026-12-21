@@ -10,7 +10,7 @@ import { mastExtension } from './mast.js'
 import { Vector3 as V, Quaternion, Matrix4 } from 'three'
 import { truck as T, dockTruck as D, clamp, depot, drain, palletPocket } from './spec.js'
 import { up, right, forward, face, loadBase, loadRot, forkRot, dockPivot, dockStages, onDockMast } from './inertia.js'
-import { drop, thickness, width, taper, radius } from './flex.js'
+import { drop, thickness, width, taper, radius, sideBend, shortening } from './flex.js'
 // Piecewise chord envelopes. Concentrate stations in the thin taper and
 // corners of the rounded toe. Each box follows the local upper surface.
 const stations = [
@@ -224,6 +224,9 @@ export function floorCeiling(b,s) {
 // defer to the full test whenever an assembly is sideways or inverted.
 export function hullsClearOfFloor(s) {
   if (s.flex.clamp || (s.dockBed && s.o.x < -8)) return false
+  // A direct blade reaction can lift the tip while bending the rest of
+  // the steel down. The monotone sag bound below then no longer applies.
+  if (s.flex.left.contactY || s.flex.right.contactY) return false
   const minY = floorProbe + 1e-6
   // World up in chassis coordinates projects local positions onto world Y.
   const n = up.clone().applyQuaternion(s.q.clone().invert())
@@ -314,26 +317,36 @@ export function truckBoxes(s) {
       out.at(-1).legSide = side
     }
     const blade = side < 0 ? s.flex.left : s.flex.right
-    let y0 = 0
+    let x0 = 0, y0 = 0, z0 = 0
     for (const { start, end, u, h, w } of s.flex.extended ? sleevePieces : dock ? dockPieces : bladePieces) {
-      const y1 = -drop(blade, end),
-        angle = Math.atan((y1 - y0) / (end - start))
+      // Follow the material stations of the upper face. An axial
+      // reaction shortens the distance to the heel (+Z). Rotate the
+      // actual chord, so the top of each box ends at its neighbour.
+      const x1 = blade.contactX ? sideBend(blade, end) : 0
+      const y1 = -drop(blade, end)
+      const z1 = blade.contactZ ? shortening(blade, end) : 0
+      const dx = x1 - x0, dy = y1 - y0, along = end - start - (z1 - z0)
+      const plan = dx ? Math.hypot(along, dx) : along
+      const angle = Math.atan(dy / plan)
       const spin = new Quaternion().setFromAxisAngle(right, angle)
+      if (dx) spin.premultiply(new Quaternion().setFromAxisAngle(up, -Math.atan2(dx, along)))
       const centre = new V(0, -h / 2, 0)
         .applyQuaternion(spin)
-        .add(new V(side * T.forkOffset, (y0 + y1) * 0.5, -u))
+        .add(new V(side * T.forkOffset + (x0 + x1) * 0.5, (y0 + y1) * 0.5, -u + (z0 + z1) * 0.5))
       box(
         centre.applyQuaternion(rot).add(loc),
         w,
         h,
-        (end - start) / Math.cos(angle),
+        plan / Math.cos(angle),
         'fork',
         wq.clone().multiply(spin),
       )
       const shape = out.at(-1)
       shape.forkSide = side
       shape.forkAt = u
+      x0 = x1
       y0 = y1
+      z0 = z1
     }
   }
   if (dock)

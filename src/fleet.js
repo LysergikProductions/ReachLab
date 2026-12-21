@@ -3,7 +3,8 @@
 import { pushContacts, advancePush } from './pushback.js'
 import { Sim } from './physics.js'
 import { fixed, truckBoxes } from './geometry.js'
-import { specFor, stalls, DT } from './spec.js'
+import {station, available, plugIn, unplug, advanceCharger} from './charging.js'
+import { specFor, stalls, bays, DT } from './spec.js'
 import { settleStart } from './circuit.js'
 import { stepBed } from './suspension.js'
 import { positionVan } from './trailerWorld.js'
@@ -18,7 +19,9 @@ function spare(first, i, ratio) {
   const cfg = first.cfg
   const s = new Sim({
     ...cfg, truck, spawn:'open', kind:'cartons', attachment:'forks', mass:0,
-    battery:t.battery, carriage:t.carriage, height:t.minLift+.007, tilt:0, shift:0, extension:0,
+    // Request full forward tilt with the hoist down. The normal spawn
+    // contact solve raises the heel on chain slack to seat the blades.
+    battery:t.battery, carriage:t.carriage, height:t.minLift, tilt:t.tiltDown, shift:0, extension:0,
     tillerRatio: cfg.truck===truck ? cfg.tillerRatio : ratio?.(truck) ?? (truck==='4250'?3.25:t.tillerRatio),
     charge: Math.abs(charge-first.pack.charge)<1 ? charge-3 : charge,
     health: Math.abs(health-first.pack.health)<1 ? health-3 : health,
@@ -53,6 +56,10 @@ export class Fleet {
     this.units=[this.active,...stalls.map((_,i)=>spare(first,i,ratio))]
     this.base=first.fixed || fixed
     this.world=first
+    this.chargers=bays.map(station)
+    this.chargeRevision=0
+    first.chargingBay=null
+    for(const unit of this.units.slice(1))plugIn(available(this.chargers,unit.sim),unit)
     this.refresh()
   }
   refresh(){
@@ -65,6 +72,20 @@ export class Fleet {
     s.parkedLots=rest.map(u=>u.sim.load?.lot).filter(Boolean)
     s.parkedWheels=s.dockBed?rest.filter(u=>u.sim!==s && u.sim.o.x < -9)
       .flatMap(u=>u.sim.wheels.map(({surfaceN,normal,surfaceX,surfaceZ})=>({surfaceN,normal,surfaceX,surfaceZ}))):[]
+  }
+  candidate(){
+    return available(this.chargers,this.active?.sim)
+  }
+  charge(seconds){
+    if(!(seconds>0 && Number.isFinite(seconds)))return
+    for(const c of this.chargers)
+      if(advanceCharger(c,seconds))this.chargeRevision++
+  }
+  // Only the live fleet owns the charger clock. Forecast branches advance
+  // independent Sim copies without accumulating station current.
+  step(input){
+    this.world.step(input)
+    this.charge(DT)
   }
   blocked(){
     const s=this.world
@@ -92,15 +113,18 @@ export class Fleet {
     s.bodyV.set(0,0,0)
     s.lastV.set(0,0,0)
     s.speed=s.groundSpeed=0
+    plugIn(this.candidate(),this.active)
+    this.chargeRevision++
     this.active=null
     this.refresh()
     return true
   }
   // While walking, let released cargo finish settling and let the bed
-  // respond. None of the parked drivetrains or battery meters run.
+  // respond. The station feeds only plugged-in packs.
   idle(){
     const s=this.world
     s.clock+=DT
+    this.charge(DT)
     if (!s.awake.size && !s.dockBed && !s.pushMoving) return
     const rows=[]
     const rolling=pushContacts(s,rows)
@@ -118,6 +142,10 @@ export class Fleet {
   board(unit) {
     if(this.active || !this.units.includes(unit)) return null
     const s=unit.sim, previous=this.world
+    if(s.chargingBay!=null){
+      unplug(this.chargers[s.chargingBay])
+      this.chargeRevision++
+    }
     for(const key of ['clock','revision','motion','push','pushMoving','pushRevision','stock','awake','dockBed']) s[key]=previous[key]
     if(s.focusBox && !s.stock.includes(s.focusBox)) s.focusBox=null
     s.near=null

@@ -1,3 +1,4 @@
+import { BatteryLeads } from './batteryLeads.js'
 import { floorHeight } from './dockSurface.js'
 import { powerUnit } from './coachwork.js'
 import { baselegs } from './baselegs.js'
@@ -90,6 +91,7 @@ export class Vehicle {
     powerUnit(main)
     bakeTrim(main)
     batch(main)
+    this.leads = new BatteryLeads(root)
     this.deck = new Deck(root)
     this.mast = group(g, 0, 0, -0.745)
     const rails = group(this.mast, 0, 0, 0.745)
@@ -141,6 +143,7 @@ export class Vehicle {
       this.g.name='ReachWorks '+s.spec.name
       this.activeDock = dock
     }
+    this.leads.update(s)
     this.deck.update(s, gauges)
     this.g.position.copy(s.o)
     this.g.quaternion.copy(s.q)

@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Sim } from '../src/physics.js'
 import { DT, DEG, truck, G } from '../src/spec.js'
-import { right } from '../src/inertia.js'
+import { right, massProps } from '../src/inertia.js'
 import { palletBox, truckBoxes, overlap, intrudes, fixed, nearby } from '../src/geometry.js'
 import { wake } from '../src/stock.js'
 import { csv, sample } from '../src/telemetry.js'
@@ -135,6 +135,11 @@ test('low bare forks hitting a pallet face can always withdraw on the straight a
     const s = new Sim({ spawn: 'pick', operator: 60, assist: false })
     s.h = h
     s.tilt = 0.3
+    // The fixture replaces the pickup preset before time starts. Move
+    // the mass centre with it so initialisation adds no lift impulse
+    // when the first elastic response updates the blade mass positions.
+    s.mass = massProps(s)
+    s.com = s.world(s.mass.c)
     run(s, 1.7, slow)
     run(s, 1, { brake: true })
     const z = s.o.z

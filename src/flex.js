@@ -90,14 +90,32 @@ const influence = blade => blade.dock ?
 export const spans = 32
 export const pitch = L / spans
 export const beamPitch = (b) => (b.extended ? sleeve.length / spans : pitch)
-export function drop(blade, u) {
+// Direct contact is a signed displacement in the fork frame. Payload
+// support remains a separate, downward-positive pressure distribution.
+export function contactAt(b,field,u){
+  const p=b[field]
+  if(!p)return 0
+  const x=clamp(u/beamPitch(b),0,spans), j=Math.min(spans-1,Math.floor(x))
+  return p[j]+(p[j+1]-p[j])*(x-j)
+}
+export const sideBend=(b,u)=>contactAt(b,'contactX',u)
+export const shortening=(b,u)=>contactAt(b,'contactZ',u)
+export const drop=(b,u)=>supportDrop(b,u)-contactAt(b,'contactY',u)
+export function supportDrop(blade, u) {
   if (blade.armN) return (blade.force - blade.armN) * influence(blade)(u, L) + blade.armN * influence(blade)(u, blade.armAt)
   if (!blade.profile) return blade.force * influence(blade)(u, blade.at)
   const x = clamp(u / beamPitch(blade), 0, spans),
     i = Math.min(spans - 1, Math.floor(x))
   return blade.profile[i] + (blade.profile[i + 1] - blade.profile[i]) * (x - i)
 }
-export function tangent(blade, u) {
+export function tangent(blade,u) {
+  const base=supportTangent(blade,u)
+  if(!blade.contactY)return base
+  const step=beamPitch(blade)
+  const j=clamp(Math.floor(u/step),0,spans-1)
+  return base-(blade.contactY[j+1]-blade.contactY[j])/step
+}
+function supportTangent(blade, u) {
   if (blade.armN) return (blade.force - blade.armN) * influence(blade)(u, L, true) + blade.armN * influence(blade)(u, blade.armAt, true)
   if (!blade.profile) return blade.force * influence(blade)(u, blade.at, true)
   const spacing = beamPitch(blade)
@@ -145,6 +163,8 @@ export class ForkFlex {
     f.right = { ...this.right }
     if (this.left.profile) f.left.profile = this.left.profile.slice()
     if (this.right.profile) f.right.profile = this.right.profile.slice()
+    for(const b of [f.left,f.right])if(b.contactX)
+      for(const key of ['contactX','contactY','contactZ','contactDX','contactDY'])b[key]=b[key].slice()
     f.deck = this.deck.clone()
     f.origin = this.origin.clone()
     return f
@@ -333,8 +353,10 @@ export class ForkFlex {
     }
   }
 }
-export const tipLocal = (s, side) =>
-  new V(side * B, -(side < 0 ? s.flex.left : s.flex.right).tip, -s.flex.length)
+export const tipLocal = (s, side) => {
+  const b=side<0?s.flex.left:s.flex.right
+  return new V(side*B+sideBend(b,s.flex.length),-b.tip,-s.flex.length+shortening(b,s.flex.length))
+}
 export const pocketBase = (f) => new V(0, -palletPocket, 0).applyQuaternion(f.deck).add(f.origin)
 
 // Height at which the lowest corner of a directly spawned load just

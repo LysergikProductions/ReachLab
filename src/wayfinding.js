@@ -1,13 +1,84 @@
 // All labels and markers use the same coordinates as the physics geometry.
-import { aisleCentres, rackRuns, depot, warehouse } from './spec.js'
+import { aisleCentres, rackRuns, depot, warehouse, bays } from './spec.js'
 import { van } from './shipment.js'
 
 const $=id=>document.getElementById(id)
 const two=n=>String(n).padStart(2,'0')
 const percent=n=>Math.round(n)+'%'
+const write=(el,value)=>{if(el.textContent!==value)el.textContent=value}
+const spacing=bays[1].x-bays[0].x
+const left=bays[0].x-spacing/2, right=bays.at(-1).x+spacing/2, centre=(left+right)/2
+const chargerFor=(fleet,u)=>u.sim.chargingBay==null?null:fleet.chargers[u.sim.chargingBay]
+function remaining(seconds){
+  if (seconds<60) return '<1 min'
+  const m=Math.ceil(seconds/60)
+  return m<60 ? m+' min' : Math.floor(m/60)+'h '+two(m%60)+'m'
+}
+
+// Use the same eligibility test as the physical plug. The other cues
+// guide a driver towards a stall without indicating a false connection.
+function guide(fleet,x,z,yaw){
+  const cue=$('parkCue')
+  if(x<left || x>right || z<11.25 || z>16.1 || fleet.world.tip){
+    if(!cue.hidden)cue.hidden=true
+    return
+  }
+  const ready=fleet.candidate()
+  const i=ready?.index ?? Math.min(bays.length-1,Math.floor((x-left)/spacing))
+  const bay=bays[i], occupant=fleet.chargers[i].unit
+  let action
+  if(ready){
+    action=fleet.blocked() || 'Press Tab to exit and charge'
+  }else if(occupant)action=occupant.id+' connected'
+  else if(Math.cos(yaw)<Math.cos(25*Math.PI/180))action='Face the forks away from the charger'
+  else if(z+fleet.world.spec.rearEdge>15.63)action='Pull forward for cab clearance'
+  else if(Math.abs(x-bay.x)>.7 || Math.abs(x-bay.x-.9*Math.sin(yaw))>.8)action='Centre the truck between the lines'
+  else action='Reverse into the bay'
+  write(cue.firstElementChild,'Bay '+two(i+1))
+  write(cue.lastElementChild,action)
+  cue.toggleAttribute('data-ready',!!ready)
+  if(cue.hidden)cue.hidden=false
+}
+
+function truckRow(){
+  const row=document.createElement('div')
+  row.innerHTML='<span><b></b><small></small></span><span class="unitSOC"></span><span></span>'+
+    '<span class="unitCharger"><b></b><small></small></span><span></span>'
+  $('unitRows').appendChild(row)
+  return row
+}
+
+function roster(fleet,x,z){
+  const free=fleet.chargers.filter(c=>!c.unit).map(c=>two(c.index+1))
+  write($('freeBays'),free.length===1?'Bay '+free[0]+' on standby':free.length?'Standby · '+free.join(', '):'All connected')
+  write($('bayHelp'), fleet.active
+    ? 'Reverse into a bay and press Tab to exit and charge.'
+    : 'At the cab step, press Tab to unplug and board.')
+  for(const [i,u] of fleet.units.entries()){
+    const row=$('unitRows').children[i] || truckRow()
+    const {pack,o,dock}=u.sim, c=chargerFor(fleet,u), active=u===fleet.active
+    const [unit,soc,health,station,distance]=row.children
+    row.classList.toggle('driven',active)
+    row.toggleAttribute('data-dock',dock)
+    write(unit.firstElementChild,u.id)
+    write(unit.lastElementChild,dock?'4250':'7500')
+    write(soc,(c?.state==='charging'?Math.min(99.99,pack.charge):pack.charge).toFixed(2)+'%')
+    soc.style.setProperty('--charged',percent(pack.charge))
+    write(health,percent(pack.health))
+    write(distance,Math.round(Math.hypot(o.x-x,o.z-z))+' m')
+    const charging=c?.state==='charging'
+    station.toggleAttribute('data-connected',!!c)
+    write(station.firstElementChild,c
+      ? 'Bay '+two(c.index+1)+(charging?' · Charging':' · Full')
+      : active?'In cab':'Parked')
+    write(station.lastElementChild,charging?Math.round(c.amps)+' A · '+remaining(c.secondsLeft)+' left':'')
+    station.title=c?c.volts.toFixed(1)+' V · '+c.addedAh.toFixed(2)+' Ah added':'Disconnected'
+  }
+}
+
 const at=(x,z)=>{
   if (x<van.mouth) return 'Inside trailer'
-  if (x>1 && x<13 && z>11.5 && z<18) return 'Battery bays'
+  if (x>left-1 && x<right+1 && z>11.5 && z<18) return 'Battery bays'
   if (x<12) {
     const i=Math.min(11,Math.max(0,Math.round((z+2)/7)))
     return (x<-8?'Dock ':'Receiving · ')+two(i+1)
@@ -42,6 +113,9 @@ export class Wayfinding {
   mode(walk){
     this.walk=walk
     this.expanded=false
+    $('parkCue').hidden=true
+    $('boardPrompt').hidden=true
+    this.prompt=null
     this.display()
   }
   display(){
@@ -50,6 +124,7 @@ export class Wayfinding {
     $('planToggle').setAttribute('aria-pressed',String(this.expanded))
     $('planSize').title=this.expanded?'Reduce map (F2)':'Show fleet and map (F2)'
     this.last=''
+    this.rosterAt=null
   }
   update(fleet,walker){
     const unit=fleet.active, s=fleet.world
@@ -57,27 +132,35 @@ export class Wayfinding {
     const yaw=walker?walker.yaw:s.yaw()
     if(walker){
       const u=walker.nearest(fleet.units)
-      const key=u?.id||''
-      if(key!==this.prompt){
-        this.prompt=key
+      if(u!==this.prompt){
+        this.prompt=u
         $('boardPrompt').hidden=!u
-        if(u) {
-          $('boardId').textContent=u.id+'   ·   '+(u.sim.dock?'4250 Dockstocker':'7500 Reach')
-          $('boardPack').textContent=percent(u.sim.pack.charge)+' charge   /   '+percent(u.sim.pack.health)+' health'
-        }
+        if(u)$('boardId').textContent=u.id+'   ·   '+(u.sim.dock?'4250 Dockstocker':'7500 Reach')
+        $('boardCharge').hidden=!u || u.sim.chargingBay==null
+      }
+      if(u){
+        const c=chargerFor(fleet,u), p=u.sim.pack
+        write($('boardPack'),percent(p.charge)+' charge   /   '+percent(p.health)+' health')
+        if(c)write($('boardCharge'),'Bay '+two(c.index+1)+(c.state==='full'?' · Full':' · Charging · '+Math.round(c.amps)+' A')+' · +'+c.addedAh.toFixed(2)+' Ah')
       }
       const zone=at(x,z)
       if ($('modelSub').textContent!==zone) $('modelSub').textContent=zone
       const speed=(walker.speed*3.6).toFixed(1)+' km/h'
       if ($('footSpeed').textContent!==speed) $('footSpeed').textContent=speed
-      const angle=Math.atan2(7-x, -(16.5-z))+yaw
+      const angle=Math.atan2(centre-x, -(16.5-z))+yaw
       $('bearing').style.transform='rotate('+angle+'rad)'
-      const dist=Math.round(Math.hypot(7-x,16.5-z))
+      const dist=Math.round(Math.hypot(centre-x,16.5-z))
       const range=dist<=5?'Battery bays':'Battery bays · '+dist+' m'
       if($('baysRange').textContent!==range)$('baysRange').textContent=range
-    }
+    }else if(unit)guide(fleet,x,z,yaw)
     if(this.root.hidden) return
-    const token=[x.toFixed(1),z.toFixed(1),yaw.toFixed(2),unit?.id,s.cfg.spawn,...fleet.units.map(u=>Math.round(u.sim.pack.charge))].join('/')
+    // The electrical readings change even when truck and operator have
+    // stopped moving. Refresh them independently of the canvas.
+    if(this.expanded && (this.rosterAt==null || s.clock<this.rosterAt || s.clock-this.rosterAt>=.2)){
+      roster(fleet,x,z)
+      this.rosterAt=s.clock
+    }
+    const token=[x.toFixed(1),z.toFixed(1),yaw.toFixed(2),unit?.id,s.cfg.spawn].join('/')
     if(this.last===token)return
     this.last=token
     const g=this.g, hi=this.expanded
@@ -105,8 +188,8 @@ export class Wayfinding {
         rect(a,c+side*2.35-.58,b-a,1.16,'#788e9e')
       if(hi||i%2===0) text(String.fromCharCode(i+65),78,c,'#e1e9f2',hi?12:17)
     }
-    rect(2,16.1,10,.9,'#69f2d6')
-    text('CHARGE',7,21.6,'#8ff6de',hi?10:13)
+    rect(left,16.1,right-left,.9,'#69f2d6')
+    text('CHARGE',centre,21.6,'#8ff6de',hi?10:13)
     if(hi) {
       text('RECEIVING',-1,58,'#92a8b9',11)
       text('A – O',45,79,'#b0bdca',10)
@@ -116,16 +199,16 @@ export class Wayfinding {
       g.stroke()
     }
     const used=[]
-    const line=fleet.units.filter(u=>u.sim.o.x>2&&u.sim.o.x<12&&Math.abs(u.sim.o.z-15.2)<.5)
+    const line=fleet.units.filter(u=>u.sim.o.x>left&&u.sim.o.x<right&&Math.abs(u.sim.o.z-bays[0].z)<1)
       .sort((a,b)=>a.sim.o.x-b.sim.o.x)
-    for(const [i,u] of fleet.units.entries()){
+    for(const u of fleet.units){
       const p=u.sim.o, px=Math.max(5,X(p.x)), pz=Z(p.z)
       const colour=u===unit?'#ffffff':u.sim.dock?'#ffc16a':'#6af2d2'
       g.fillStyle=colour
       g.beginPath();g.arc(px,pz,hi?3.4:4.2,0,2*Math.PI);g.fill()
       if(hi) {
         const ix=line.indexOf(u)
-        let dx=ix<0?px:X(7)+(ix-(line.length-1)/2)*26,dy=pz-(ix<0?14:19)
+        let dx=ix<0?px:X(centre)+(ix-(line.length-1)/2)*26,dy=pz-(ix<0?14:19)
         if(dy<9)dy=pz+15
         const occupied=()=>used.some(([a,b])=>Math.abs(dx-a)<25 && Math.abs(dy-b)<15)
         if(occupied()){
@@ -139,11 +222,6 @@ export class Wayfinding {
         g.fillStyle='#13212e';g.fillRect(dx-12,dy-7,24,14)
         g.fillStyle=colour;g.textAlign='center';g.font='600 10px Inter,Arial'
         g.fillText(u.id.slice(-2),dx,dy)
-        const row=$('unitRows').children[i]
-        row.classList.toggle('driven',u===unit)
-        row.toggleAttribute('data-dock',u.sim.dock)
-        const val=[u.id,u.sim.dock?'4250':'7500',percent(u.sim.pack.charge),percent(u.sim.pack.health),Math.round(Math.hypot(p.x-x,p.z-z))+' m']
-        val.forEach((v,k)=>{if(row.children[k].textContent!==v)row.children[k].textContent=v})
       }
     }
     g.save()

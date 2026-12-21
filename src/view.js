@@ -12,8 +12,9 @@ import { ParkedArt } from './parked.js'
 import { chargerArt } from './chargerArt.js'
 import { truck as spec, clamp, DEG, rackRuns, rackRows, warehouse } from './spec.js'
 import { face, forkRot } from './inertia.js'
-import { tipLocal, drop } from './flex.js'
+import { tipLocal, drop, sideBend, shortening } from './flex.js'
 import { LoadMarker } from './loadMarker.js'
+import { captureContact, drawContact } from './bladeReadout.js'
 const up = new V(0, 1, 0),
   ahead = new V(0, 0, -1)
 export class View {
@@ -356,10 +357,10 @@ export class View {
   }
   batteryBayOrbit(s) {
     const pos=s?.o
-    if(pos && pos.x > 1.8 && pos.x < 12.2 && pos.z > 12 && pos.z < 16.1){
+    if(pos && pos.x > 1.8 && pos.x < 14.7 && pos.z > 12 && pos.z < 16.1){
       // The standard rear three-quarter angle points through the charger.
       // Start outside the row, looking back down the forks at the cab.
-      this.az = (pos.x < 7 ? -2.63 : 2.63) - s.yaw()
+      this.az = (pos.x < 8.25 ? -2.63 : 2.63) - s.yaw()
       this.elv = .38
       return true
     }
@@ -493,7 +494,7 @@ export class View {
             d > 0.94 &&
             ((p.y < 8.33 && rackRuns.some(([start,end])=>p.x > start-.26 && p.x < end+.26) &&
                rackRows.some(z=>Math.abs(z-p.z)<.81)) ||
-             (p.y < 2.4 && p.x>1.85 && p.x<12.15 && p.z>15.93 && p.z<17.2))
+             (p.y < 2.4 && p.x>1.85 && p.x<14.65 && p.z>15.93 && p.z<17.2))
           ) {
             distance = Math.max(1.12, d - 0.14)
             break
@@ -520,6 +521,9 @@ export class View {
     if (pt.z < -1 || pt.z > 1) return null
     return [((pt.x + 1) * this.w) / 2, ((1 - pt.y) * this.h) / 2]
   }
+  sampleBladeContact(s) {
+    this.bladeContact = this.mode === 'Blades' ? captureContact(this.bladeContact, s) : null
+  }
   bladeMarks(s, gauges) {
     const g = this.g,
       q = forkRot(s),
@@ -528,10 +532,10 @@ export class View {
     g.save()
     const labels = []
     for (const side of [-1, 1]) {
-      const tip = tipLocal(s, side)
-      const actual = project(tip.clone()),
-        nominal = project(tip.clone().setY(0)),
-        base = project(tip.clone().setY(0).setZ(-0.025))
+      const x = side * spec.forkOffset
+      const actual = project(tipLocal(s, side)),
+        nominal = project(new V(x, 0, -s.flex.length)),
+        base = project(new V(x, 0, -0.025))
       if (!base || !nominal || !actual) continue
       g.setLineDash([7, 5])
       for (const [color, weight] of [
@@ -550,7 +554,8 @@ export class View {
       labels.push({ actual, side, drop: reading.tip * 1000 })
       const blade = side < 0 ? s.flex.left : s.flex.right
       if (this.showLoad && (s.load || s.focusBox) && reading.force > 1) {
-        const pos = new V(side * spec.forkOffset, -drop(blade, reading.at), -reading.at)
+        const pos = new V(x + sideBend(blade, reading.at), -drop(blade, reading.at),
+          -reading.at + shortening(blade, reading.at))
         const point = project(pos.clone()),
           start = project(pos.clone().setY(pos.y + 0.08))
         if (point && start) {
@@ -580,6 +585,9 @@ export class View {
         }
       }
     }
+    this.sampleBladeContact(s)
+    const contact = drawContact(g, this.bladeContact)
+    const drive = document.getElementById('drive').getBoundingClientRect()
     labels.sort((a, b) => a.actual[1] - b.actual[1])
     labels.forEach(({ actual: [x, y], side, drop }, i) => {
       const direction = i === 0 ? -1 : 1
@@ -587,7 +595,10 @@ export class View {
       g.font = '500 12px Plex,monospace'
       const w = g.measureText(value).width + 20
       const cx = clamp(x + (x > this.w * 0.5 ? -34 : 34), w / 2 + 10, this.w - w / 2 - 10)
-      const cy = clamp(y + direction * 56, 105, this.h - 88)
+      const top = contact && cx + w / 2 > contact.left && cx - w / 2 < contact.left + contact.width
+        ? contact.top + contact.height + 17 : 105
+      const bottom = cx - w / 2 < drive.right ? drive.top - 17 : this.h - 88
+      const cy = clamp(y + direction * 56, top, bottom)
       g.beginPath()
       g.moveTo(x, y)
       g.lineTo(x, y + direction * 17)
@@ -624,6 +635,7 @@ export class View {
     cam.updateProjectionMatrix()
     cam.updateMatrixWorld()
     if (s.dockBed) this.depot.trailer.frame('Walk',cam.position,null,this.depot.gate.portal)
+    this.chargers.update(this.fleet)
     this.parked.update(this.fleet.units,null,cam.position,cam)
     const pos=this.sun.target.position
     pos.set(Math.round(cam.position.x*20)/20,1.8,Math.round(cam.position.z*20)/20)
@@ -657,7 +669,10 @@ export class View {
       cutaway.parent.getWorldQuaternion(cutaway.quaternion).invert().multiply(q)
     }
     this.camera(s)
-    if (this.fleet) this.parked.update(this.fleet.units,this.fleet.active,this.cam.position)
+    if (this.fleet) {
+      this.chargers.update(this.fleet)
+      this.parked.update(this.fleet.units,this.fleet.active,this.cam.position)
+    }
     if (this.mode === 'Cab' && !document.getElementById('fovPanel').hidden) this.sight.status(this)
     const pos = this.sun.target.position
     pos.set(Math.round(s.o.x * 20) / 20, 1.8, Math.round((s.o.z - 1) * 20) / 20)

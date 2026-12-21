@@ -1,5 +1,9 @@
-// Four parking positions share a freestanding bank of 36 V chargers.
-// The cables are docked in their cradles. No cable is attached to a truck.
+// One freestanding bank with independent, metered 36 V leads.
+import { bays } from './spec.js'
+import { chargerHalf } from './batteryLeads.js'
+import { polePitch } from './plugSpec.js'
+import { bakeTrim } from './trim.js'
+import { cordGeometry, guideX, guideY, guideZ, restX, restY, restZ } from './chargeCord.js'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { batch, box, cyl, decal, group, mesh, pi, rng, rod, texture } from './art.js'
@@ -7,7 +11,9 @@ import { batch, box, cyl, decal, group, mesh, pi, rng, rod, texture } from './ar
 const dark=0x1c2731, frame=0x445665, zinc=0x9ba8b2, cream=0xe3e7df,
       guard=0xffb414, teal=0x007c78, cable=0x191d21
 const navy='#102932', amber='#ffbe22', white='#f9ffff'
-const number=i=>'0'+(i+1)
+const number=i=>String(i+1).padStart(2,'0')
+const pitch=2.5, width=bays.length*pitch, start=bays[0].x-pitch/2, middle=start+width/2
+const post=i=>i===0?start+.11:i===bays.length?start+width-.11:start+i*pitch
 
 function bolt(ctx,x,y,s,c) {
   ctx.fillStyle=c
@@ -18,7 +24,7 @@ function bolt(ctx,x,y,s,c) {
   ctx.fill()
 }
 
-// One opaque sign atlas keeps four different stall numbers, bilingual
+// An opaque sign atlas keeps bilingual
 // wayfinding and the repeated small cabinet artwork in one draw call.
 function lettering(root) {
   const quads=[]
@@ -42,22 +48,13 @@ function lettering(root) {
     text('RECHARGE',374,207,165,white,951)
     rect(1388,55,6,188,'#4da99e')
     text('BATTERY',1462,139,98,'#a8f0de',527)
-    text('BAY   01–04',1464,232,76,white,525)
-    for (let i=0;i<4;i++) {
-      const x=i*512
-      rect(x,320,512,108,'#056961')
-      rect(x,320,153,108,amber)
-      text(number(i),x+23,407,90,navy,108)
-      text('36 V',x+193,398,66,white,166)
-      for (let j=0;j<3;j++) rect(x+400+j*21,350,10,48,white)
-    }
-    // Black polycarbonate control panel. Standby LED below is separate.
+    text('BAY   01–'+number(bays.length-1),1464,232,76,white,525)
+    // The live display and the illuminated bay signs use a separate atlas.
     rect(0,448,490,576,'#1b2831')
     text('RW',24,510,48,amber)
     text('POWER   /   HF 36',127,507,36,white,331)
     rect(17,547,453,157,'#070f13')
-    rect(43,578,249,89,'#487172')
-    text('STANDBY',59,639,42,'#cefff5',215)
+    rect(29,558,276,135,'#1e4649')
     for (let i=0;i<3;i++) {
       g.fillStyle=i===2?'#dd4435':'#7e9297'
       g.beginPath()
@@ -102,13 +99,13 @@ function lettering(root) {
 }
 
 function paint(root) {
-  const map=texture(2048,840,(g,w,h)=>{
+  const map=texture(512*bays.length,840,(g,w,h)=>{
     const random=rng(189)
     g.fillStyle='#155d5880'
     g.fillRect(0,0,w,h)
     // From the front (+Z sightline), the low X end is on the right.
-    for(let i=0;i<4;i++) {
-      const x=(3-i)*512
+    for(let i=0;i<bays.length;i++) {
+      const x=(bays.length-1-i)*512
       g.fillStyle='#f4eddc'
       g.fillRect(x+53,811,113,13)
       g.fillRect(x+346,811,113,13)
@@ -119,8 +116,8 @@ function paint(root) {
       for(let y=153;y<697;y+=135) g.fillRect(x+251,y,10,57)
     }
     g.fillStyle='#ffbf29'
-    for(let i=0;i<=4;i++) {
-      const x=12+506*i
+    for(let i=0;i<=bays.length;i++) {
+      const x=Math.max(11,Math.min(w-11,512*i))
       g.fillRect(x-9,0,18,h)
       g.fillRect(x-38,781,76,13)
       g.fillRect(x-38,464,76,13)
@@ -149,23 +146,22 @@ function paint(root) {
   })
   const m=new T.MeshStandardMaterial({map,roughness:.95,transparent:true,depthWrite:false,
     polygonOffset:true,polygonOffsetFactor:-1})
-  decal(root,m,7,.002,14.05,10,4.1,pi,-pi/2)
+  decal(root,m,middle,.002,14.05,width,4.1,pi,-pi/2)
 }
 
 function signBox(g,put) {
   // The wayfinding box is entirely over the rack, clear of the stalls.
-  box(g,dark,7,5.55,16.55,9.94,1.5,.86)
+  box(g,dark,middle,5.55,16.55,width-.06,1.5,.86)
   for(const s of [-1,1]) {
-    put(7,5.55,16.55+s*.434,9.8,1.43,s<0?pi:0,0,0,2048,300)
-    put(7+s*4.974,5.55,16.55,.786,1.43,s*pi/2,512,448,320,576)
-    for (const x of [3,7,11]) {
+    put(middle,5.55,16.55+s*.434,width-.2,1.43,s<0?pi:0,0,0,2048,300)
+    put(middle+s*(width*.5-.026),5.55,16.55,.786,1.43,s*pi/2,512,448,320,576)
+    for (const x of [start+1,middle,start+width-1]) {
       cyl(g,frame,x,9.29,16.55+s*.29,.016,5.98)
       cyl(g,zinc,x,6.355,16.55+s*.29,.046,.11)
       box(g,dark,x,12.19,16.55+s*.29,.32,.1,.14)
     }
   }
-  for(let i=0;i<4;i++) {
-    const x=3.25+i*2.5
+  for(const {x} of bays) {
     box(g,zinc,x,4.78,16.55,1.87,.05,.32)
     box(g,0xfffdeb,x,4.744,16.55,1.73,.036,.23,'lit')
   }
@@ -174,9 +170,9 @@ function signBox(g,put) {
 function steel(g) {
   // Two bumper rails, floor anchors and a rear cable tray.
   for(const z of [16.2,16.9]) {
-    for(const y of [.19,.49]) box(g,guard,7,y,z,9.84,.125,.103)
-    for(let i=0;i<5;i++) {
-      const x=2.11+i*2.445
+    for(const y of [.19,.49]) box(g,guard,middle,y,z,width-.16,.125,.103)
+    for(let i=0;i<=bays.length;i++) {
+      const x=post(i)
       box(g,frame,x,.022,z,.21,.044,.192)
       cyl(g,guard,x,.395,z,.071,.71)
       cyl(g,dark,x,.655,z,.072,.062)
@@ -184,45 +180,44 @@ function steel(g) {
       for(const d of [-1,1]) cyl(g,zinc,x+.078*d,.054,z+.061,.012,.02)
     }
   }
-  for(let i=0;i<5;i++) {
-    const x=2.11+i*2.445
+  for(let i=0;i<=bays.length;i++) {
+    const x=post(i)
     box(g,frame,x,.084,16.55,.15,.12,.65)
     box(g,frame,x,1.13,16.65,.103,2.09,.112)
     box(g,zinc,x,1.164,16.588,.068,1.956,.018)
     rod(g,frame,[x,.15,16.275],[x,.89,16.62],.082)
     box(g,zinc,x,1.05,16.526,.091,.066,.423)
   }
-  for(const y of [1.04,1.756,2.129]) box(g,frame,7,y,16.735,9.88,.11,.086)
-  box(g,zinc,7,.887,16.758,9.87,.1,.095)
-  for(const y of [.97,1.836]) cyl(g,zinc,7,y,16.84,.022,9.88,'x')
+  for(const y of [1.04,1.756,2.129]) box(g,frame,middle,y,16.735,width-.12,.11,.086)
+  box(g,zinc,middle,.887,16.758,width-.13,.1,.095)
+  for(const y of [.97,1.836]) cyl(g,zinc,middle,y,16.84,.022,width-.12,'x')
 }
 
-function leads() {
+function supply() {
   const path=new T.CatmullRomCurve3([
-    [.12,1.07,16.4],[.12,.868,16.38],[.047,.705,16.34],[-.126,.662,16.34],
-    [-.24,.824,16.33],[-.31,1.545,16.33],[-.414,1.675,16.33],
-    [-.566,1.697,16.33],[-.673,1.62,16.33],[-.734,1.466,16.33],
-    [-.75,1.315,16.33]
+    [.12,1.027,16.4],[.12,.851,16.4],[.094,.731,16.4],[-.008,.67,16.4],
+    [-.144,.687,16.4],[-.222,.787,16.4],[-.234,1.178,16.4],
+    [-.257,1.367,16.4],[-.354,1.465,16.4]
   ].map(p=>new T.Vector3(...p)))
-  return new T.TubeGeometry(path,40,.016,8,false)
+  return new T.TubeGeometry(path,36,.011,8,false)
 }
 
-function cabinet(g,x,i,wire,put) {
+function cabinet(g,x,wire,put) {
   const c=x+.283
   box(g,teal,x,2.038,16.535,2.25,.29,.063)
-  put(x,2.038,16.5,1.23,.26,pi,512*i,320,512,108)
-  put(x,1.984,16.57,.797,.168,0,512*i,320,512,108)
+  box(g,dark,x,2.038,16.499,2.201,.268,.012)
   box(g,cream,c,1.456,16.527,.72,.799,.403)
   box(g,dark,c,1.459,16.324,.697,.76,.03)
   box(g,teal,c+.3,1.462,16.30,.062,.745,.026)
   put(c-.024,1.457,16.305,.59,.694,pi,0,448,490,576)
-  cyl(g,0xb7ffb3,c+.298,1.648,16.275,.015,.025,'z','lit')
+  cyl(g,dark,c+.298,1.648,16.275,.024,.032,'z')
   for(const s of [-1,1]) {
     box(g,frame,x+.93*s,2.118,16.63,.091,.097,.149)
     for(let k=0;k<6;k++)
       box(g,dark,c+.362*s,1.197+.036*k,16.522,.004,.016,.27)
     box(g,zinc,c+.244*s,1.051,16.516,.083,.052,.445)
-    cyl(g,cable,x+.12,1.027,16.4+.022*s,.026,.067)
+    cyl(g,cable,x+.12,1.027,16.4+.022*s,.020,.067)
+    cyl(g,zinc,x+.12,1.037,16.4+.022*s,.021,.009)
     mesh(g,wire,s<0?cable:0xb4241c,x,0,.022*s)
   }
   // Ventilated rear, power drop and disconnect box.
@@ -237,26 +232,138 @@ function cabinet(g,x,i,wire,put) {
   cyl(g,0xcc2418,x-.39,1.44,16.917,.063,.061,'z')
   box(g,0xb21914,x-.39,1.447,16.961,.042,.161,.042).rotation.z=-.47
 
-  // Hook and connector holster. Both insulated conductors are visible.
-  box(g,frame,x-.555,1.405,16.67,.56,.728,.077)
-  cyl(g,dark,x-.493,1.506,16.48,.177,.316,'z')
-  cyl(g,dark,x-.493,1.506,16.273,.207,.034,'z')
-  cyl(g,frame,x-.493,1.506,16.251,.17,.014,'z')
-  put(x-.493,1.506,16.24,.237,.142,pi,855,448,522,312)
-  box(g,dark,x-.748,1.16,16.454,.153,.255,.348)
-  box(g,zinc,x-.75,1.254,16.326,.112,.153,.147)
-  box(g,0xa62026,x-.75,1.2,16.246,.107,.04,.019)
-  box(g,dark,x-.75,1.068,16.287,.18,.069,.086)
+  // Reel, fairlead and parking shoe. The fixed supply pair enters the
+  // hub from the right. The longer leads pay out from the left.
+  box(g,frame,x-.555,1.34,16.67,.56,.846,.077)
+  cyl(g,dark,x-.493,1.506,16.48,.145,.316,'z')
+  for(const z of [16.287,16.608])cyl(g,dark,x-.493,1.506,z,.205,.026,'z')
+  cyl(g,frame,x-.493,1.506,16.264,.17,.022,'z')
+  put(x-.493,1.506,16.25,.237,.142,pi,855,448,522,312)
+  for(let j=0;j<6;j++) {
+    const a=j*pi/3
+    cyl(g,zinc,x-.493+.188*Math.cos(a),1.506+.188*Math.sin(a),16.271,.008,.012,'z')
+  }
+  box(g,frame,x-.735,1.505,16.395,.172,.151,.15)
+  box(g,dark,x+guideX,guideY+.09,16.316,.13,.124,.305)
+  box(g,zinc,x+guideX,guideY+.09,16.157,.112,.105,.018)
+  for(const s of [-1,1]) {
+    const outlet=x+guideX+s*polePitch/2
+    cyl(g,cable,outlet,guideY+.019,guideZ,.017,.038)
+    cyl(g,s>0?0xb4241c:0x424d51,outlet,guideY+.008,guideZ,.0174,.007)
+  }
+  // The low socket grips the tip of the *same* keyed half as the truck.
+  box(g,frame,x-.501,restY,16.485,.169,.152,.357)
+  box(g,cable,x-.498,restY,16.258,.091,.115,.115)
+  box(g,zinc,x-.497,restY,16.192,.093,.109,.017)
+  box(g,dark,x-.549,restY,restZ,.019,.098,.069)
+  box(g,0xffb414,x-.495,restY,16.18,.063,.018,.01)
+  for(const s of [-1,1])cyl(g,frame,x-.497,restY+s*.038,16.181,.005,.008,'z')
+}
+
+// Share an emissive atlas between the cabinet panels, the fronts and
+// backs of the large status strips, and the round recessed pilot lamps.
+function displays(root){
+  const quads=[], stride=206, w=2048, h=stride*bays.length
+  const map=texture(w,h,()=>{})
+  const ctx=map.image.getContext('2d')
+  function put(i,x,y,z,wide,tall,yaw,u,du,round=false){
+    const geo=round ? new T.CircleGeometry(wide/2,16) : new T.PlaneGeometry(wide,tall)
+    const uv=geo.attributes.uv
+    for(let k=0;k<uv.count;k++){
+      uv.setXY(k,(u+2+uv.getX(k)*(du-4))/w,1-(i*stride+3+(1-uv.getY(k))*(stride-6))/h)
+    }
+    quads.push(geo.rotateY(yaw).translate(x,y,z))
+  }
+  for(const [i,{x}] of bays.entries()){
+    put(i,x,2.038,16.491,2.18,.264,pi,0,1570)
+    put(i,x,2.038,16.57,2.18,.264,0,0,1570)
+    put(i,x+.353,1.59,16.302,.33,.158,pi,1576,425)
+    put(i,x+.581,1.648,16.258,.037,.037,pi,2008,37,true)
+  }
+  const panel=new T.Mesh(mergeGeometries(quads),new T.MeshBasicMaterial({map,toneMapped:false}))
+  panel.name='Live charger screens'
+  root.add(panel)
+  const prev=[]
+  return (i,station)=>{
+    const unit=station?.unit, state=station?.state||'standby'
+    const pct=unit?Math.min(100,unit.sim.pack.charge):0
+    const amps=Math.round(station?.amps||0)
+    const volts=(station?.volts||0).toFixed(1)
+    const soc=state==='full'?'100':Math.min(99.99,pct).toFixed(2)
+    const key=[state,unit?.id,soc,amps,volts].join('/')
+    if(prev[i]===key)return
+    prev[i]=key
+    const lit=state==='charging'?'#83f8c6':state==='full'?'#96deff':'#ffca69'
+    const title=state.toUpperCase()
+    ctx.save()
+    ctx.translate(0,i*stride)
+    function rect(x,y,dx,dy,c){
+      ctx.fillStyle=c
+      ctx.fillRect(x,y,dx,dy)
+    }
+    function text(v,x,y,px,c,limit){
+      ctx.fillStyle=c
+      ctx.font='bold '+px+'px Arial'
+      ctx.fillText(v,x,y,limit)
+    }
+    rect(0,0,w,stride,'#10282d')
+    rect(0,0,198,stride,amber)
+    text(number(i),25,154,147,navy,151)
+    rect(236,49,14,110,lit)
+    text(title,277,144,117,lit,679)
+    if(unit){
+      text(unit.id,1008,89,72,white,192)
+      text(soc+'%',1246,89,77,lit,282)
+      rect(1010,122,512,32,'#41545b')
+      rect(1010,122,pct*5.12,32,lit)
+    }else{
+      text('36 V',1100,144,114,'#d6e6e5',323)
+      bolt(ctx,1494,104,116,amber)
+    }
+    rect(1576,0,425,stride,'#102326')
+    text(title,1595,71,68,lit,377)
+    text(unit?amps+' A   '+volts+' V':'36 V   /   DC',1595,130,52,white,375)
+    text(unit?unit.id+'   '+soc+'%':'READY',1595,186,51,lit,374)
+    rect(2007,0,41,stride,lit)
+    ctx.restore()
+    map.needsUpdate=true
+  }
 }
 
 export function chargerArt(parent) {
   const root=group(parent), g=group(root)
   root.name='Battery bay'
-  const wire=leads(), labels=lettering(root)
+  const wire=supply(), labels=lettering(root), draw=displays(root)
+  const jacket=new T.MeshStandardMaterial({vertexColors:true,roughness:.64})
   paint(root)
   signBox(g,labels.put)
   steel(g)
-  for(let i=0;i<4;i++) cabinet(g,3.25+2.5*i,i,wire,labels.put)
+  const circuits=bays.map(({x},i)=>{
+    cabinet(g,x,wire,labels.put)
+    const parked=chargerHalf(root)
+    parked.position.set(x+restX,restY,restZ)
+    parked.rotation.y=-pi/2
+    bakeTrim(parked)
+    const lead=mesh(root,cordGeometry(x,null),jacket,0,0,0)
+    lead.name='Charger '+number(i)+' DC pair'
+    const pos=new T.Vector3(), q=new T.Quaternion()
+    let last=null
+    draw(i,null)
+    return station=>{
+      draw(i,station)
+      const s=station?.unit?.sim||null
+      // Electrical readings update independently from the costly 3D cable.
+      if(last===s&&(!s||(pos.equals(s.o)&&q.equals(s.q))))return
+      if(s){pos.copy(s.o);q.copy(s.q)}
+      last=s
+      parked.visible=!s
+      lead.geometry.dispose()
+      lead.geometry=cordGeometry(x,s)
+    }
+  })
+  root.update=fleet=>{
+    for(let i=0;i<circuits.length;i++)circuits[i](fleet?.chargers?.[i])
+  }
   batch(g)
   labels.finish()
   return root

@@ -1,3 +1,4 @@
+import { bladeSpeed } from './bladeContact.js'
 import { halfDepth } from './palletDims.js'
 import { drumFeet, rollRow, solveRoll } from './drum.js'
 import { stepTank } from './liquid.js'
@@ -148,7 +149,7 @@ function row(a, b, ra, rb, n, dv, target) {
 function change(c, r) {
   const { n } = r
   const v = c.av.dot(n) + c.aw.dot(r.ta) - (c.bv ? c.bv.dot(n) + c.bw.dot(r.tb) : 0)
-  return (r.goal - v - r.shell - (r.guide ? r.gh * r.guide.speed : 0)) * r.k
+  return (r.goal - v - r.shell - (r.bending ? bladeSpeed(r) : 0) - (r.guide ? r.gh * r.guide.speed : 0)) * r.k
 }
 function apply(c, r, p) {
   const { n } = r
@@ -172,7 +173,7 @@ export function patch(a, b, hit, mu, dv = zero) {
   const dir = cross(n, Math.abs(n.y) > 0.85 ? right : up).normalize()
   const sep = depth <= 0 ? depth / DT : clamp(((depth - 0.00025) * 0.18) / DT, 0, 0.55)
   return {
-    pair: true,
+    pair: true, point,
     // Keep direct references to the live velocities and momentum during
     // this tick. Truck, pallet and liquid bodies have different layouts.
     // All three constraints share these references for up to 45 passes.
@@ -229,13 +230,14 @@ export function solvePair(c) {
   if (c.roll) solveRoll(c)
 }
 
-export function truckStock(s, a, b, dv, contacts, padding = 0, hinge = null) {
+export function truckStock(s, a, b, dv, contacts, padding = 0, hinge = null, nose = 0) {
   let hit = false
   for (const part of stockShapes(a, b)) {
     const h = overlap(a, part, padding)
     const top = s.jaws && a.kind === 'load' && b.p?.kind === 'drum' && h?.n.y < -0.6
     const runner = a.kind === 'leg' && h?.n.y < -0.6
-    const closing = a.kind === 'load' && !s.jaws && padding && h && Math.abs(h.n.y) < 0.35
+    const closing = h && ((a.kind === 'load' && !s.jaws && padding && Math.abs(h.n.y) < 0.35) ||
+      (nose && h.n.dot(a.e[2]) > .75))
     if (!h || (h.depth <= 0 && h.n.y <= 0.6 && !top && !runner && !closing)) continue
     if (
       a.kind === 'fork' &&

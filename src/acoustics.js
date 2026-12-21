@@ -1,3 +1,4 @@
+import { bladeSpeed } from './bladeContact.js'
 // Passive contact microphones. All measurements use the existing 240 Hz
 // contact rows. Never inject a force or evaluate the Web Audio graph here.
 import { joint } from './dockSurface.js'
@@ -19,7 +20,7 @@ export function resetContactSound(s) {
 // attachment motion relative to the chassis. The last term is the passive
 // carriage's contribution on a slope or while the truck rocks.
 export function scrapeSpeed(s, r) {
-  return s.v.dot(r.axis) + s.omega.dot(r.t) - r.goal + (r.guide ? r.gh * r.guide.speed : 0)
+  return s.v.dot(r.axis) + s.omega.dot(r.t) - r.goal + (r.bending ? bladeSpeed(r) : 0) + (r.guide ? r.gh * r.guide.speed : 0)
 }
 
 // Read incoming speed before the impulse solver. Do not use the error-

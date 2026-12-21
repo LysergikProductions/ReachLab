@@ -349,7 +349,9 @@ const shippingColumns=['salt_pallet_kg','salt_bag_g','salt_wrap_kg','unit_gross_
   'suspension_enabled','dock_joints_enabled','trailer_set_mm','trailer_door_mm','trailer_nose_mm',
   'trailer_pitch_deg','trailer_truck_N','trailer_cargo_N']
 const engineeringColumns = ['physics_tps','usb_input','mast_right_mm','mast_aft_mm','baseleg_left_N',
-  'baseleg_right_N','baseleg_strikes','last_baseleg_impact_mps','valve_rise_ms','valve_priming']
+  'baseleg_right_N','baseleg_strikes','last_baseleg_impact_mps','valve_rise_ms','valve_priming',
+  ...['left','right'].flatMap(side=>['right_N','up_N','aft_N','right_mm','up_mm','aft_mm']
+    .map(field=>side+'_fork_contact_'+field))]
 export function runSample(s, u, preview, win) {
   const row = sample(s, u, preview, win)
   row.push(s.spec.name, +s.cfg.snow)
@@ -367,6 +369,9 @@ export function runSample(s, u, preview, win) {
   }
   row.push(Math.round(1/DT),+!!u.usb,1000*s.mastDX,1000*s.mastDZ,s.legLeftN,
     s.legRightN,s.legHitCount,s.legImpactSpeed,1000*s.spool,s.priming)
+  for (const b of [s.flex.left,s.flex.right])
+    row.push(b.contactFx||0,b.contactFy||0,b.contactFz||0,
+      1000*(b.contactX?.at(-1)||0),1000*(b.contactY?.at(-1)||0),1000*(b.contactZ?.at(-1)||0))
   return row
 }
 export function csv(data) {
@@ -386,7 +391,7 @@ export function save(data, cfg) {
   const a = document.createElement('a')
   a.href = URL.createObjectURL(new Blob([csv(data)], { type: 'text/csv;charset=utf-8;' }))
   a.download =
-    'ReachLab-2.7.1-' + Math.round(1/DT) + 'TPS-' +
+    'ReachLab-2.7.2-' + Math.round(1/DT) + 'TPS-' +
     cfg.spawn +
     '-' +
     (cfg.spawn==='trailer' ? manifest(cfg).total : cfg.mass) +

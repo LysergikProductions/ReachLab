@@ -1,4 +1,4 @@
-# ReachLab 2.7.1 technical reference
+# ReachLab 2.7.2 technical reference
 
 Open **ReachLab.html** in desktop Chrome or Edge. See the [feature guide](features.md) for a tour of the controls. The simulator starts in the empty ReachWorks 4250-C40TT Dockstocker, in Cab view with the forks at 170 mm. The 7500-R45TT reach truck is available in **Setup** with **O**. Both trucks, the warehouse, the audio and the controls run offline. The static model references remain at 2.6.4 for the 4250 and 2.6.2 for the 7500. Live video, instrument logic and camera controls run in the HTML.
 
@@ -11,14 +11,32 @@ Each of the 15 aisle centrelines has two banks of 9 bays on each side. The clear
 | Subsystem | Source files in src |
 | --- | --- |
 | Geometry, dock apertures, fixtures and stock | spec.js, geometry.js, warehouseArt.js, depot.js, dockPlates.js, trailerWorld.js |
-| Cab changes, parked vehicles and battery bays | fleet.js, parked.js, chargerArt.js, battery.js |
+| Cab changes, parked vehicles and battery bays | fleet.js, parked.js, charging.js, chargerArt.js, chargeCord.js, batteryLeads.js, battery.js |
 | Walking, view and footsteps | walking.js, main.js, view.js, sound.js |
 | Map, unit IDs and boarding prompt | wayfinding.js, fleet.css, template.html |
 | Freight, suspension, prediction | stock.js, shipment.js, suspension.js, forecast.js, snapshot.js |
 
-Each parked truck keeps its own pose, controls, attached load and battery. The operator's travel and hydraulic commands are cleared on exit. Parked trucks act as fixed obstacles. A collision cannot push them or knock a load off their forks. Parked packs neither drain nor recharge. A shared inventory and trailer suspension carry over between operators. While on foot, loose loads can settle and the trailer can move. The walking model uses a 0.22 m radius, 1.72 m standing clearance and a 1.59 m eye height. No wear, looseness or lubrication changes are applied.
+Each parked truck keeps its own pose, controls, attached load and battery. The operator's travel and hydraulic commands are cleared on exit. Parked trucks act as fixed obstacles. A collision cannot push them or knock a load off their forks. Packs charge in occupied bays and hold their charge elsewhere. On a fresh run each spare has its own battery, minimum hoist position, −3° tilt and a contact solve for blade flex and chain slack. Changing cabs preserves the actual tilt. A shared inventory and trailer suspension carry over between operators. While on foot, loose loads can settle and the trailer can move. The walking model uses a 0.22 m radius, 1.72 m standing clearance and a 1.59 m eye height. No wear, looseness or lubrication changes are applied.
+
+### Charging model
+
+Back the power unit into a free stall. The bay checks the rear axle against the painted space, aligns the power unit within 0.70 m of the centreline and allows up to 25° yaw with the forks pointing out. The rear step needs clearance. A truck remains connected to its drive controller until the operator steps off. The charger takes the place of the vehicle plug on the battery. The station releases the battery as the operator boards. Parked truck geometry remains fixed. The simulated cable curves follow the connector positions with estimated slack and have no collision or tensile model.
+
+The electrical model represents an 18-cell flooded lead-acid pack. Rated capacity is 875 Ah on the 7500 and 1,240 Ah on the 4250. Usable capacity is rated capacity multiplied by battery health. The simulator sets initial charger current to 0.16 times usable ampere-hours. This gives 140 A and 198.4 A respectively on fresh packs. Current tapers linearly with state of charge between 80% and 90%, holds at 0.045 times usable ampere-hours until 100%, then drops to zero. A constant 90% coulombic efficiency gives 4 h 10 min from 20% to 80% and 7 h 52 min from 20% to full. Cabinet current is positive. The pack records charge current with the opposite sign. The integrator uses the exact time integral of each segment in simulation seconds. Pausing, generating a prediction or closing the HTML adds no charge.
+
+[Crown's conventional charging guidance](https://www.crown.com/en-la/blog/articles/energy-management/optimize-battery-life-expectancy-with-conventional-charging.html) informs the bulk rate. The [Crown energy brochure](https://www.crown.com/content/dam/crown/pdfs/en-ca/energy-solutions-brochure-english.pdf) gives a comparable 5% finish rate. The taper breakpoints, efficiency, voltage curve and scaling with battery health are simulation estimates. The model omits thermal limits, cooling, equalisation and cell imbalance. The grey connector uses [Anderson SB350 dimensions](https://www.andersonpower.com/content/dam/ideal-anderson-power-dotcom/product-assets/default/data-sheets/ds-sb350.pdf) as a visual reference. Harness routing, clips, mounting points and the exact plug variants on these trucks are estimates.
+
+### Blade contact
+
+Each blade has 33 stations. The solver integrates the changing cross-section of the tapered steel, including the rounded nose, using a 210 GPa Young’s modulus. The 7500 uses a 44 mm heel section and the 4250 uses 38.1 mm. Extension sleeves add the hollow section stiffness over the core and carry the load alone beyond the original nose. Sleeves and core share curvature. The drum clamp uses its existing arm model.
+
+At each contact the solver transforms normal and friction forces into the fork frame and evaluates the bending moment about both axes at each section between the contact and the heel. A push off the neutral axis creates a moment. A straight centred push on a uniform section produces axial compression. Contacts on the same blade share a compliance matrix in the impulse solver, including the pallet support rows. A 12 ms Kelvin–Voigt time constant damps recovery. The mesh and collision chords use the same signed displacements. A short travel prediction at the front faces limits penetration into pallet boards and other obstacles between ticks.
+
+**5 → Blade contact** reports direct reactions on each blade. Static payload sag remains in the adjacent vertical measurements. The last twelve live CSV channels give signed components of direct force in N and direct tip displacement in mm for the left and right blades, positive right, up and towards the heel. The one-second force and movement peaks need not occur at the same time. An impact force is impulse divided by step duration. Brief peaks depend on the tick rate, contact geometry and approach speed. Deflections use small-strain elastic beam theory. Permanent bends, fracture, buckling, torsion and local crushing are outside the model. These estimates are unsuitable for equipment ratings.
 
 ### Reproduce the checks
+
+The [charging tests](test/charging.test.js) and [charge curve tests](test/chargeCurve.test.js) cover connection, discharge recovery, simultaneous charging, taper, interruption and cut-off. Run `python qa/charging-browser.py` to drive the offline build into bay 05, step off and reboard using the controls. [Parked-fork tests](test/parkForks.test.js) check both the visible steel and collision surfaces. [Blade checks](test/bladeContact.test.js) compare direct bending with independent beam calculations, push an 800 kg pallet, press a single blade into an angled stop and verify recovery at 60, 120 and 240 TPS.
 
 Run `npm test` for the [full suite](verification/tests.log). The [handoff test](test/handoff.test.js) unloads the first salt pallet via a snowy plate, drives away, walks to R-02, boards, retrieves that pallet and places it on the top beam of aisle A at 60, 120 and 240 TPS. This route uses the control inputs and checks pallet identity and receipt counts across the change. The [fleet checks](test/fleet.test.js) cover distinct battery readings, cab changes, parked collisions, pallet pockets and prediction. The [walking checks](test/walking.test.js) cover pace, clearance and access.
 
@@ -148,7 +166,7 @@ The tests measure consistency within this simulator. Sampled clearance checks ca
 | Triplex, reeving, tilt and sideshift | dockMast.js, dockTilt.js, dockCarriage.js |
 | Guard, station and control handle | dockGuard.js, dockCab.js, dockHandle.js, handle.js, reachButtons.js, cab.js, tiller.js |
 | Motion, mass, sway and contacts | spec.js, inertia.js, mast.js, geometry.js, bearing.js |
-| Fork sections and stress | flex.js, forkmesh.js, dockStress.js, dockModes.js, dockBasis.js |
+| Fork sections and stress | flex.js, bladeContact.js, bladeReadout.js, forkmesh.js, dockStress.js, dockModes.js, dockBasis.js |
 | Steering speed governor | dockSpeed.js, physics.js, snapshot.js |
 | Instruments, fork feed and automatic lean | reachDisplay.js, cab.js, cabSight.js, sightSolver.js, sightWorker.js |
 | Inspection camera and controls | walkaround.js, view.js, main.js, template.html |
@@ -215,7 +233,7 @@ node qa/sight-motion.mjs
 node qa/sight-motion.mjs --down
 ```
 
-The build writes offline HTML launchers for 60, 120 and 240 physics ticks per second. ReachLab.html and the distributed ReachLab-2.7.1.html are copies of the 240 TPS build. The audio and model data, fonts and renderer are packaged into each launcher.
+The build writes offline HTML launchers for 60, 120 and 240 physics ticks per second. ReachLab.html and the distributed ReachLab-2.7.2.html are copies of the 240 TPS build. The audio and model data, fonts and renderer are packaged into each launcher.
 
 The browser check and both static exports also use Python Playwright and Chromium. Run the following from the source root. Set the CHROMIUM environment variable if you use a system browser for the check. Pass the same executable path as an optional argument to the export script.
 

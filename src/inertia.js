@@ -4,7 +4,7 @@ import { gripperMass } from './freight.js'
 import { sleeve } from './sleeves.js'
 import { mastExtension } from './mast.js'
 import { Vector3 as V, Matrix3, Quaternion } from 'three'
-import { drop, tangent, section as reachSection, dockSection, pocketBase } from './flex.js'
+import { drop, sideBend, shortening, tangent, section as reachSection, dockSection, pocketBase } from './flex.js'
 import { truck as T, DEG } from './spec.js'
 export const up = new V(0, 1, 0),
   right = new V(1, 0, 0),
@@ -151,9 +151,9 @@ export function massProps(s, prev = null, dt = 1) {
     onFace(
       'Forks',
       tine * 0.625,
-      x,
+      x + sideBend(blade, section.u),
       section.y - drop(blade, section.u),
-      -section.u,
+      -section.u + shortening(blade, section.u),
       spec.forkWidth,
       spec.blade,
       section.length,
@@ -167,9 +167,9 @@ export function massProps(s, prev = null, dt = 1) {
       onFace(
         'Extensions',
         sleeve.mass / 2,
-        side * spec.forkOffset,
+        side * spec.forkOffset + sideBend(blade, .701),
         -0.026 - drop(blade, 0.701),
-        -0.701,
+        -0.701 + shortening(blade, .701),
         sleeve.width,
         sleeve.thickness,
         sleeve.length,

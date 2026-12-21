@@ -5,7 +5,7 @@ import { halfDepth, insertionHalf, entrySkew, pocketTolerance, bearerDrop } from
 import { Vector3 as V } from 'three'
 import { truck as T, G, DT, DEG, palletPocket, clamp } from './spec.js'
 import { sleeve } from './sleeves.js'
-import { compliance, dockCompliance, dockSleeveCompliance, sleeveCompliance, drop, tangent, pitch, beamPitch, spans, ForkFlex } from './flex.js'
+import { compliance, dockCompliance, dockSleeveCompliance, sleeveCompliance, drop, supportDrop, tangent, pitch, beamPitch, spans, ForkFlex } from './flex.js'
 import { face, mastOmega, forkRot, up, right, forward, loadRot, loadBase, massProps, carriageVelocity } from './inertia.js'
 import { broad, manifold, palletBox, poseStock, stockShapes } from './geometry.js'
 import { vertical } from './loadScale.js'
@@ -59,7 +59,7 @@ function integrateBlade(blade, rows) {
   if (!F && !blade.profile && !blade.force) return
   if (!blade.profile) {
     const prev = new Float64Array(spans + 1)
-    for (let j = 1; j <= spans; j++) prev[j] = drop(blade, j * beamPitch(blade))
+    for (let j = 1; j <= spans; j++) prev[j] = supportDrop(blade, j * beamPitch(blade))
     blade.profile = prev
   }
   const d = blade.profile
@@ -89,7 +89,7 @@ function candidates(s, b, boxes, base, z, vertical, sign, blade) {
   const list = []
   // Include the short sweep to the predicted point and the blade's elastic
   // return. The distance term in each unilateral row prevents air support.
-  const pad = Math.max(0.004, -s.act.h * DT + 0.0015) + blade.tip * rate * DT
+  const pad = Math.max(0.004, -s.act.h * DT + 0.0015) + Math.abs(blade.tip) * rate * DT
   // Traverse both the top and the discrete lower bearers. A side entry
   // therefore follows the actual boards from partial pickup to set-down.
   for (let i = 0; i === 0 || parts[i]?.bearer; i++) {
@@ -412,7 +412,7 @@ export function free(s, things) {
   }
   for (const blade of [s.flex.left, s.flex.right])
     if (!blade.profile) {
-      const d = Float64Array.from({ length: spans + 1 }, (_, i) => drop(blade, i * beamPitch(blade)))
+      const d = Float64Array.from({ length: spans + 1 }, (_, i) => supportDrop(blade, i * beamPitch(blade)))
       blade.profile = d
     }
 }

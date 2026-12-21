@@ -134,7 +134,11 @@ function battery(g){
   panel(p,scarlet,surround,536,13,2.2)
   block(p,dark,528,743,-112,11,764,12,3)
   block(p,slate,492,1151,-355,69,32,446,15)
-  decal(g,logo(),side*.537,.665,-.151,.433,.049,side*pi/2).rotateZ(pi/2)
+  if (side>0) decal(g,logo(),side*.537,.665,-.151,.433,.049,side*pi/2).rotateZ(pi/2)
+  else{
+    decal(g,logo(),-.535,.688,-.391,.264,.030,-pi/2)
+    decal(g,sign('36 V    /    875 Ah','#24292c','#fff8e5',6,'bold'),-.535,.648,-.391,.188,.031,-pi/2)
+  }
   decal(g,sign('7500',null,'#f9f9f5',2.54,'900'),side*.537,.998,-.488,.132,.055,side*pi/2)
   decal(g,sign('AC   /   36 V',null,'#fff7f5',5.5,'700'),side*.537,.958,-.489,.116,.022,side*pi/2)
   decal(g,serial(),side*.537,.916,-.388,.111,.043,side*pi/2)
