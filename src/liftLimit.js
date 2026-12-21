@@ -4,7 +4,7 @@ import { vertical } from './loadScale.js'
 // A truck supported on the moving attachment is one load. A tyre or a
 // baseleg supporting another truck bypasses the chain entirely.
 export function parkedLoad(c, s) {
-  return c.parked && c.pair && c.normal.a === s && !c.under &&
+  return (c.parked || c.fragment) && c.pair && c.normal.a === s && !c.under &&
     (c.kind === 'fork' || c.kind === 'carriage' || c.kind === 'load')
 }
 

@@ -5,7 +5,7 @@ import { halfWidth, halfDepth, insertionHalf, bearerDrop } from './palletDims.js
 // See MODEL.md for sources, free parameters and transfer assumptions.
 import { Quaternion, Vector3 as V } from 'three'
 import { drumReach } from './freight.js'
-import { sleeve, makeSleeveCompliance } from './sleeves.js'
+import { sleeve, sleeveHeight, sleeveWidth, makeSleeveCompliance } from './sleeves.js'
 import { approachAccel, releaseDecel } from './mast.js'
 import { heelRise } from './pivot.js'
 import { truck as T, dockTruck as D, DEG, DT, G, clamp, palletPocket } from './spec.js'
@@ -83,7 +83,7 @@ function calibrateBlade(gauge) {
 export const {EI, compliance, sleeveCompliance, section} = calibrateBlade(T.blade)
 export const {EI:dockEI, compliance:dockCompliance, sleeveCompliance:dockSleeveCompliance,
   section:dockSection} = calibrateBlade(D.blade)
-const influence = blade => blade.dock ?
+const virgin = blade => blade.dock ?
   (blade.extended ? dockSleeveCompliance : dockCompliance) :
   (blade.extended ? sleeveCompliance : compliance)
 // Contact-driven profiles use the same tapered beam as analytical sticking
@@ -91,6 +91,51 @@ const influence = blade => blade.dock ?
 export const spans = 32
 export const pitch = L / spans
 export const beamPitch = (b) => (b.extended ? sleeve.length / spans : pitch)
+// Keep the material-grid spacing fixed. Only the attached span participates
+// in new contacts. The remaining samples still describe the released piece
+// at the instant of separation.
+export function bladeEnd(b) {
+  const cut = b.plastic?.fracture
+  return cut?.broken ? cut.at : b.extended ? sleeve.length : L
+}
+export const brokenPair = f => !!(f.left.plastic?.fracture?.broken || f.right.plastic?.fracture?.broken)
+
+// Add the excess elastic rotation of a single cracked material cell to
+// the intact beam. The remaining ligament carries less area and inertia.
+// Approximate a permanently open notch. Bound the compliance correction at
+// half depth for conditioning, not the damage or fracture criterion itself.
+const notchCache = new WeakMap()
+export function crackHinge(b) {
+  const cut = b.plastic?.fracture
+  if (!cut?.crack || cut.broken) return null
+  const cached = notchCache.get(cut)
+  const {at, crack, face} = cut
+  if (cached && cached.at === at && cached.crack === crack && cached.face === face) return cached
+  const w = at < L ? width(at) : 0, h = thickness(at,b.dock ? D.blade : T.blade)
+  let A = w*h, lateral = h*w**3, vertical = w*h**3
+  if (b.extended) {
+    const W = sleeveWidth(at), H = sleeveHeight(at), iw = W-.018, ih = H-.010
+    A += W*H-iw*ih
+    lateral += H*W**3-ih*iw**3
+    vertical += W*H**3-iw*ih**3
+  }
+  const ds = (b.extended ? sleeve.length : L) / b.plastic.zones.length
+  const r = 1 / (1 - Math.min(.5,crack)), side = face === 'left' || face === 'right'
+  const k = ds / E
+  const hinge = {
+    at, crack, face, depth:(b.extended ? sleeveHeight(at) : h)/2,
+    axial:k*(r-1)/A, x:12*k*((side ? r**3 : r)-1)/lateral,
+    y:12*k*((side ? r : r**3)-1)/vertical,
+  }
+  notchCache.set(cut, hinge)
+  return hinge
+}
+function influence(b) {
+  const green = virgin(b), hinge = crackHinge(b)
+  if (!hinge) return green
+  return (u,a,slope=false) => green(u,a,slope) + (u <= hinge.at || a <= hinge.at ? 0 :
+    hinge.y * (a-hinge.at) * (slope ? 1 : u-hinge.at))
+}
 // Direct contact is a signed displacement in the fork frame. Payload
 // support remains a separate, downward-positive pressure distribution.
 export function contactAt(b,field,u){
@@ -195,6 +240,7 @@ export class ForkFlex {
     }
     if (this.dock) this.left.dock = this.right.dock = true
     if (this.extended) this.left.extended = this.right.extended = true
+    if (this.clamp) this.left.isClamp = this.right.isClamp = true
     if (p) {
       const y = tilt * DEG
       this.resolve(p, new V(0, G * Math.cos(y), -G * Math.sin(y)), true)
@@ -285,8 +331,10 @@ export class ForkFlex {
       // Single vertical mode. The two tines act in parallel at the
       // resultant. The blade contribution approximates modal mass.
       const eff = (p?.mass || 0) + 0.24 * (0.625 * forks + (this.extended ? sleeve.mass : 0))
-      const c = influence(this)
-      const omega = Math.min(196, Math.sqrt(2 / (eff * c(this.depth, this.depth))))
+      const left = influence(this.left), right = influence(this.right)
+      const u = this.depth
+      const omega = Math.min(196, Math.sqrt(left === right ? 2 / (eff * left(u,u))
+        : (1 / left(u,u) + 1 / right(u,u)) / eff))
       const coeff = coefficients(omega, p ? 0.36 : 0.58)
       follow(this.left, total * (1 - share), coeff)
       follow(this.right, total * share, coeff)
@@ -309,19 +357,19 @@ export class ForkFlex {
       // tangent. Shift the two lines of pressure fore/aft to match slopes
       // while preserving their combined longitudinal moment. At an end
       // stop the other (interior) contact fixes the tangent.
-      const c = influence(this)
-      const gradient = (b, x) => b.force * c(x, x, true) + restSlope(b,x)
+      const left = influence(l), right = influence(r)
+      const gradient = (b, x) => b.force * (b === l ? left : right)(x, x, true) + restSlope(b,x)
       const residual = (d) => gradient(l, a - w * d) - gradient(r, a + v * d)
       let lo = Math.max(w ? (a - limit) / w : -Infinity, v ? (min - a) / v : -Infinity)
       let hi = Math.min(w ? (a - min) / w : Infinity, v ? (limit - a) / v : Infinity)
       if (residual(lo) <= 0) split = lo
       else if (residual(hi) >= 0) split = hi
-      else if (l.plastic?.Y || r.plastic?.Y || Math.abs(l.force - r.force) > 1e-9) {
+      else if (left !== right || l.plastic?.Y || r.plastic?.Y || Math.abs(l.force - r.force) > 1e-9) {
         // For a constant section the slope varies with F a².
         const fl = Math.sqrt(l.force),
           fr = Math.sqrt(r.force)
         split = (a * (fl - fr)) / (w * fl + v * fr)
-        if (l.plastic?.Y || r.plastic?.Y || a - w * split > taper || a + v * split > taper) {
+        if (left !== right || l.plastic?.Y || r.plastic?.Y || a - w * split > taper || a + v * split > taper) {
           for (let j = 0; j < 22; j++) {
             const mid = (lo + hi) / 2
             if (residual(mid) > 0) lo = mid
@@ -342,8 +390,9 @@ export class ForkFlex {
             : (sl + sr) / 2
     } else l.at = r.at = a
     for (const b of [l, r]) {
-      b.tip = drop(b, end)
-      b.angle = -Math.atan(tangent(b, end))
+      const last = bladeEnd(b)
+      b.tip = drop(b, last)
+      b.angle = -Math.atan(tangent(b, last))
     }
     const yl = l.at * slope - drop(l, l.at),
       yr = r.at * slope - drop(r, r.at)
@@ -375,7 +424,8 @@ export class ForkFlex {
 }
 export const tipLocal = (s, side) => {
   const b=side<0?s.flex.left:s.flex.right
-  return new V(side*B+sideBend(b,s.flex.length),-b.tip,-s.flex.length+shortening(b,s.flex.length))
+  const last=bladeEnd(b)
+  return new V(side*B+sideBend(b,last),-b.tip,-last+shortening(b,last))
 }
 export const pocketBase = (f) => new V(0, -palletPocket, 0).applyQuaternion(f.deck).add(f.origin)
 

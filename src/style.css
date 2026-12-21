@@ -761,7 +761,7 @@ h3 {
   gap: 14px;
 }
 #scenarioIntro .intro { flex: 1 }
-#yieldTest {
+#yieldTest, #fractureTest {
   border: 1px solid #966936;
   color: #ffd18b;
   background: #342719;
@@ -770,10 +770,14 @@ h3 {
   border-radius: 7px;
   font: 600 12px Inter,Arial;
 }
-#yieldTest:hover, #yieldTest[aria-pressed=true] {
+#yieldTest:hover, #yieldTest[aria-pressed=true], #fractureTest:hover, #fractureTest[aria-pressed=true] {
   border-color: #ffca75;
   background: #51351b;
   color: #fff3d1;
+}
+#fractureTest { color: #ffb6a3; background: #361e1c; border-color: #8a4d46; }
+#fractureTest:hover, #fractureTest[aria-pressed=true] {
+  color: #fff3ee; background:#5b2926; border-color:#ff917b;
 }
 #tipPlan {
   display: grid;
@@ -2331,6 +2335,20 @@ body.cabview #advisory { top: 56px; }
   background:#ffbf6426;
   border-color:#ffbe67ba;
 }
+#bendView[data-crack] {
+  gap:3px;
+  padding-inline:5px;
+  color:#ffab9d;
+  border-color:#ff937aa3;
+  background:#fd68551a;
+}
+#bendView[data-crack]:hover, #bendView[data-crack][aria-pressed=true] {
+  background:#fd68552e;
+  border-color:#ff9989;
+}
+#bendView[data-crack] b { font:600 11px Inter,Arial,sans-serif; }
+#bendView[data-crack] b[data-fault] { color:#ffac9d; }
+#payload:has(#bendView[data-crack]) #cargoType { overflow:hidden; text-overflow:ellipsis; }
 #bendView span{white-space:nowrap}
 #bendView span:not(:first-child){font-size:10px;color:#b5c7d1}
 #bendView b{color:#effaf9;font:500 12px var(--mono)}

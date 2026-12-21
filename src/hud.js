@@ -1,4 +1,6 @@
 import { face } from './inertia.js'
+import { bladeEnd, brokenPair } from './flex.js'
+import { damagePct, station } from './bladeReadout.js'
 import { cargoName, tools } from './freight.js'
 import { drawTiller } from './tiller.js'
 import { stoppedSpeed } from './coast.js'
@@ -305,18 +307,45 @@ function showSupport(s, gauges) {
           ? (s.load ? (s.jaws ? 'Gripped + ' : 'On forks + ') : '') + loose + ' loose'
           : s.flex.clamp ? 'Gripped' : 'On forks'
   show('supportState', onLeg ? (s.legLeftN>s.legRightN?'L':'R')+' baseleg · '+fixed((s.legLeftN+s.legRightN)/1000)+' kN' : label)
-  updateGauge(
-    leftGauge,
-    released ? 0 : gauges.flex.left.force,
-    gauges.flex.left.at,
-    s.flex.length,
-  )
-  updateGauge(
-    rightGauge,
-    released ? 0 : gauges.flex.right.force,
-    gauges.flex.right.at,
-    s.flex.length,
-  )
+  // An average that spans a fracture can project a force onto missing steel.
+  const shown=brokenPair(s.flex) ? s.flex : gauges.flex
+  updateGauge(leftGauge,released ? 0 : shown.left.force,shown.left.at,bladeEnd(s.flex.left))
+  updateGauge(rightGauge,released ? 0 : shown.right.force,shown.right.at,bladeEnd(s.flex.right))
+}
+// Keep the same button footprint in the cab. Escalate from tip motion to
+// condition at 1% damage. Once a blade separates, a tip reading is invalid.
+function bladeSummary(flex,averaged){
+  const left=flex.left.plastic, right=flex.right.plastic
+  const l=left?.fracture, r=right?.fracture
+  const bent=p=>p ? Math.hypot(p.tipX,p.tipY,p.tipZ)*1000 : 0
+  const permanent=Math.max(bent(left),bent(right))>=.0005
+  const crack=!!(l?.crack || r?.crack || l?.broken || r?.broken)
+  const damaged=crack || l?.damage>=.01 || r?.damage>=.01
+  const button=$('bendView')
+  button.toggleAttribute('data-set',permanent || damaged)
+  button.toggleAttribute('data-crack',crack)
+  $('tipUnit').toggleAttribute('hidden',damaged)
+  show('tipLabel',crack?'Blades':damaged?'Damage':permanent?'Tip Δ':'Tip flex')
+  function reading(f,b){
+    if(!damaged)return fixed(b.tip*1000)
+    if(f?.broken)return 'Broken'
+    if(f?.crack)return 'Cracked'
+    if(crack && !f?.damage)return 'Intact'
+    return damagePct(f?.damage)
+  }
+  show('tipL',reading(l,averaged.left))
+  show('tipR',reading(r,averaged.right))
+  $('tipL').toggleAttribute('data-fault',!!(l?.broken || l?.crack))
+  $('tipR').toggleAttribute('data-fault',!!(r?.broken || r?.crack))
+  const details=p=>{
+    const f=p?.fracture
+    if(f?.broken)return 'broken at '+station(f)+' from heel'
+    if(f?.crack)return 'crack '+f.depthMM.toFixed(2)+' mm deep at '+station(f)+' from heel'
+    return (damaged?'damage '+damagePct(f?.damage)+', ':'')+'set '+bent(p).toFixed(3)+' mm'
+  }
+  const title=damaged || permanent ? 'L '+details(left)+' · R '+details(right)+' · Press 5 for details' :
+    'Tip drop from the original profile · Press 5 for permanent set'
+  if(button.title!==title)button.title=title
 }
 function stabilityStatus(s, alert, margin, speed) {
   if (s.tip) return [s.fallen ? 'Overturn' : 'High lean', 'bad']
@@ -434,16 +463,19 @@ export function hud(s, history, preview, warning, trailStart, gauges = s) {
       ? slosh
         ? shift + ' mm shift'
         : 'Fixed liquid'
-      : s.flex.clamp
-        ? (s.load ? 'Ø ' : '') + Math.round(1000 * (s.jaws.right - s.jaws.left)) + ' mm'
-        : s.flex.extended
-          ? '1.50 m'
-          : '1.07 m',
+      : brokenPair(s.flex)
+        ? 'L '+Math.round(1000*bladeEnd(s.flex.left))+' · R '+Math.round(1000*bladeEnd(s.flex.right))+' mm'
+        : s.flex.clamp
+          ? (s.load ? 'Ø ' : '') + Math.round(1000 * (s.jaws.right - s.jaws.left)) + ' mm'
+          : s.flex.extended
+            ? '1.50 m'
+            : '1.07 m',
   )
   $('cargoInfo').title =
     mounted.name +
     extra +
     (payload ? ' · Individual item ' + payload.mass.toLocaleString('en-CA') + ' kg' : '') +
+    (brokenPair(s.flex) && !tank ? ' · Remaining length from each heel' : '') +
     (s.jaws ? ' · Inside jaw spacing' : '') +
     (tank ? ' · Horizontal displacement of the gross load centre from rest' : '')
   if (s.flex.clamp) {
@@ -501,20 +533,7 @@ export function hud(s, history, preview, warning, trailStart, gauges = s) {
   show('pitch', fixed(s.pitch))
   show('lift', fixed(gauges.h, 2) + ' m')
   mastGauge(s)
-  const set = b => {
-    const p=b.plastic
-    return p ? Math.hypot(p.tipX,p.tipY,p.tipZ)*1000 : 0
-  }
-  const leftSet=set(s.flex.left),rightSet=set(s.flex.right)
-  const permanent=Math.max(leftSet,rightSet)>=.0005
-  const bend=$('bendView')
-  bend.toggleAttribute('data-set',permanent)
-  show('tipLabel',permanent?'Tip Δ':'Tip flex')
-  const title=permanent ? 'Permanent set · L '+leftSet.toFixed(3)+' mm · R '+rightSet.toFixed(3)+' mm · Press 5 for details' :
-    'Tip drop from the original profile · Press 5 for permanent set'
-  if(bend.title!==title)bend.title=title
-  show('tipL', fixed(gauges.flex.left.tip * 1000))
-  show('tipR', fixed(gauges.flex.right.tip * 1000))
+  bladeSummary(s.flex,gauges.flex)
   show('reach', fixed(gauges.reach * 1000, 0) + ' mm')
   show('tilt', fixed(gauges.tilt) + '°')
   show('shift', fixed(gauges.shift * 1000, 0) + ' mm')

@@ -10,7 +10,7 @@ import { mastExtension } from './mast.js'
 import { Vector3 as V, Quaternion, Matrix4 } from 'three'
 import { truck as T, dockTruck as D, clamp, depot, drain, palletPocket } from './spec.js'
 import { up, right, forward, face, loadBase, loadRot, forkRot, dockPivot, dockStages, onDockMast } from './inertia.js'
-import { drop, thickness, width, taper, radius, sideBend, shortening } from './flex.js'
+import { drop, thickness, width, taper, radius, sideBend, shortening, bladeEnd, brokenPair } from './flex.js'
 // Piecewise chord envelopes. Concentrate stations in the thin taper and
 // corners of the rounded toe. Each box follows the local upper surface.
 const stations = [
@@ -281,11 +281,42 @@ export function legOverlap(s, pad = 0) {
   if (!legs.some(leg => overlap(leg, hull, pad))) return 0
   return Math.max(0, legY + legH / 2 + pad - hull.o.y + hull.b)
 }
+// A parked truck caches its hull indices. Clip at the fracture station,
+// then bisect the longest surviving spans until the original number is
+// restored. The taper and sleeve transitions remain in their true places,
+// and there are no invisible or degenerate contact boxes past the cut.
+const clipped = new WeakMap()
+function attachedChords(parts, blade, dock) {
+  const cut = blade.plastic?.fracture
+  if (!cut?.broken) return parts
+  const saved = clipped.get(cut)
+  if (saved && saved.at === cut.at) return saved.chords
+  const ends = [0]
+  for (const p of parts) if (p.end < cut.at) ends.push(p.end)
+  ends.push(cut.at)
+  while (ends.length <= parts.length) {
+    let longest = 1
+    for (let j = 2; j < ends.length; j++)
+      if (ends[j] - ends[j-1] > ends[longest] - ends[longest-1]) longest = j
+    ends.splice(longest, 0, (ends[longest-1] + ends[longest]) / 2)
+  }
+  const chords = ends.slice(1).map((end, i) => {
+    const start = ends[i], u = (start + end) / 2
+    const h = blade.extended ? sleeveHeight(u) : thickness(u, dock ? D.blade : T.blade)
+    const w = blade.extended ? sleeveWidth(u) : width(u)
+    return { start, end, u, h, w }
+  })
+  clipped.set(cut, { at:cut.at, chords })
+  return chords
+}
+
 // Share the blade shape between the moving truck and parked ones.
 export function forkChords(flex,dock,side,rot,loc,wq,box,out){
   const blade = side < 0 ? flex.left : flex.right
   let x0 = 0, y0 = 0, z0 = 0
-  for (const { start, end, u, h, w } of flex.extended ? sleevePieces : dock ? dockPieces : bladePieces) {
+  const parts = flex.extended ? sleevePieces : dock ? dockPieces : bladePieces
+  const length = bladeEnd(blade)
+  for (const { start, end, u, h, w } of attachedChords(parts, blade, dock)) {
     // Follow the material stations of the upper face. An axial
     // reaction shortens the distance to the heel (+Z). Rotate the
     // actual chord, so the top of each box ends at its neighbour.
@@ -313,6 +344,7 @@ export function forkChords(flex,dock,side,rot,loc,wq,box,out){
     const shape = out.at(-1)
     shape.forkSide = side
     shape.forkAt = u
+    shape.forkNose = end === length || u > length - .03
     x0 = x1
     y0 = y1
     z0 = z1
@@ -595,7 +627,7 @@ export function inPocket(s, p) {
   const rise = forward.clone().applyQuaternion(tilt).y
   const roll = right.clone().applyQuaternion(tilt).y
   // Height of the highest blade corner within the depth of the deck.
-  const length = s.flex.length
+  const length = Math.min(bladeEnd(s.flex.left), bladeEnd(s.flex.right))
   const w = s.flex.extended ? sleeve.width : T.forkWidth
   const crown =
     top +
@@ -609,6 +641,7 @@ export function inPocket(s, p) {
     ok:
       p.kind !== 'drum' &&
       !s.flex.clamp &&
+      !brokenPair(s.flex) &&
       yaw < 0.103 &&
       centred &&
       top >= (s.flex.extended ? 0.059 : s.dock ? D.blade+.005 : 0.049) + (sideEntry(p, az) ? sole : 0) &&

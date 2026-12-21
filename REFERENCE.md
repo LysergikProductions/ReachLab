@@ -1,4 +1,4 @@
-# ReachLab 2.7.4 technical reference
+# ReachLab 2.8.0-alpha.1 technical reference
 
 Open **ReachLab.html** in desktop Chrome or Edge. See the [feature guide](features.md) for a tour of the controls. The simulator starts in the empty ReachWorks 4250-C40TT Dockstocker, in Cab view with the forks at 170 mm. The 7500-R45TT reach truck is available in **Setup** with **O**. Both trucks, the warehouse, the audio and the controls run offline. The static model references remain at 2.6.4 for the 4250 and 2.6.2 for the 7500. Live video, instrument logic and camera controls run in the HTML.
 
@@ -59,7 +59,7 @@ For the first 20 mm of bare blade, an estimated inner-face stress distribution u
 
 At each station the axial force and both moments define the stress a virgin elastic section would carry. A 12 ms filter follows the elastic component of the existing contact response. In normalized section coordinates the algorithm solves for axial strain and two curvatures by returning the individual fibre stresses to the translated yield interval. A 1 ms numerical regularization smooths the transition near full plastic bending. The three projected plastic strain components are integrated along the unloaded centreline using midpoint rotations. The result updates the 33 shape stations for the next contact solve. Equal steady cycles converge to the same set. Sufficient reverse loading can yield the section in the opposite direction.
 
-**Limits.** Local plastic strain is bounded at ±5% to keep severe overloads finite. The instrument flags that envelope. It is a numerical guard, with no prediction of fracture. Large rotations, torsion, wear, fatigue, local indentation, buckling and damage to hooks, carriage bars or clamps are unresolved. The pressure-area idealization, heel transfer and material estimates dominate uncertainty. Parked trucks retain their attachment pose and inertia approximation as the blade chords move.
+**Limits.** The local strain guard in this experiment is ±13%, above the assumed tensile tearing threshold. It bounds the integration in extreme compression and overload. The model has no separate torsional cracking, wear, indentation, buckling or failure of hooks, carriage bars or gripper arms. The heel transfer and material estimates dominate uncertainty.
 
 **Numerical checks.** A sustained vertical force applied to one bare fork at 1,067 mm is a prescribed bench load. It bypasses truck hydraulics for verification only. The bench does not reconstruct a particular impact.
 
@@ -71,6 +71,26 @@ At each station the axial force and both moments define the stress a virgin elas
 The [independent check](test/fibreSection.test.js) integrates the rectangular section’s closed-form bilinear moment–curvature law over 9,600 intervals. Beyond the heel correction the residual curvature first moment agrees within 2.5% on each model. The [live Tip test](test/yieldPreset.test.js) instead solves pallet motion, wheel loads and fork contact. With 1.30 seconds of fine lift the right blade retains about 1.7–1.8 mm across 60, 120 and 240 TPS. Centring the same load on both blades leaves neither blade permanently bent.
 
 [Retention checks](test/plasticRetention.test.js) cover F8, truck changes, prediction copies, reattaching pallets and geometry. [Parked steel checks](test/parkedSteel.test.js) exercise action and reaction on parked tines. The live CSV adds trial and peak MPa, H equivalent MPa, peak station in mm, signed set right/down/aft in mm, current yielding and a persistent strain limit flag per fork. Use `python qa/yield-browser.py` after building to exercise the visible controls.
+
+### Fork fracture
+
+This is an experimental, reduced-order simulation. Its failure loads and cycle counts cannot be used to assess real equipment. The qualified fork steel, surface condition, residual stresses, test temperature and fracture toughness for these trucks are unknown. [A published fork failure investigation](https://www.sciencedirect.com/science/article/abs/pii/S1350630709002933) describes a heel fracture with evidence of earlier fatigue cracking. This motivates modelling the load history and the final impact separately.
+
+**Initiation.** [fracture.js](src/fracture.js) samples four outer integration points in each of the 96 sections. Positive plastic increments under tensile stress consume an assumed 6% strain budget. The multiplier at the top of the heel is exp(1.5 × clamp(η − 1/3, 0, 0.4)), where η is the mean stress divided by the equivalent stress from the CarriageLab cut. Other points use unity. A weak rate term divides each contribution by 1 + 0.01 ln(1 + plastic strain rate in s⁻¹). The choice of variables follows the [ductile damage criterion](https://docs.software.vt.edu/abaqusv2026/English/SIMACAEMATRefMap/simamat-c-damageinitductile.htm). These coefficients are simulation assumptions.
+
+**Reversals.** The strain-life curve uses [Waterloo’s SAE 4140 quenched and tempered coupon study, iteration 67](https://fde.uwaterloo.ca/Fde/Materials/SMDIdbase/Steel/FatigueReports/Iter_067.pdf), page 5 and appendix 1. With r reversals to failure, the amplitude estimate is (1447.2 × 825 / 871.3) r⁻⁰·⁰⁵⁵ / 210000 + 3.042 r⁻⁰·⁸⁰⁹. Scaling the elastic term to the fork yield estimate and extrapolating outside the measured strain range are approximations. A reversal with tensile exposure contributes 1/r to cumulative fatigue usage. Turning points have a deadband of 35 MPa divided by E. Successive half cycles approximate irregular loading. A steady hold contributes no extra cycles.
+
+**Propagation.** When the combined usage reaches one, that section acquires a 0.10 mm surface flaw. The test preset can supply a known initial flaw on the top surface at the first station. Each section can hold one crack. The display follows the most advanced crack by fraction of the local dimension. Opening loads increase local stresses according to the remaining area and section modulus. The extra elastic compliance uses a single weakened cell at the governing crack and caps the correction at half depth. It approximates an open notch even when the material calculation closes the crack in compression.
+
+For crack depth a in metres, the opening indicator K = 1.12 σ √(πa) uses a tensile stress estimate bounded by the local hardening response. Each counted reversal above the assumed 2 MPa√m threshold adds ½ × 1.65 × 10⁻¹¹ × ΔK³ metres. The Paris coefficients use the steel comparison in [IIW-1823-07, Table 3.6-1](https://svv.cz/files/IIW182307FatigueRecomm20121017.pdf#page=91). The constant threshold simplifies the table’s dependence on stress ratio and crack depth. The tearing estimate adds 1.2 mm per further 1% effective tensile strain at the initiating point. Failure occurs on reaching the assumed toughness of 75 MPa√m, 12% local tensile plastic strain at the flaw or a crack through 70% of the dimension. K is an approximate indicator in extensive plasticity. The model does not resolve a three-dimensional crack front or mixed modes.
+
+**Separation.** [separation.js](src/separation.js) splits each failed blade once. The mass fraction comes from integration of the tapered core and the hollow sleeve, separately scaled to their original part masses. The shank stays attached. The split removes the piece’s spin, linear momentum and orbital angular momentum from the vehicle. A carried pallet returns to the loose contact solver where the surviving blade can take additional load. A parked truck also releases its carried pallet at the current pose. There is no automatic second break.
+
+[fragment.js](src/fragment.js) aligns the relaxed chord to its loaded direction about the loaded mass centre. Elastic energy dissipates at separation. The steel retains its permanent curvature. A compound rigid body shares the contact solver with the trucks, scenery, cargo, carts and other pieces. Fragmentation stops after one cut per blade. The roughness, visible crack opening and fracture sounds are illustrative. The drum gripper is excluded.
+
+**Checks.** [Material tests](test/fractureSteel.test.js) compare a steady load and repeated reversals on a pre-cracked blade, as well as a collision without a seeded crack. Brief impacts are sensitive to sampling. The inclined-stop fixture broke the right fork at 240 TPS but only damaged it at 60 TPS. For the slower [preset comparison](test/fractureWorld.test.js), all three rates gave separation around 0.95 s and 0.21 m of lift. The detached steel weighed about 25.47 kg. The same lift with fresh steel produced permanent set with no separation. Tests also cover [load transfer](test/fractureSupport.test.js), [detached steel and pickup](test/fragment.test.js), [mesh continuity](test/crackArt.test.js), recovery, cab changes and isolated prediction copies. Run `python qa/fracture-browser.py` after building for the visible-control check.
+
+**CSV.** Twelve fields per blade extend the existing engineering columns with initiation damage and fatigue, relative and absolute crack depth, station, break flag, K and Kc, face, cause, failure mode and depth at separation. Once the original tip is gone, its displacement is unavailable. The depth at break retains the last flaw size before the bar fills.
 
 ### Reproduce the checks
 
@@ -271,7 +291,7 @@ node qa/sight-motion.mjs
 node qa/sight-motion.mjs --down
 ```
 
-The build writes offline HTML launchers for 60, 120 and 240 physics ticks per second. ReachLab.html and the distributed ReachLab-2.7.4.html are copies of the 240 TPS build. The audio and model data, fonts and renderer are packaged into each launcher.
+The build writes offline HTML launchers for 60, 120 and 240 physics ticks per second. ReachLab.html and the distributed ReachLab-2.8.0-alpha.1.html are copies of the 240 TPS build. The audio and model data, fonts and renderer are packaged into each launcher.
 
 The browser check and both static exports also use Python Playwright and Chromium. Run the following from the source root. Set the CHROMIUM environment variable if you use a system browser for the check. Pass the same executable path as an optional argument to the export script.
 

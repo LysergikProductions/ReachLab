@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { hydraulicSound, MachineAudio } from '../src/sound.js'
 import { drive } from '../src/wheels.js'
 import { Sim } from '../src/physics.js'
+import { PerspectiveCamera, Vector3 } from 'three'
 
 // Record Web Audio calls without requiring a browser or advancing physics.
 function harness() {
@@ -184,6 +185,61 @@ test('Mechanical cues have independent gain and bounded samples. Muted hits are 
     frame()
   }
   assert.equal(started[1].to.gain.value, 1.5 * started[0].to.gain.value)
+})
+
+test('The fracture snap and detached steel impact sound once each, including on foot', () => {
+  const { s, audio, frame, started } = harness()
+  const fragment = { brokeAt:s.clock, o:new Vector3(-1, 0, -1), side:-1, mass:25 }
+  s.fragments = [fragment]
+  frame()
+  frame()
+  assert.equal(started.length, 1)
+  assert.equal(started[0].buffer, audio.cues.snap)
+  assert.ok(started[0].to.to.to.pan.value < 0)
+  // The impact microphone and the fragment can observe the same strike.
+  s.hitCount = 0
+  frame()
+  Object.assign(s, {hitCount:1, hitKind:'steel', hitStrength:.8, hitPan:-1})
+  Object.assign(fragment, {hitAt:s.clock, hitJoules:100})
+  frame()
+  frame()
+  assert.equal(started.length, 2)
+  assert.equal(started[1].buffer, audio.cues.steel)
+  // Looking back at the same fragment from farther away reverses its pan.
+  const camera = new PerspectiveCamera()
+  camera.position.z = -12
+  camera.rotation.y = Math.PI
+  s.clock += .5
+  fragment.hitAt = s.clock
+  audio.fragmentSounds(s, camera)
+  audio.fragmentSounds(s, camera)
+  assert.equal(started.length, 3)
+  assert.ok(started[2].to.to.to.pan.value > 0)
+  assert.ok(started[2].to.gain.value < started[1].to.gain.value)
+})
+
+test('Muted, paused and previous-truck fractures never replay on resume', () => {
+  const { s, audio, frame, started } = harness()
+  s.fragments = [{brokeAt:s.clock, side:1}]
+  audio.level(.55, true, 0)
+  frame()
+  audio.level(.55, true, 1)
+  frame()
+  audio.quiet()
+  s.fragments.push({brokeAt:s.clock, side:-1, hitAt:s.clock, hitJoules:140})
+  audio.level(.55, true, 1)
+  frame()
+  frame()
+  const other = {...s, fragments:[{brokeAt:s.clock, side:1}]}
+  audio.update(other)
+  audio.update(other)
+  frame()
+  assert.equal(started.length, 0)
+  s.fragments.push({brokeAt:s.clock, side:1})
+  frame()
+  assert.equal(started.length, 1)
+  audio.quiet()
+  assert.ok(started[0].stopped)
 })
 test('Recorded impact routing follows material, direction, energy and variation without a second hit on a state change', () => {
   const { s, audio, frame, started } = harness()

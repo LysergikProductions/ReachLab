@@ -354,6 +354,9 @@ const engineeringColumns = ['physics_tps','usb_input','mast_right_mm','mast_aft_
     .map(field=>side+'_fork_contact_'+field)),
   ...['left','right'].flatMap(side=>['trial_MPa','peak_trial_MPa','heel_H_MPa','trial_at_mm',
     'set_right_mm','set_down_mm','set_aft_mm','yielding','strain_limited']
+    .map(field=>side+'_fork_'+field)),
+  ...['left','right'].flatMap(side=>['damage_pct','fatigue_pct','crack_depth_pct','damage_at_mm','broken',
+    'crack_depth_mm','K_MPa_sqrt_m','Kc_MPa_sqrt_m','crack_face','crack_cause','break_mode','crack_at_break_mm']
     .map(field=>side+'_fork_'+field))]
 export function runSample(s, u, preview, win) {
   const row = sample(s, u, preview, win)
@@ -372,14 +375,26 @@ export function runSample(s, u, preview, win) {
   }
   row.push(Math.round(1/DT),+!!u.usb,1000*s.mastDX,1000*s.mastDZ,s.legLeftN,
     s.legRightN,s.legHitCount,s.legImpactSpeed,1000*s.spool,s.priming)
-  for (const b of [s.flex.left,s.flex.right])
-    row.push(b.contactFx||0,b.contactFy||0,b.contactFz||0,
-      1000*(b.contactX?.at(-1)||0),1000*(b.contactY?.at(-1)||0),1000*(b.contactZ?.at(-1)||0))
+  for (const b of [s.flex.left,s.flex.right]){
+    row.push(b.contactFx||0,b.contactFy||0,b.contactFz||0)
+    if(b.plastic?.fracture?.broken)row.push(undefined,undefined,undefined)
+    else row.push(1000*(b.contactX?.at(-1)||0),1000*(b.contactY?.at(-1)||0),1000*(b.contactZ?.at(-1)||0))
+  }
   for(const b of [s.flex.left,s.flex.right]){
     const p=b.plastic
-    if(p)row.push(p.util*p.yieldMPa,p.peak*p.yieldMPa,p.heelMPa,p.location*1000,
+    if(p?.fracture?.broken)row.push(undefined,p.peak*p.yieldMPa,undefined,undefined,
+      undefined,undefined,undefined,0,+p.limited)
+    else if(p)row.push(p.util*p.yieldMPa,p.peak*p.yieldMPa,p.heelMPa,p.location*1000,
       p.tipX*1000,p.tipY*1000,p.tipZ*1000,+p.flowing,+p.limited)
     else row.push(0,0,0,0,0,0,0,0,0)
+  }
+  // Append after both plasticity blocks to preserve existing column indices.
+  // Initiation and separation may have different mechanisms.
+  for(const b of [s.flex.left,s.flex.right]){
+    const f=b.plastic?.fracture
+    row.push(100*(f?.damage||0),100*(f?.fatigue||0),100*(f?.crack||0),
+      1000*(f?.at||0),+!!f?.broken,f?.depthMM||0,f?.intensity||0,f?.critical||0,
+      f?.crack ? f.face : '',f?.cause||'',f?.mode||'',f?.criticalDepthMM||0)
   }
   return row
 }
@@ -400,7 +415,7 @@ export function save(data, cfg) {
   const a = document.createElement('a')
   a.href = URL.createObjectURL(new Blob([csv(data)], { type: 'text/csv;charset=utf-8;' }))
   a.download =
-    'ReachLab-2.7.4-' + Math.round(1/DT) + 'TPS-' +
+    'ReachLab-2.8.0-alpha.1-' + Math.round(1/DT) + 'TPS-' +
     cfg.spawn +
     '-' +
     (cfg.spawn==='trailer' ? manifest(cfg).total : cfg.mass) +

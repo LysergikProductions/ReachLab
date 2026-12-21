@@ -1,3 +1,4 @@
+import {demoDepthMM,tipComparison} from './fracturePreset.js'
 import { manifest, configureTrailer } from './shipment.js'
 import { bedProfile } from './bedprofile.js'
 import { packPreview } from './battery.js'
@@ -71,6 +72,7 @@ const fields = [
   ['drumTopMass', 'Top drum mass', 18, 350, 1, 'kg', 'drumTopInput'],
   ['drumDiameter', 'Drum diameter', drumSizes.min, drumSizes.max, 1, 'mm', 'cargoInputs'],
   ['targetMass', 'Each floor pallet', 100, 3200, 25, 'kg', 'pushInputs'],
+  ['crackMM', 'Right heel crack', 0, 6, 0.1, 'mm', 'tipInputs'],
   ['testInsertion', 'Insertion depth', 0.01, 1.05, 0.01, 'm', 'tipInputs'],
   ['palletMu', 'Pallet / floor friction', 0.1, 0.85, 0.01, '', 'floorInputs'],
   ['forkMu', 'Fork / pallet friction', 0.05, 0.65, 0.01, '', 'ballast'],
@@ -189,6 +191,7 @@ export function setup(onApply) {
   }
   for (const b of deadmanModes) b.onclick = () => showDeadman(b.dataset.mode)
   function displayValue(id) {
+    if (id==='crackMM') return draft.crackMM || 0
     if (id === 'drumDiameter') return Math.round(draft[id] * 1000)
     if (id === 'tillerRatio' && draft.truck === '7500') return +turnsForRatio(draft[id]).toFixed(2)
     return draft[id]
@@ -490,7 +493,7 @@ export function setup(onApply) {
       $('waterMass').textContent = (draft.fill * 10).toLocaleString('en-CA') + ' L'
       $('waterCog').textContent = Math.round((draft.cargoY + 0.127) * 1000) + ' mm'
     }
-    if (draft.testSide) tipPlan(draft)
+    if (draft.testSide){tipPlan(draft); describeTipTest()}
     for (const b of $('loads').children) b.classList.toggle('active', +b.dataset.kg === draft.mass)
     let str =
       draft.mass > T.cap
@@ -575,12 +578,8 @@ export function setup(onApply) {
         : briefs[loc]
     if (loc === 'endLift' && draft.truck === '4250')
       $('brief').textContent = 'Rear lift · Press Tab to leave D-01. Walk around to R-02 in bay 01 and board. Press L to level, then ease the tips under the rear sill of D-01. Use 5 and Shift + ↑.'
-    $('yieldTest').hidden = !tip
-    const yieldPreset=tip && draft.truck==='4250' && draft.kind==='cartons' &&
-      draft.attachment==='forks' && draft.testSide==='right' && draft.mass===3200 &&
-      draft.testInsertion===.02 && draft.lateral===-.27 && draft.depth===.20 && draft.cargoY===.60
-    $('yieldTest').setAttribute('aria-pressed',String(!!yieldPreset))
-    if(yieldPreset)$('brief').textContent='4250 · Right tip only · 3,200 kg. Hold Shift + ↑ for about 1.3 s, then lower with Shift + ↓. Watch the amber diamond for permanent set after unloading.'
+    $('yieldTest').hidden = $('fractureTest').hidden = !tip
+    $('num-crackMM').closest('.inputline').parentElement.hidden=draft.attachment!=='forks'
     $('tipSetup').hidden = !tip
     $('hydro').hidden = tip || drum
     $('loads').querySelector('[data-kg="0"]').hidden = tip
@@ -609,7 +608,22 @@ export function setup(onApply) {
       lateral: 0, cargoY: 0.6, height: 0.34, extension: 0, shift: 0, tilt: 0,
     })
   }
+  function describeTipTest(){
+    const preset=draft.truck==='4250' && draft.kind==='cartons' &&
+      draft.attachment==='forks' && draft.testSide==='right' && draft.mass===3200 &&
+      draft.testInsertion===.02 && draft.lateral===-.27 && draft.depth===.20 && draft.cargoY===.60
+    const flaw=draft.crackMM || 0
+    $('yieldTest').setAttribute('aria-pressed',String(preset && !flaw))
+    $('fractureTest').setAttribute('aria-pressed',String(preset && flaw===demoDepthMM))
+    $('brief').textContent=preset && flaw===demoDepthMM ?
+      '4250 · Right heel crack of 1.8 mm. Hold Shift + ↑ for about 1 second. Watch the right blade break and fall. Choose Yield test to compare fresh steel.' :
+      preset && !flaw ?
+        '4250 · Right tip only · 3,200 kg. Hold Shift + ↑ for about 1.3 s, then lower with Shift + ↓. Watch the amber diamond for permanent set after unloading.' :
+      flaw && draft.attachment==='forks' ?
+        'The right fork starts with a '+flaw.toFixed(1)+' mm heel crack. Press 5 to follow crack growth. Set the crack to zero for fresh steel.' : briefs.tip
+  }
   function scene(loc) {
+    delete draft.crackMM
     if (loc === 'charging' || loc === 'endLift') {
       if (draft.spawn === 'turn') draft.limits = true
       delete draft.testSide
@@ -688,16 +702,14 @@ export function setup(onApply) {
       })
     paint()
   }
-  // A repeatable experiment using just the existing controls. No
-  // artificial contact force, strength override or initial deformation.
-  $('yieldTest').onclick=()=>{
+  function compareSteel(crackMM){
     selectTruck('4250',false)
-    Object.assign(draft,{spawn:'pick',kind:'cartons',attachment:'forks',mass:3200,
-      depth:.20,cargoY:.60,lateral:-.27,testSide:'right',testInsertion:.02,
-      extension:0,tilt:0,shift:0,height:.12,drumStack:false,drumSide:false})
+    Object.assign(draft,tipComparison,{crackMM})
     if(draft.charge<10)draft.charge=def.charge
     paint()
   }
+  $('yieldTest').onclick=()=>compareSteel(0)
+  $('fractureTest').onclick=()=>compareSteel(demoDepthMM)
   for (const b of $('scenes').children) b.onclick = () => scene(b.dataset.loc)
   for (const b of $('testSide').children)
     b.onclick = () => {

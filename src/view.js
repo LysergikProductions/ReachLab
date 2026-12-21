@@ -1,3 +1,4 @@
+import { fragmentMesh } from './crackArt.js'
 import { setDetail, panDetail, aimDetail, drawDetail, surfaceFinish, updateFinish } from './walkaround.js'
 import { floorHeight } from './dockSurface.js'
 import { CabTurn, forwardPitch, rearEye, rearPitch } from './cabTurn.js'
@@ -12,9 +13,9 @@ import { ParkedArt } from './parked.js'
 import { chargerArt } from './chargerArt.js'
 import { truck as spec, clamp, DEG, rackRuns, rackRows, warehouse } from './spec.js'
 import { face, forkRot } from './inertia.js'
-import { tipLocal, drop, sideBend, shortening } from './flex.js'
+import { tipLocal, drop, sideBend, shortening, bladeEnd } from './flex.js'
 import { LoadMarker } from './loadMarker.js'
-import { captureContact, drawContact, setMark } from './bladeReadout.js'
+import { captureContact, drawContact, setMark, station } from './bladeReadout.js'
 const up = new V(0, 1, 0),
   ahead = new V(0, 0, -1)
 // Side-on from the aisle, clear of the other mast and the charger.
@@ -547,9 +548,12 @@ export class View {
     const labels = []
     for (const side of [-1, 1]) {
       const x = side * spec.forkOffset
+      const blade = side < 0 ? s.flex.left : s.flex.right
+      const p = blade.plastic, fracture = p?.fracture
+      const length = bladeEnd(blade)
       const actual = project(tipLocal(s, side)),
-        nominal = project(new V(x, 0, -s.flex.length)),
-        base = project(new V(x, 0, -0.025))
+        nominal = project(new V(x, 0, -length)),
+        base = project(new V(x, 0, -Math.min(length,0.025)))
       if (!base || !nominal || !actual) continue
       g.setLineDash([7, 5])
       for (const [color, weight] of [
@@ -564,15 +568,13 @@ export class View {
         g.stroke()
       }
       g.setLineDash([])
-      const blade = side < 0 ? s.flex.left : s.flex.right
       const reading = side < 0 ? gauges.flex.left : gauges.flex.right
-      const p = blade.plastic
-      const rest = p && Math.hypot(p.tipX, p.tipY, p.tipZ || 0) >= .0000005
+      const rest = !fracture?.broken && p && Math.hypot(p.tipX, p.tipY, p.tipZ || 0) >= .0000005
         ? project(new V(x + p.tipX, -p.tipY, -s.flex.length + (p.tipZ || 0))) : null
       // The live tip and the unloaded reference must use the same tick.
       // The separately configured carriage gauges keep their averaging.
-      labels.push({ actual, rest, side, drop: blade.tip * 1000 })
-      if (this.showLoad && (s.load || s.focusBox) && reading.force > 1) {
+      labels.push({ actual, rest, side, drop: blade.tip * 1000, fracture })
+      if (this.showLoad && (s.load || s.focusBox) && reading.force > 1 && reading.at<=length) {
         const pos = new V(x + sideBend(blade, reading.at), -drop(blade, reading.at),
           -reading.at + shortening(blade, reading.at))
         const point = project(pos.clone()),
@@ -619,9 +621,10 @@ export class View {
     }
     avoid.push(drive)
     labels.sort((a, b) => a.actual[1] - b.actual[1])
-    labels.forEach(({ actual: [x, y], side, drop }, i) => {
+    labels.forEach(({ actual: [x, y], side, drop, fracture }, i) => {
       if (x < 0 || x > right || y < 0 || y > this.h) return
-      const value = (side < 0 ? 'L  ' : 'R  ') + (Math.abs(drop)<.05?0:drop).toFixed(1) + ' mm'
+      const value = (side < 0 ? 'L  ' : 'R  ') + (fracture?.broken ?
+        'Broken · '+station(fracture) : (Math.abs(drop)<.05?0:drop).toFixed(1) + ' mm')
       g.font = '500 12px Plex,monospace'
       const w = g.measureText(value).width + 20
       // A bent tip can approach its callout or the other fork's marker.
@@ -645,14 +648,28 @@ export class View {
         g.beginPath()
         g.roundRect(cx - w / 2, cy - 13, w, 26, 6)
         g.fill()
-        g.fillStyle = '#9bfde5'
+        g.fillStyle = fracture?.broken ? '#ff9989' : '#9bfde5'
         g.textAlign = 'center'
         g.fillText(value, cx, cy + 4)
         break
       }
     })
-    for (const {actual:[x,y],rest} of labels) {
+    for (const {actual:[x,y],rest,fracture} of labels) {
       if (rest) setMark(g, ...rest)
+      if (fracture?.broken) {
+        g.beginPath()
+        g.moveTo(x-5,y-5)
+        g.lineTo(x+5,y+5)
+        g.moveTo(x-5,y+5)
+        g.lineTo(x+5,y-5)
+        g.strokeStyle = '#162831'
+        g.lineWidth = 4
+        g.stroke()
+        g.strokeStyle = '#ff9989'
+        g.lineWidth = 2
+        g.stroke()
+        continue
+      }
       g.fillStyle = '#9bfde5'
       g.strokeStyle = '#162831'
       g.lineWidth = 1.5
@@ -664,6 +681,7 @@ export class View {
     g.restore()
   }
   walkFrame(s) {
+    this.looseSteel(s)
     const cam=this.cam
     this.depot.update(s)
     cam.near=.026
@@ -687,7 +705,31 @@ export class View {
     this.ren.render(this.scene,cam)
     this.g.clearRect(0,0,this.w,this.h)
   }
+  // Detached steel belongs to the warehouse, independent of the truck
+  // model currently selected. A fresh run owns a different fragment list.
+  looseSteel(s){
+    if(this.fragmentList!==s.fragments){
+      for(const mesh of this.pieces||[]){
+        this.scene.remove(mesh)
+        mesh.traverse(m=>{m.geometry?.dispose();m.material?.dispose()})
+      }
+      this.fragmentList=s.fragments
+      this.pieces=[]
+    }
+    for(let i=0;i<s.fragments.length;i++){
+      const f=s.fragments[i]
+      if(!this.pieces[i]){
+        const mesh=fragmentMesh(f)
+        this.scene.add(mesh)
+        this.pieces.push(mesh)
+      }
+      const m=this.pieces[i]
+      m.position.copy(f.o)
+      m.quaternion.copy(f.q)
+    }
+  }
   draw(s, gauges = s) {
+    this.looseSteel(s)
     const inspect = this.mode === 'Blades'
     const partial = inspect && !s.load ? s.focusBox : null
     const drum = (s.load || partial?.p)?.kind === 'drum'

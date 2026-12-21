@@ -1,6 +1,7 @@
 // Force-controlled, biaxial fibre sections in the local fork frame.
 // The ordinary tip solver supplies recoverable flex. Here we integrate
 // ONLY the permanent strain, so the elastic compliance is counted once.
+import { copyFracture, initialFlaw, netSection, damageSection } from './fracture.js'
 import { truck, dockTruck } from './spec.js'
 import { sleeve, sleeveWidth, sleeveHeight } from './sleeves.js'
 import { width, thickness, E, spans } from './flex.js'
@@ -10,7 +11,7 @@ const b = .01                 // assumed post-yield slope / initial slope
 const elasticTime = .012      // same dashpot as bearing and bladeContact
 const flowTime = .001         // regularize a load step near full plasticity
 const sub = 3                 // three material sections per visual interval
-const limit = .05             // strain envelope, not a fracture prediction
+const limit = .13             // numerical envelope above the local tearing criterion
 const fy = yieldMPa
 const basis = new Map()
 
@@ -75,7 +76,16 @@ function section(u,t,ext){
     const scale=(1-(u/.02)**2)/(1-avg-bend*h*(.5-.002/.044)/ry)
     for(let i=0;i<a.length;i++)notch[i]=(notch[i]-avg-bend*y[i])*scale
   }
-  return {u,rx,ry,ax:1e-6/A,bx:1e-6/(A*rx),by:1e-6/(A*ry),half:H*.5,
+  const corners=[0,0,0,0]
+  for(let k=0;k<4;k++){
+    const X=(k&1)?1:-1,Y=(k&2)?1:-1
+    let best=-Infinity
+    for(let i=0;i<x.length;i++){
+      const score=X*x[i]+Y*y[i]
+      if(score>best){best=score;corners[k]=i}
+    }
+  }
+  return {u,rx,ry,corners,ax:1e-6/A,bx:1e-6/(A*rx),by:1e-6/(A*ry),half:H*.5,
     xmax:W*.5/rx,ymax:H*.5/ry,weights:Float64Array.from(a),
     x:Float64Array.from(x),y:Float64Array.from(y),notch:heel?Float64Array.from(notch):null}
 }
@@ -94,9 +104,20 @@ function blank(n){
     trial:new Float64Array(3*n), zones:Array(n).fill(null), root:new Float64Array(3),
     heelMPa:0, location:0, pending:false}
 }
+// Initial condition for a controlled crack experiment. Resolve the cut to
+// the nearest material station so its geometry, loads and output agree.
+export function seedCrack(blade,depthMM,face='top',at=0){
+  if(blade.isClamp)throw new RangeError('Gripper arms have no fork fracture calibration')
+  const {cells,step}=sections(blade)
+  if(!(at>=0 && at<=cells.length*step))throw new RangeError('Crack outside blade')
+  const j=Math.min(cells.length-1,Math.floor(at/step))
+  return initialFlaw(blade.plastic??=blank(cells.length),cells[j],j,face,depthMM)
+}
+
 export function copyPlastic(p){
   if(!p)return p
   const q={...p}
+  if(p.fracture)q.fracture=copyFracture(p.fracture)
   for(const k of ['root','trial','X','Y','Z'])if(p[k])q[k]=p[k].slice()
   q.zones=p.zones.map(z=>z?{...z,fibre:z.fibre.slice()}:null)
   return q
@@ -184,6 +205,10 @@ function integrate(p,model){
 // +Z towards the shank. The physical stress follows the steel component
 // of the Kelvin-Voigt response, not an instantaneous impulse divided by dt.
 export function updatePlastic(blade,loads,dt){
+  if(blade.plastic?.fracture?.broken){
+    blade.plastic.util=blade.plastic.heelMPa=0
+    return false
+  }
   if(!loads.length&&!blade.plastic?.pending){
     if(blade.plastic)blade.plastic.flowing=false
     return false
@@ -203,6 +228,10 @@ export function updatePlastic(blade,loads,dt){
   const ah=1e-6/(t.forkWidth*t.blade)
   const nominal=ah*(root[0]+6*root[2]*(1-4/44)/t.blade)
   const notch=Math.sign(nominal)*p.heelMPa-nominal
+  // Mean stress / equivalent stress at the CarriageLab heel cut.
+  const trace=(-3.44250794116013e-4*root[0]+5.931763081275938e-4*root[1])*scale+
+    .04261047993176187*root[2]*scale**2
+  const triax=p.heelMPa>0?Math.exp(1.5*Math.max(0,Math.min(.4,trace/(3*p.heelMPa)-1/3))):1
   let peak=p.heelMPa,where=0,flowing=false
   for(let j=0;j<cells.length;j++){
     const s=cells[j],u=s.u
@@ -213,17 +242,26 @@ export function updatePlastic(blade,loads,dt){
       z-=f.z
     }
     const i=3*j, trial=p.trial
-    const n=trial[i]+=rate*(s.ax*z-trial[i])
-    const tx=trial[i+1]+=rate*(s.bx*x-trial[i+1])
-    const ty=trial[i+2]+=rate*(s.by*y-trial[i+2])
+    let n=trial[i]+=rate*(s.ax*z-trial[i])
+    let tx=trial[i+1]+=rate*(s.bx*x-trial[i+1])
+    let ty=trial[i+2]+=rate*(s.by*y-trial[i+2])
+    const c=p.fracture?.flaws[j]
+    const net=c?netSection(c,s,n,tx,ty):1
+    if(net>1){
+      const vertical=c.face==='top'||c.face==='bottom'
+      n*=net
+      tx*=vertical?net:net*net
+      ty*=vertical?net*net:net
+    }
     let stress=Math.abs(n)+s.xmax*Math.abs(tx)+s.ymax*Math.abs(ty)
-    const bias=s.notch?notch:0
+    const bias=s.notch?notch*net:0
     if(bias){
       for(let k=0;k<s.x.length;k++)stress=Math.max(stress,
         Math.abs(n+s.x[k]*tx+s.y[k]*ty+s.notch[k]*bias))
     }
     if(stress>peak){peak=stress;where=u}
     if(project(s,p,j,n,tx,ty,bias,dt))flowing=true
+    if(!blade.isClamp)damageSection(p,s,j,n,tx,ty,bias,dt,triax)
   }
   p.flowing=flowing
   p.pending=loads.length>0||peak>1e-6||flowing
@@ -231,5 +269,10 @@ export function updatePlastic(blade,loads,dt){
   p.peak=Math.max(p.peak,p.util)
   p.location=where
   if(flowing)integrate(p,model)
+  if(p.fracture?.broken){
+    p.flowing=p.pending=false
+    p.version++
+    return true
+  }
   return flowing
 }

@@ -5,7 +5,7 @@ import { halfDepth, insertionHalf, entrySkew, pocketTolerance, bearerDrop } from
 import { Vector3 as V } from 'three'
 import { truck as T, G, DT, DEG, palletPocket, clamp } from './spec.js'
 import { sleeve } from './sleeves.js'
-import { compliance, dockCompliance, dockSleeveCompliance, sleeveCompliance, drop, supportDrop, contactAt, tangent, pitch, beamPitch, spans } from './flex.js'
+import { compliance, dockCompliance, dockSleeveCompliance, sleeveCompliance, drop, supportDrop, contactAt, tangent, pitch, beamPitch, spans, bladeEnd, brokenPair, plasticDrop, crackHinge } from './flex.js'
 import { face, mastOmega, forkRot, up, right, forward, loadRot, loadBase, massProps, carriageVelocity } from './inertia.js'
 import { broad, manifold, palletBox, poseStock, stockShapes } from './geometry.js'
 import { vertical } from './loadScale.js'
@@ -30,7 +30,10 @@ const dockLongGreen = Array.from({length:spans+1},(_,i)=>
 function column(c, j) {
   const row = c.dock ? (c.extended ? dockLongGreen[j] : dockGreen[j]) :
     c.extended ? longGreen[j] : green[j]
-  return row[c.node] * (1 - c.f) + row[c.node + 1] * c.f
+  const base = row[c.node] * (1 - c.f) + row[c.node + 1] * c.f
+  if (!c.hinge) return base
+  // Rank-one positive correction to the same symmetric Green matrix.
+  return base + c.hingeForce * Math.max(0,j * (c.extended ? longPitch : pitch) - c.hinge.at)
 }
 // Parallel dashpot time constant for contact-driven bending. Backward Euler
 // gives (dNext-d)/dt = (C*Fnext-d)/(tau+dt). Simultaneous calculation avoids
@@ -74,7 +77,7 @@ function integrateBlade(blade, rows) {
   // Only the elastic bearing profile decays. A released blade can still
   // retain curvature or be in direct contact with another surface.
   if (!F && d[spans] < 1e-8) blade.profile = null
-  const end = blade.extended ? sleeve.length : L
+  const end = bladeEnd(blade)
   blade.tip = drop(blade, end)
   blade.angle = -Math.atan(tangent(blade, end))
 }
@@ -89,7 +92,8 @@ function candidates(s, b, boxes, base, z, vertical, sign, blade) {
   const list = []
   // Include the short sweep to the predicted point and the blade's elastic
   // return. The distance term in each unilateral row prevents air support.
-  const pad = Math.max(0.004, -s.act.h * DT + 0.0015) + Math.abs(blade.tip - (blade.plastic?.tipY || 0)) * rate * DT
+  const end = bladeEnd(blade)
+  const pad = Math.max(0.004, -s.act.h * DT + 0.0015) + Math.abs(blade.tip - plasticDrop(blade, end)) * rate * DT
   // Traverse both the top and the discrete lower bearers. A side entry
   // therefore follows the actual boards from partial pickup to set-down.
   for (let i = 0; i === 0 || parts[i]?.bearer; i++) {
@@ -102,7 +106,7 @@ function candidates(s, b, boxes, base, z, vertical, sign, blade) {
         if (!h.point || h.depth > 0.014) continue
         const point = h.point.clone().addScaledVector(n, -h.depth / 2)
         const disp = point.clone().sub(base)
-        const at = clamp(disp.dot(z), 0, s.flex.length)
+        const at = clamp(disp.dot(z), 0, end)
         if (list.some((o) => Math.abs(o.at - at) < 0.0008 && o.point.distanceToSquared(point) < 1e-6)) continue
         list.push({ point, at, n, cos, depth: h.depth })
       }
@@ -171,6 +175,13 @@ export function supports(s, things, boxes, rel, contacts) {
         c.dock = s.flex.dock
         c.node = Math.min(spans - 1, Math.floor(index))
         c.f = index - c.node
+        const hinge = crackHinge(blade)
+        if (hinge) {
+          const ds = beamPitch(blade)
+          c.hinge = hinge
+          c.hingeForce = hinge.y * ((1-c.f) * Math.max(0,c.node*ds-hinge.at)
+            + c.f * Math.max(0,(c.node+1)*ds-hinge.at))
+        }
         c.at = h.at
         c.cos = h.cos
         c.stock = b
@@ -305,6 +316,7 @@ export function results(s, beams, contacts) {
   }
   s.holdTime =
     !shared &&
+    !brokenPair(s.flex) &&
     slip < 0.016 &&
     Math.abs(v.y) < 0.038 &&
     body.omega.distanceTo(s.omega) < 0.08 &&
@@ -347,7 +359,10 @@ function localDemand(s, p) {
 }
 export function stable(s, p, margin = 0) {
   if (s.flex.clamp) return p.kind === 'drum'
-  if (p.kind === 'drum') return false
+  // The fast two-spring equilibrium assumes intact blades. After a split,
+  // keep the pallet dynamic so only its real overlap with the remaining
+  // steel can transfer weight, including onto the surviving stub.
+  if (p.kind === 'drum' || brokenPair(s.flex)) return false
   const a = localDemand(s, p)
   return (
     a.y > 0 &&
