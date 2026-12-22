@@ -1,3 +1,4 @@
+import { wireSupport } from './donate.js'
 import {pickerSwitch,collectCase} from './picker.js'
 import {pickerPanel} from './pickerPanel.js'
 import {pickerTruck} from './spec.js'
@@ -98,7 +99,7 @@ let sim,
   showSetup,
   showCoast,
   manualLevel = false
-const modal = () => $('config').open || $('manual').open || $('compare').open || $('usbDialog').open
+const modal = () => $('config').open || $('manual').open || $('supportDialog').open || $('compare').open || $('usbDialog').open
 function steerDirection() {
   return keys.has('KeyA') ? (keys.has('KeyD') ? lastSteer : -1) : +keys.has('KeyD')
 }
@@ -671,7 +672,7 @@ function error(e) {
     (window.self !== window.top ? 'Download the HTML and open it directly in Chrome or Edge. ' : '') +
     (graphics
       ? 'This simulator needs WebGL 2. Check graphics acceleration and restart the browser.'
-      : 'If this repeats, share this message with the simulator version (2.9.1).')
+      : 'If this repeats, share this message with the simulator version (2.9.2).')
   $('error').hidden = false
 }
 function frame(now) {
@@ -940,6 +941,7 @@ function wire() {
     showSetup(runConfig)
   }
   $('help').onclick = $('keys').onclick = help
+  wireSupport()
   $('mark').onclick = () => {
     $('mark').classList.toggle('on', (view.mark = !view.mark))
   }
@@ -996,7 +998,8 @@ function wire() {
     el.addEventListener('close', () => {
       previous = 0
       clearKeys()
-      document.activeElement?.blur()
+      // A nested dialog returns focus to its launcher in the field guide.
+      if (!modal()) document.activeElement?.blur()
     })
     el.addEventListener('click', (e) => {
       if (e.target === el) {

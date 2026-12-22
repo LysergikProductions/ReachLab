@@ -1,4 +1,4 @@
-# ReachLab 2.9.1
+# ReachLab 2.9.2
 
 Pick six cases from a warehouse rack with the ReachWorks 5500. Unload trailers with the 4250 Dockstocker or put freight away with the 7500 single reach. All three trucks share one warehouse, and the physics, instruments, audio and 3D models run offline.
 
@@ -132,6 +132,10 @@ node qa/spinner-sweep.mjs
 ```
 
 The build produces **ReachLab.html** and separate 60, 120 and 240 TPS launchers. The main file uses 240 physics ticks per simulated second. [REFERENCE.md](REFERENCE.md) covers the model assumptions, source map, browser checks and static model exports.
+
+## Optional support
+
+Press **H** and choose **Support development** to view or copy the PayPal link. The simulator only opens PayPal when you choose **Continue to PayPal**. You choose the amount there. All features stay free for everyone.
 
 ## Scope and licence
 

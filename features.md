@@ -229,3 +229,12 @@ The stability display projects the support margin half a second ahead. A run can
 - **Mouse** — Press J to set neutral and start mouse travel. Left and right buttons raise and lower. Use middle drag to look and Alt + middle drag to lean. Esc exits.
 - **USB** — In the USB panel, calibrate a compatible controller and assign the optional steering and pedal inputs.
 - **Audio** — Hold B for the horn or use M to mute. Hydraulic sounds follow lift and lowering, and contact sounds distinguish steel and wood.
+
+## Optional support
+
+Open **Help (H) → Support development**. The offer appears only in Help. It has no effect on driving, saving, access to features or the licence.
+
+- **Show full link** reveals the complete PayPal destination.
+- **Copy link** works without leaving the simulator. If the browser blocks clipboard access, copy the selected text manually.
+- **Continue to PayPal** opens a new tab. PayPal handles the amount, frequency, sign-in and payment.
+- **Esc** or **Close** returns you to Help. Press **Esc** again to return to the run.

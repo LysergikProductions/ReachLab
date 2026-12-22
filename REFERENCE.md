@@ -1,4 +1,4 @@
-# ReachLab 2.9.1 technical reference
+# ReachLab 2.9.2 technical reference
 
 Open **ReachLab.html** in a WebGL 2 desktop browser. The first run starts on the 5500 in aisle A. The [feature guide](features.md) covers all three models and the loading dock. The older 4250 and 7500 static export notes below apply to those vehicles only.
 
@@ -347,7 +347,7 @@ node qa/sight-motion.mjs
 node qa/sight-motion.mjs --down
 ```
 
-The build writes offline HTML launchers for 60, 120 and 240 physics ticks per second. ReachLab.html and the distributed ReachLab-2.9.1.html are copies of the 240 TPS build. The audio and model data, fonts and renderer are packaged into each launcher.
+The build writes offline HTML launchers for 60, 120 and 240 physics ticks per second. ReachLab.html and the distributed ReachLab-2.9.2.html are copies of the 240 TPS build. The audio and model data, fonts and renderer are packaged into each launcher.
 
 The browser check and both static exports also use Python Playwright and Chromium. Run the following from the source root. Set the CHROMIUM environment variable if you use a system browser for the check. Pass the same executable path as an optional argument to the export script.
 
@@ -398,3 +398,11 @@ blender --background --factory-startup --python-exit-code 1 --python bvh.py -- .
 ```
 
 The 49 saved steering poses test the moving links, rocker, gearbox and caster against the undertray, floor, housings, battery enclosure, pedal and instrument panel. They only cover the listed surfaces and sampled poses. They do not establish manufacturing tolerances or validate a physical vehicle.
+
+## Optional PayPal support
+
+[donate.js](src/donate.js) builds one fixed PayPal donation URL. The only parameters are the public recipient ID, a short ReachLab description, the currency (CAD) and the option to select recurring support on PayPal. The suggested amount appears only in the dialogue. The URL omits the amount, simulator data and user preferences. Viewing and copying it work offline.
+
+The simulator loads no PayPal scripts or remote images. Only **Continue to PayPal** opens a browser tab. The tab drops the opener and sets a no-referrer policy before it navigates. A blocked tab leaves the link available for copying. ReachLab receives no payment confirmation and stores no donation status.
+
+Run `node --test test/donate.test.js` for the URL and tab checks. With Playwright for Python and Chromium installed, `python qa/support-browser.py` exercises the standalone HTML with an offline browser context and simulated clipboard and tab. Neither test submits a payment.
