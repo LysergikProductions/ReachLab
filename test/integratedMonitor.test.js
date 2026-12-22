@@ -44,6 +44,55 @@ function screenTest(run) {
   }
 }
 
+test('5500 • boarding removes both receivers and skips video without changing other trucks’ settings', () => screenTest(
+  ({view, monitor:m, button, ren}) => {
+    const picker = new Sim({truck:'5500',mass:0})
+    for (const truck of ['7500','4250']) {
+      const s = new Sim({truck,mass:0,height:.17})
+      const screen = (s.dock ? view.truck.deck.dockDisplay : view.truck.deck.display).screen
+      for (const separate of [false,true]) for (const size of [0,1,2]) {
+        view.current = s
+        view.separateForkMonitor = separate
+        m.size = size
+        m.place(s)
+        if (!separate) {
+          m.cycle()
+          m.place(s)
+          assert.equal(m.mode,'full')
+        }
+        view.current = picker
+        for (const mode of ['Cab','Orbit','Overhead','Blades']) {
+          view.mode = mode
+          m.draw(picker)
+          m.cycle()
+          assert.equal(button['aria-disabled'],'true')
+          assert.equal(button['aria-pressed'],'false')
+          assert.equal(m.canOperate(),false)
+          assert.equal(m.hit(0,0),false)
+          assert.equal(m.size,0)
+          assert.equal(m.separateSize,size)
+          for (const receiver of [m.rig,m.inset]) {
+            assert.equal(receiver.visible,false)
+            assert.equal(receiver.parent,null)
+          }
+          assert.equal(view.truck.deck.videoFillsScreen,false)
+          assert.equal(view.truck.deck.preview,false)
+          assert.equal(ren.passes,0)
+        }
+        view.current = s
+        view.mode = 'Cab'
+        m.place(s)
+        assert.equal(m.mode,separate ? 'separate' : 'preview')
+        assert.equal(m.separateSize,size)
+        assert.equal(m.rig.parent,view.truck.g)
+        assert.equal(m.rig.visible,separate && !!size)
+        assert.equal(m.inset.visible,!separate)
+        if (!separate) assert.equal(m.inset.parent,screen)
+      }
+    }
+  },
+))
+
 test('7500 • the speed limit acts on actual travel in either direction, before rounding', () => {
   const s = new Sim({truck:'7500', mass:0, height:.2})
   for (const limit of [1, 1.5, 2, 3, 4.5, 6]) for (const dir of [-1,1]) {

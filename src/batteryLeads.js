@@ -14,9 +14,10 @@ const conductor=sign=>sign>0?red:black
 // 107.9 × 69.9 × 33.3 mm each, 182.6 mm mated, with an assumed 30 mm
 // boot. A half rotated 180° about Y interleaves the two offset tongues.
 // Origin is the lead end of the boots. +Z points out toward the cables.
-export function plugHalf(parent) {
+export function plugHalf(parent,picker=false) {
+  const key=picker ? red : 0x969e9e
   const g=group(parent)
-  g.name='36 V keyed connector'
+  g.name=picker?'24 V keyed connector':'36 V keyed connector'
   roundBox(g,key,0,0,-.06735,.0333,.0699,.0747,.0034)
   for(const k of signs){
     const y=k*polePitch/2
@@ -48,8 +49,8 @@ export function plugHalf(parent) {
 }
 
 // Same removable half on the truck and in the empty bay's holster.
-export function chargerHalf(parent){
-  const g=plugHalf(parent)
+export function chargerHalf(parent,picker=false){
+  const g=plugHalf(parent,picker)
   g.name='Charger plug'
   for(const sign of signs) {
     box(g,gun,-.029,0,-.065+sign*.021,.025,.014,.012)
@@ -94,17 +95,17 @@ function saddle(g,x,y,z,park){
     box(g,gun,x+.072,y,z-.078,.094,.054,.023)
   }
 }
-function fitting(dock,connected){
+function fitting(dock,connected,picker){
   const g=new T.Group()
-  const {x,y,z}=joint(dock)
+  const {x,y,z}=joint(dock,picker)
   const startZ=z-tailToJoint, endZ=z+tailToJoint
   const motorY=y-.119, parkedY=y-.238
-  const caseX=dock?-.527:-.537
-  const supplyZ=dock?-.852:-.596
-  const driveZ=dock?-.329:-.116
+  const caseX=picker?-.494:dock?-.527:-.537
+  const supplyZ=picker?-.565:dock?-.852:-.596
+  const driveZ=picker?-.080:dock?-.329:-.116
   // Potted supply on the battery hatch. The red conductor is always above
   // the black one at the mating plane. The pack itself stays in the truck.
-  const face=plugHalf(g)
+  const face=plugHalf(g,picker)
   face.name='Battery plug'
   face.rotation.y=pi
   face.position.set(x,y,startZ)
@@ -112,15 +113,15 @@ function fitting(dock,connected){
   saddle(g,x,parkedY,z+.044,true)
   // While charging, only the charger touches the battery. The handset at
   // the lower clip is on the unpowered controller harness.
-  const truck=plugHalf(g)
+  const truck=plugHalf(g,picker)
   truck.name='Truck plug'
   truck.position.set(x,connected?parkedY:y,endZ)
-  if(connected)chargerHalf(g).position.set(x,y,endZ)
+  if(connected)chargerHalf(g,picker).position.set(x,y,endZ)
   for(const k of signs) {
     const dy=k*polePitch/2, cy=y+dy
-    gland(g,caseX,cy,supplyZ,k)
+    gland(g,picker?-.458:caseX,cy,supplyZ,k)
     harness(g,k,[
-      [caseX-.013,cy,supplyZ],[caseX-.032,cy-.001,supplyZ+.002],
+      [picker?-.471:caseX-.013,cy,supplyZ],[caseX-.032,cy-.001,supplyZ+.002],
       [x+.012,cy-.006,supplyZ+.019],[x+.003,cy-.008,startZ-.046],
       [x,cy-.002,startZ-.021],[x,cy,startZ+.002],
     ])
@@ -137,7 +138,7 @@ function fitting(dock,connected){
     ])
   }
   bakeTrim(g)
-  g.name=(dock?'4250':'7500')+(connected?' • battery to charger':' • battery to traction bus')
+  g.name=(picker?'5500':dock?'4250':'7500')+(connected?' • battery to charger':' • battery to traction bus')
   return g
 }
 
@@ -152,10 +153,10 @@ export class BatteryLeads {
   }
   update(s){
     const connected=s.chargingBay!=null
-    const id=(s.dock?2:0)+(connected?1:0)
+    const id=(s.picker?4:s.dock?2:0)+(connected?1:0)
     if(this.id===id)return
     this.id=id
-    templates[id]??=fitting(!!s.dock,connected)
+    templates[id]??=fitting(!!s.dock,connected,s.picker)
     const part=this.parts[id]??=templates[id].clone()
     this.root.clear()
     this.root.add(part)

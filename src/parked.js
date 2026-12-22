@@ -1,3 +1,5 @@
+import { PickerCab } from './pickerCab.js'
+import { PickerChassis } from './pickerChassis.js'
 import { BatteryLeads } from './batteryLeads.js'
 // A parked machine keeps its actual Sim pose and carried load. Bake the
 // frame separately from the floating carriage, retaining the fork profiles,
@@ -288,6 +290,13 @@ function identification(root,front) {
     }
     if(refreshOnly)return
     releaseBatch(root)
+    if(s.picker){
+      front.clear()
+      for(const k of both)decal(root,surface,k*.51,.736,-.049,.348,.088,k*pi/2)
+      decal(root,surface,0,.927,.228,.42,.105)
+      batch(root,false)
+      return
+    }
     const d=s.dock, y=d ? 2.18 : 2.281
     const mount=group(root)
     for(const k of both) {
@@ -342,13 +351,26 @@ class Standby {
   park({id,sim:s}){
     this.sim=s
     this.root.name=id+' · '+s.spec.name
-    livery(this.livery,s)
+    this.livery.visible=!s.picker
+    if(!s.picker)livery(this.livery,s)
+    if(this.pickerBody){
+      this.pickerBody.root.visible=!!s.picker
+      this.pickerCab.root.visible=!!s.picker
+    }
     const {frame,carriage}=this
     for(const part of [frame,carriage]){
       for(const m of part.children){
         if(m.isMesh){m.geometry.dispose();m.material.dispose()}
       }
       part.clear()
+    }
+    if(s.picker){
+      this.pickerBody??=new PickerChassis(this.body,true)
+      this.pickerCab??=new PickerCab(this.head)
+      this.float(s)
+      this.pickerBody.update(s,mastExtension(s))
+      this.pickerCab.update(s)
+      return
     }
     if(s.dock)dockBody(frame,s)
     else reachBody(frame,s)
@@ -438,7 +460,7 @@ export class ParkedArt {
         const s=unit.sim
         // Rank the cab midpoint. Prefer a visible machine over one that
         // is slightly closer but behind the operator in the next stall.
-        const cab=this.cab.set(0,0,s.dock ? -.69 : -.48).applyQuaternion(s.q).add(s.o)
+        const cab=this.cab.set(0,0,s.picker ? -1.41 : s.dock ? -.69 : -.48).applyQuaternion(s.q).add(s.o)
         const dx=cab.x-eye.x, dz=cab.z-eye.z
         const d=Math.hypot(dx,dz)
         const bias=camera?1.36*(1-(dx*f.x+dz*f.z)/Math.max(.01,d)):0

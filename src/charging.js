@@ -1,4 +1,4 @@
-// Conventional charging of an 18-cell flooded pack. Current is positive
+// Conventional charging of a 12- or 18-cell flooded pack. Current is positive
 // at the cabinet and negative at the battery. This is simulated time only.
 import {bays, DEG, clamp} from './spec.js'
 import {rested, resistance} from './battery.js'
@@ -48,8 +48,8 @@ export function available(chargers,s) {
 function atRest(p){
   p.amps=p.watts=p.motorWatts=p.hydraulics=p.aux=0
   p.limited=p.regenLimited=p.plugActive=p.plugAuto=p.plugSlip=false
-  p.ocv=rested(p.charge)
-  p.r=resistance(p.charge,p.health)
+  p.ocv=rested(p.charge)*(p.cellScale??1)
+  p.r=resistance(p.charge,p.health)*(p.cellScale??1)
   p.volts=p.ocv-p.polarization
   p.drop=p.polarization
 }
@@ -80,8 +80,8 @@ export function advanceCharger(c,dt){
   c.secondsLeft=left<1e-8 ? 0 : left
   if(dt>0) p.charge=chargeAtTime(c.secondsLeft)
   p.depleted=p.charge<=0
-  p.ocv=rested(p.charge)
-  p.r=resistance(p.charge,p.health)
+  p.ocv=rested(p.charge)*(p.cellScale??1)
+  p.r=resistance(p.charge,p.health)*(p.cellScale??1)
   c.addedAh=(p.charge-c.start)*p.ah/100
   if(!c.secondsLeft){
     c.state='full'
@@ -98,7 +98,7 @@ export function advanceCharger(c,dt){
   // in the existing six-second polarization branch after disconnect.
   const f=clamp(p.charge/80,0,1)
   const terminal=p.ocv+c.amps*p.r
-  c.volts=terminal+(43.2-terminal)*f*f+2.7*clamp((p.charge-90)/10,0,1)
+  c.volts=terminal+(43.2*(p.cellScale??1)-terminal)*f*f+2.7*(p.cellScale??1)*clamp((p.charge-90)/10,0,1)
   p.polarization+=(p.amps*p.r*.42-p.polarization)*(-Math.expm1(-dt/6))
   p.volts=c.volts
   p.drop=p.ocv-p.volts

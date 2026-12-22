@@ -109,13 +109,13 @@ export function bladeRows(s,contacts,parked=false){
       hinges=[crackHinge(s.flex.left),crackHinge(s.flex.right)]
       base=parked ? s.forkBase.clone().addScaledVector(s.axis,s.slide).applyQuaternion(s.q).add(s.o) : s.world(face(s))
       inv=s.q.clone().multiply(parked?s.forkRot:forkRot(s)).invert()
-      section=sections[2*Number(s.dock)+Number(s.flex.extended)]
+      section=sections[2*Number(s.flex.dock)+Number(s.flex.extended)]
     }
     const p=c.pair?c.point.clone():s.com.clone().add(c.normal.r)
     p.sub(base).applyQuaternion(inv)
     const b=side<0?s.flex.left:s.flex.right
     const u=clamp(-p.z,0,bladeEnd(b)), m=damagedMoments(moments(section,u),u,hinges[side<0?0:1])
-    const dx=p.x-side*truck.forkOffset-sideBend(b,u)
+    const dx=p.x-side*(s.flex.offset??truck.forkOffset)-sideBend(b,u)
     const dy=p.y+drop(b,u)
     const out=rows[side<0?0:1]
     for(const row of c.pair?[c.normal,c.t,c.u]:[c.normal,c.sideways,c.longitudinal]){

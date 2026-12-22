@@ -82,7 +82,7 @@ export function makeFragment(s,side,parked=false){
   const frame=s.q.clone().multiply(parked?s.forkRot:forkRot(s))
   const q=frame.clone().multiply(new Quaternion().setFromUnitVectors(chord(blade),chord(b)))
   const base=parked ? s.forkBase.clone().addScaledVector(s.axis,s.slide).applyQuaternion(s.q).add(s.o) : s.world(face(s))
-  const offset=loaded.addScaledVector(X,side*truck.forkOffset).applyQuaternion(frame)
+  const offset=loaded.addScaledVector(X,side*(s.flex.offset??truck.forkOffset)).applyQuaternion(frame)
   const o=base.add(offset)
   // Inherit the velocity at the cut body's mass centre, including motion
   // around the mast pivot. No arbitrary launch impulse at separation.

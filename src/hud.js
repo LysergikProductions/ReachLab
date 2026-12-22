@@ -6,7 +6,7 @@ import { chepStack } from './loadScale.js'
 import { drawTiller } from './tiller.js'
 import { stoppedSpeed } from './coast.js'
 import { driveIndex } from './wheels.js'
-import { DEG, clamp, truck as T, G, steerDelay, TPS } from './spec.js'
+import { DEG, clamp, truck as T, G, steerDelay, TPS, travelSign } from './spec.js'
 export const $ = (id) => document.getElementById(id)
 const paths = {
   recover: 'M4 12a8 8 0 1 1 2.34 5.66M4 6v6h6M12 8v4l3 2',
@@ -99,10 +99,10 @@ function plot(s, history, preview, alert, trailStart) {
     g.stroke()
   }
   text(140, 12, 'FORKS', muted, 10, 'Inter')
-  const y = Math.max(23,py(s.dock ? face(s).z : -T.head - s.reach))
+  const y = Math.max(23,py(s.dock || s.picker ? face(s).z : -T.head - s.reach))
   for (let i of [-1, 1]) {
-    if (!s.dock) rect(px(i * T.front), 88, 9, 115, 3, '#364653')
-    rect(px(i * 0.27 + s.shift), (y + 18) / 2, 7, Math.max(1, y - 18), 1, '#778692')
+    if (!s.dock) rect(px(i * s.spec.front), 88, 9, 115, 3, '#364653')
+    rect(px(i * s.spec.forkOffset + s.shift), (y + 18) / 2, 7, Math.max(1, y - 18), 1, '#778692')
   }
   rect(px(s.shift), y, 63, 5, 1, '#718391')
   if (s.dock) rect(140,110,83,129,19,"#63748535")
@@ -137,9 +137,10 @@ function plot(s, history, preview, alert, trailStart) {
   const count = 100 - rounded.reduce((a, b) => a + b, 0)
   if (s.totalNormal > 1) for (let k = 0; k < Math.min(count, 4); k++) rounded[order[k]]++
   for (const [i, w] of s.wheels.entries()) {
+    if(w.inactive)continue
     const x = px(w.x),
       y = py(w.z),
-      side = Math.sign(w.x),
+      side = Math.sign(w.x)||-1,
       perc = smooth[i]
     const col = w.gap > 0.002 ? '#ff7064' : perc < 4 ? gold : ink
     line(x + side * 9, y, 140 + side * 90, y, '#728397')
@@ -512,7 +513,7 @@ export function hud(s, history, preview, warning, trailStart, gauges = s) {
   show('wheelRpm', fixed(drive.rpm, 0))
   $('wheelView').classList.toggle('scrub', Math.abs(drive.longSlip) > 0.07)
   const neutral = Math.abs(s.speed) < stoppedSpeed
-  show('direction', neutral ? 'N' : s.speed > 0 ? 'F' : 'R')
+  show('direction', neutral ? 'N' : s.speed * travelSign(s) > 0 ? 'F' : 'R')
   const mode = s.pack.plugSlip ? 'plugSlip' : drive.brakeMode
   if ($('dirtext').dataset.mode !== mode) {
     $('dirtext').dataset.mode = mode
@@ -584,7 +585,7 @@ export function hud(s, history, preview, warning, trailStart, gauges = s) {
     show('readStatic', s.plumb && !s.tip ? fixed(s.plumb.margin * 1000, 0) + ' mm' : '—')
     show('readAccel', fixed(-s.accBody.z / G, 2) + ' g')
     show('readFront', pair(0, 1))
-    show('readRear', pair(3, 2))
+    show('readRear', s.picker?fixed(s.wheels[3].normal/1000)+' kN':pair(3, 2))
   } else plot(s, history, preview, alert, trailStart)
   // The lateral graph only changes on a new 20 Hz sample. Use row identity
   // so resets, recovery and a full rolling history all refresh correctly.

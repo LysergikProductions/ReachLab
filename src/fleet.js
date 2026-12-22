@@ -18,9 +18,9 @@ import { stockContacts } from './stock.js'
 const roster = [
   ['7500', 91, 96], ['7500', 44, 71], ['4250', 69, 85], ['4250', 24, 59],
 ]
-const ident = (s,i) => (s.dock ? 'D' : 'R')+'-0'+(i+1)
+const ident = (s,i) => (s.picker?'P':s.dock ? 'D' : 'R')+'-0'+(i+1)
 function spare(first, i, ratio) {
-  const [truck, charge, health] = roster[i], t=specFor({truck}), {x,z}=stalls[i]
+  const [model, charge, health] = roster[i], truck=i===1&&!first.picker?'5500':model, t=specFor({truck}), {x,z}=stalls[i]
   const cfg = first.cfg
   const s = new Sim({
     ...cfg, truck, spawn:'open', kind:'cartons', attachment:'forks', mass:0,
@@ -31,6 +31,7 @@ function spare(first, i, ratio) {
     charge: Math.abs(charge-first.pack.charge)<1 ? charge-3 : charge,
     health: Math.abs(health-first.pack.health)<1 ? health-3 : health,
   })
+  if(s.picker){s.gateOpen=true;s.gateFraction=1;s.tethered=false}
   s.o.set(x,s.o.y,z)
   s.com=s.world(s.mass.c)
   s.trail.length=0
@@ -135,6 +136,7 @@ export class Fleet {
   }
   blocked(){
     const s=this.world
+    if(s.picker&&(s.h>.19||Math.abs(s.act.h)>.02))return 'Lower the platform before stepping off'
     if(s.tip || s.fallen) return 'Recover the truck with F8 before stepping off'
     if(s.groundSpeed>.055 || Math.abs(s.omega.y)>.08) return 'Hold Space to stop before stepping off'
     if(s.pickup?.box && (s.pickup.airborne || s.pickup.liftedEdge))
@@ -150,6 +152,7 @@ export class Fleet {
       s.borne=null
       s.supportedKg=0
     }
+    if(s.picker){s.gateOpen=true;s.gateFraction=1;s.tethered=false}
     s.operatorInput={}
     s.handle=s.steerHold=0
     s.centring=false
@@ -201,6 +204,7 @@ export class Fleet {
       s.act.h=b.speed
       s.measure()
     }
+    if(s.picker){s.gateOpen=false;s.gateFraction=0;s.tethered=true}
     unit.body=null
     if(s.chargingBay!=null){
       unplug(this.chargers[s.chargingBay])

@@ -18,6 +18,11 @@ const lit = (map, transparent = false) =>
 // the truck. Move only the eye box. Fixed hardware is in chassis space.
 const dockOffset = new V(.198, -.104, -.203)
 export function placeInCab(point, s) {
+  if(s.picker){
+    point.sub(homeEye())
+    point.set(point.x,1.704+point.y,Math.max(.086,Math.min(.363,.148+point.z)))
+    return point.applyQuaternion(forkRot(s)).add(face(s))
+  }
   if (s.cfg.truck === '4250') point.add(dockOffset)
   return point
 }
@@ -456,6 +461,7 @@ export class CabMonitor {
   // Cab sightline calculations use this size. The left instrument case
   // stays fixed even if the separate monitor was enlarged or switched off.
   get size() {
+    if (this.mode === 'absent') return 0
     return this.mode === 'separate' ? this.separateSize : 1
   }
   set size(value) {
@@ -465,6 +471,7 @@ export class CabMonitor {
     const b = document.getElementById('monitor')
     const on = this.mode === 'separate' ? !!this.size : ['preview', 'full', 'forced'].includes(this.mode)
     const captions = {
+      absent: 'No fork camera on the 5500',
       preview: 'Enlarge fork camera (K)',
       full: 'Return to fork preview (K)',
       forced: 'Fork camera stays full screen while the inner mast is raised',
@@ -483,6 +490,7 @@ export class CabMonitor {
   }
   canOperate() {
     const v = this.view
+    if (v.current?.picker || this.mode === 'absent') return false
     return v.mode === 'Cab' || (this.mode !== 'separate' && v.mode === 'Orbit' && v.detail === (this.sim?.dock ? 9 : 7))
   }
   preferencesChanged() {
@@ -512,7 +520,21 @@ export class CabMonitor {
       this.sim = s
       this.enlarged = false
       this.feedTruck = null
+      // This receiver belongs to the two tilting trucks. Keep its size
+      // and saved preferences when the operator boards the order picker.
+      if (s.picker) {
+        this.rig.visible = false
+        this.rig.removeFromParent()
+        if (this.inset) {
+          this.inset.visible = false
+          this.inset.removeFromParent()
+          truck.deck.preview = truck.deck.videoFillsScreen = false
+        }
+        this.mode = 'absent'
+        this.state()
+      } else if (!this.rig.parent) truck.g.add(this.rig)
     }
+    if (s.picker) return
     const dock = s.cfg.truck === '4250'
     const display = dock ? truck.deck?.dockDisplay : truck.deck?.display
     const integrated = !!(this.inset && display && !separateForkMonitor)

@@ -16,6 +16,10 @@ export function setPhysicsRate(hz) {
   DT = 1 / hz
   for (const fn of rateHooks) fn(hz)
 }
+// Positive longitudinal force, travel and distance point toward the forks
+// in the solver. Positive operator input points out of the power unit on
+// the 5500. Multiplying by the same sign converts in either direction.
+export const travelSign = s => s.picker ? -1 : 1
 export const G = 9.80665,
   DEG = Math.PI / 180
 // The 7500 axle travels from −limit to +limit. Keep the measured
@@ -67,7 +71,17 @@ export const dockTruck = {
   mass: 3250, battery: 1240, batteryMin: 1177, batteryMax: 1315, capacityAh: 1240,
   driveUnit: 115, carriage: 185, forks: 82,
 }
-export const specFor = cfg => cfg?.truck === '4250' ? dockTruck : truck
+// OPC30TT, 9.296 m elevated height, 24 V, 660 mm outside bar setting.
+// Extended height is the guard top. The rails end below it at full height.
+export const pickerTruck = {
+  ...truck, name:'5500-OPC30TT', travelMax:10.4/3.6, tillerRatio:ratioForTurns(3),
+  wheelbase:1.435, leadingAxle:1.524, front:.660, rear:0, rearEdge:.226, head:1.704,
+  reach:0, side:0, tiltUp:0, tiltDown:0, lift:9.296, minLift:.083, free:1.727,
+  handoff:2.862, railTravel:6.434, collapsed:3.886, extended:11.455,
+  blade:.0381, forkOffset:.279, cap:1361, mass:3146, driveUnit:116, forks:82,
+  carriage:496, battery:816, batteryMin:726, batteryMax:907, capacityAh:775, volts:24,
+}
+export const specFor = cfg => cfg?.truck === '5500' ? pickerTruck : cfg?.truck === '4250' ? dockTruck : truck
 const footprint = truck => [
   [-truck.front, -truck.wheelbase],
   [truck.front, -truck.wheelbase],
@@ -76,7 +90,10 @@ const footprint = truck => [
 ]
 export const corners = footprint(truck)
 const dockCorners = footprint(dockTruck)
-export const cornersFor = cfg => cfg?.truck === '4250' ? dockCorners : corners
+// The rear vertices coincide. This preserves the support diagram and
+// four-column log layout while the actual tyre solve uses three contacts.
+const pickerCorners = footprint(pickerTruck)
+export const cornersFor = cfg => cfg?.truck === '5500' ? pickerCorners : cfg?.truck === '4250' ? dockCorners : corners
 export const steerDelay = 3
 export const validTillerRatio = (value, model = truck) =>
   Number.isFinite(value) && value >= 1.5 && value <= (model === dockTruck ? 4 : ratioForTurns(10))
@@ -147,6 +164,10 @@ export const liftRate = (m) =>
   ])
 // The endpoints for the 4250 are the C40 rated and empty hydraulic speeds.
 export function hoistRate(s, mass, lowering) {
+  if (s.picker) {
+    const r = clamp(mass / pickerTruck.cap, 0, 1)
+    return lowering ? .42 + .04*r : .46 - .18*r
+  }
   if (!s.dock) return lowering ? 0.56 : liftRate(mass)
   const share = Math.min(mass / s.spec.cap, 1)
   return lowering ? 0.4572 + 0.0508 * share : 0.5588 - 0.2286 * share
@@ -189,6 +210,7 @@ export function terrain(x, z, slope, n) {
   return Math.min(0, (Math.max(r, drain.grate) - drain.r) * slope * 0.01)
 }
 export const positions = {
+
   turn: [-3, -3, 0],
   open: [-0.68, 8, 0],
   mixed: [-0.68, 8, 0],

@@ -57,9 +57,9 @@ function guide(fleet,x,z,yaw){
     action=fleet.blocked() || 'Press Tab to exit and charge'
   }else if(occupant)action=occupant.id+' connected'
   else if(Math.cos(yaw)<Math.cos(25*Math.PI/180))action='Face the forks away from the charger'
-  else if(z+fleet.world.spec.rearEdge>15.63)action='Pull forward for cab clearance'
+  else if(z+fleet.world.spec.rearEdge>15.63)action=fleet.world.picker?'Shift + S for cab clearance':'Pull forward for cab clearance'
   else if(Math.abs(x-bay.x)>.7 || Math.abs(x-bay.x-.9*Math.sin(yaw))>.8)action='Centre the truck between the lines'
-  else action='Reverse into the bay'
+  else action=fleet.world.picker?'Enter truck first · Shift + W':'Reverse into the bay'
   write(cue.firstElementChild,'Bay '+two(i+1))
   write(cue.lastElementChild,action)
   cue.toggleAttribute('data-ready',!!ready)
@@ -77,17 +77,20 @@ function truckRow(){
 function roster(fleet,x,z){
   const free=fleet.chargers.filter(c=>!c.unit).map(c=>two(c.index+1))
   write($('freeBays'),free.length===1?'Bay '+free[0]+' on standby':free.length?'Standby · '+free.join(', '):'All connected')
-  write($('bayHelp'), fleet.active
-    ? 'Reverse into a bay and press Tab to exit and charge.'
-    : 'At the cab step, press Tab to unplug and board.')
+  write($('bayHelp'), !fleet.active
+    ? 'At a sidegate or cab step, press Tab to unplug and board.'
+    : fleet.world.picker
+      ? 'Enter truck first with Shift + W. Press Tab to exit and charge.'
+      : 'Reverse into a bay and press Tab to exit and charge.')
   for(const [i,u] of fleet.units.entries()){
     const row=$('unitRows').children[i] || truckRow()
     const {pack,o,dock}=u.sim, c=chargerFor(fleet,u), active=u===fleet.active
     const [unit,soc,health,station,distance]=row.children
     row.classList.toggle('driven',active)
     row.toggleAttribute('data-dock',dock)
+    row.toggleAttribute('data-picker',u.sim.picker)
     write(unit.firstElementChild,u.id)
-    write(unit.lastElementChild,dock?'4250':'7500')
+    write(unit.lastElementChild,u.sim.cfg.truck)
     write(soc,(c?.state==='charging'?Math.min(99.99,pack.charge):pack.charge).toFixed(2)+'%')
     soc.style.setProperty('--charged',percent(pack.charge))
     write(health,percent(pack.health))
@@ -167,7 +170,7 @@ export class Wayfinding {
       if(u!==this.prompt){
         this.prompt=u
         $('boardPrompt').hidden=!u
-        if(u)$('boardId').textContent=u.id+'   ·   '+(u.sim.dock?'4250 Dockstocker':'7500 Reach')
+        if(u)$('boardId').textContent=u.id+'   ·   '+(u.sim.picker?'5500 Order picker':u.sim.dock?'4250 Dockstocker':'7500 Reach')
       }
       if(u){
         const c=chargerFor(fleet,u), p=u.sim.pack, status=$('boardCharge')
@@ -254,7 +257,7 @@ export class Wayfinding {
       .sort((a,b)=>a.sim.o.x-b.sim.o.x)
     for(const u of fleet.units){
       const p=u.sim.o, px=Math.max(5,X(p.x)), pz=Z(p.z)
-      const colour=u===unit?'#ffffff':u.sim.dock?'#ffc16a':'#6af2d2'
+      const colour=u===unit?'#ffffff':u.sim.picker?'#bfacff':u.sim.dock?'#ffc16a':'#6af2d2'
       g.fillStyle=colour
       g.beginPath();g.arc(px,pz,hi?3.4:4.2,0,2*Math.PI);g.fill()
       if(hi) {

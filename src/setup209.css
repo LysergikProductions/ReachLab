@@ -114,3 +114,25 @@
     display: none;
   }
 }
+
+#truckChoice {grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+#truckChoice button {padding:6px 9px;gap:8px}
+#truckChoice svg {width:54px;height:44px;flex-shrink:1}
+#truckChoice strong {font-size:13px}
+#truckChoice small {font-size:10px}
+#truckChoice .truckStats {font-size:11px}
+#truckChoice span {white-space:nowrap}
+.pickerSetup #cargoCards {grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(max-width:860px){#truckChoice svg{display:none}}
+@media(max-width:650px){#truckChoice .truckStats{display:none}}
+@media(max-width:450px){
+  #truckChoice button{padding-inline:2px;justify-content:center;text-align:center}
+  #truckChoice strong{font-size:11px}
+  #truckChoice small{font-size:9px}
+  #cargoCards{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .pickerSetup #cargoCards{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #turnTuning,#forkMonitorSettings .previewLimit{
+    grid-template-columns:auto minmax(0,1fr) auto;
+    margin-left:0;padding-inline:6px;column-gap:6px
+  }
+}

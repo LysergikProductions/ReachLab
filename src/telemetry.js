@@ -414,17 +414,19 @@ export function runSample(s, u, preview, win) {
       1000*(f?.at||0),+!!f?.broken,f?.depthMM||0,f?.intensity||0,f?.critical||0,
       f?.crack ? f.face : '',f?.cause||'',f?.mode||'',f?.criticalDepthMM||0)
   }
+  if(s.picker)row.push(s.h+.114,s.gateFraction,+s.tethered,+s.palletLocked,s.load?.cases?.length??(s.cfg.spawn==='order'?s.stock.find(b=>b.p.uid==='order-5500')?.p.cases.length??0:0))
   return row
 }
 export function csv(data) {
   const live = data[0]?.length > columns.length
-  const labels = live && data[0][columns.length] === '4250-C40TT'
+  const picker=live&&data[0][columns.length]==='5500-OPC30TT'
+  const labels = picker ? columns.map(k=>k.replace('idler_RR','unused_RR').replace('drive_RL','drive_centre').replace('idler_steer_deg','unused_steer_deg')) : live && data[0][columns.length] === '4250-C40TT'
     ? columns.map(k=>k.replace('idler_RR','steer_RR').replace('drive_RL','steer_RL')
       .replace('drive_steer_deg','rear_left_steer_deg').replace('idler_steer_deg','rear_right_steer_deg'))
     : columns
   return (
     [
-      (live ? labels.concat(surfaceColumns, shippingColumns,engineeringColumns) : labels).join(','),
+      (live ? labels.concat(surfaceColumns, shippingColumns,engineeringColumns,picker?['platform_m','gate_fraction','tethered','stringer_locked','order_cases']:[]) : labels).join(','),
       ...data.map((row) => row.map((v) => (typeof v === 'number' ? +v.toFixed(6) : (v ?? ''))).join(',')),
     ].join('\r\n') + '\r\n'
   )
@@ -433,7 +435,7 @@ export function save(data, cfg) {
   const a = document.createElement('a')
   a.href = URL.createObjectURL(new Blob([csv(data)], { type: 'text/csv;charset=utf-8;' }))
   a.download =
-    'ReachLab-2.8.2-' + Math.round(1/DT) + 'TPS-' +
+    'ReachLab-2.9.1-' + Math.round(1/DT) + 'TPS-' +
     cfg.spawn +
     '-' +
     (cfg.spawn==='trailer' ? manifest(cfg).total : cfg.mass) +

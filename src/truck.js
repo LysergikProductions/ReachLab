@@ -1,3 +1,6 @@
+import {activeStress,stressColour} from './strain.js'
+import { PickerCab } from './pickerCab.js'
+import { PickerChassis } from './pickerChassis.js'
 import { BatteryLeads } from './batteryLeads.js'
 import { floorHeight } from './dockSurface.js'
 import { powerUnit } from './coachwork.js'
@@ -130,7 +133,17 @@ export class Vehicle {
   }
   update(s, gauges = s) {
     const dock = s.cfg.truck === '4250'
-    if (dock !== this.activeDock) {
+    if (s.picker !== this.activePicker || dock !== this.activeDock) {
+      if(s.picker){
+        this.pickerBody??=new PickerChassis(this.g)
+        this.pickerCab??=new PickerCab(this.head)
+      }
+      if(this.pickerBody){
+        this.pickerBody.root.visible=!!s.picker
+        this.pickerCab.root.visible=!!s.picker
+      }
+      this.deck.root.visible=this.reachTruck.visible=this.reachGuard.visible=!s.picker
+      this.activePicker=s.picker
       // Cache both chassis. Detach the idle one from the scene graph so
       // only the active model participates in world updates and shadows.
       if (dock) this.dock ??= new Dockstocker(s)
@@ -144,15 +157,19 @@ export class Vehicle {
       this.activeDock = dock
     }
     this.leads.update(s)
-    this.deck.update(s, gauges)
+    if(!s.picker)this.deck.update(s, gauges)
     this.g.position.copy(s.o)
     this.g.quaternion.copy(s.q)
     this.head.position.copy(face(s))
     this.head.quaternion.copy(forkRot(s))
     const extension = mastExtension(s)
-    if (dock) this.dock.update(s, extension, this.head.quaternion)
+    if(s.picker){
+      this.pickerBody.update(s,extension)
+      this.pickerCab.update(s,gauges)
+    }
+    else if (dock) this.dock.update(s, extension, this.head.quaternion)
     else this.updateReach(s, extension)
-    this.bend(s.flex)
+    this.bend(s.flex,s.picker?activeStress(s):undefined,stressColour)
     this.finish(dock)
     this.gripper(s)
     if (s.load !== this.p) {
@@ -175,7 +192,7 @@ export class Vehicle {
       m.rotation.y = s.yaw()
       m.material.opacity = o
     }
-    blob(this.shadow, s.world(new V(0, 0, dock ? -0.672 : -0.48)), s.tip ? 0 : 0.76)
+    blob(this.shadow, s.world(new V(0, 0, s.picker ? -.80 : dock ? -0.672 : -0.48)), s.tip ? 0 : 0.76)
     blob(
       this.pshadow,
       s.load ? s.world(this.load.position.clone().applyQuaternion(this.head.quaternion).add(face(s))) : s.o,

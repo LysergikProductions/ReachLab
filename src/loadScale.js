@@ -131,7 +131,7 @@ function armReactions(s, contacts) {
     }
     if (c.under || !c.bearingFace) continue
     const r = c.armPoint.clone().sub(origin)
-    const share = clamp(0.5 + r.dot(lateral) / (2 * T.forkOffset), 0, 1)
+    const share = clamp(0.5 + r.dot(lateral) / (2 * (s.spec?.forkOffset??T.forkOffset)), 0, 1)
     const u = clamp(r.dot(along), 0, T.forkLength)
     arm.left += (1 - share) * force
     arm.right += share * force

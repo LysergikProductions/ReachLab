@@ -1,5 +1,14 @@
-import { clamp, DT } from './spec.js'
+import { clamp, DT, travelSign } from './spec.js'
 import { $, toast } from './hud.js'
+
+// One physical command for keyboard, mouse or calibrated USB controls.
+// Keep the keyboard lever null so its mesh follows the motor handle ramp.
+export function travelInput(s, keyboard, travel, usb) {
+  const sign = travelSign(s)
+  const drive = usb?.drive ?? (travel.on ? travel.command : keyboard)
+  const position = usb?.drive ?? (travel.on ? travel.pos : null)
+  return {drive: sign * drive || 0, joystick: position == null ? null : sign * position || 0}
+}
 
 // Normalized travel request. A small neutral band plus a progressive
 // response gives fine control near centre and still reaches the speed cap.

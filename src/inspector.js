@@ -192,7 +192,8 @@ export class Inspector {
         const tr = this.wheels[i],
           c = tr.cells,
           air = w.longSlip === null
-        cell(c[0], (s.dock ? axleLabels : reachLabels)[i])
+        tr.hidden=!!w.inactive
+        cell(c[0], (s.picker?['Bogie L','Bogie R','—','Drive']:s.dock ? axleLabels : reachLabels)[i])
         cell(c[1], str(w.rpm, 1))
         cell(c[2], str(w.tread * 3.6))
         cell(c[3], air ? '—' : str(w.rolling * 3.6))

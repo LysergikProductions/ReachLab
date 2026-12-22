@@ -12,6 +12,7 @@ const sides = [-1, 1]
 // with at most 5.3 mm excess at a corner. Keep the two load rollers apart.
 function tyres(s, out) {
   for (const [i, w] of s.wheels.entries()) {
+    if(w.inactive)continue
     const tandem = w.count === 2
     const swivel = s.dock && i >= 2
     const angle = swivel ? s.steer : w.steer
@@ -19,7 +20,7 @@ function tyres(s, out) {
     const yaw = s.q.clone().multiply(turn)
     const r = w.radius, n = r > .15 ? 8 : r > .08 ? 6 : 4
     const chord = 2 * r * Math.tan(Math.PI / (2 * n))
-    for (const dz of tandem ? [-.0665, .0665] : [0]) {
+    for (const dz of tandem ? (s.picker?[-.089,.089]:[-.0665, .0665]) : [0]) {
       // The dockstocker turns the entire common rear axle about its pin.
       // On the reach truck the two rear steering heads turn in place.
       const centre = swivel ? new V(w.axleX, r, 0).applyQuaternion(turn)
@@ -85,6 +86,7 @@ function reachFrame(box) {
 export function parkedShapes(s) {
   // Reuse live mast, guard, carriage, blade, attachment and freight poses
   // including all material-station metadata for the independent blades.
+  if(s.picker){const out=truckBoxes(s); tyres(s,out); return out}
   const out = truckBoxes(s).filter(b => b.kind !== 'body' && b.kind !== 'leg')
   function box(x, width, bottom, top, front, back, side) {
     const pos = new V(x, (bottom + top) / 2, (front + back) / 2).multiplyScalar(.001)

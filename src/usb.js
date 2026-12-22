@@ -2,7 +2,7 @@
 // No permission requests, device output, polling or HID APIs when USB is off.
 const actions = ['Reach', 'Retract', 'Tilt up', 'Tilt down', 'Shift left', 'Shift right', 'Horn', 'Brake (hold)']
 const axisLabels = [
-  ['Travel', 'Power unit', 'Neutral', 'Forks first'],
+  ['Travel', 'Reverse', 'Neutral', 'Forward'],
   ['Lift', 'Lower', 'Neutral', 'Raise'],
   ['Wheel', 'Left', 'Neutral', 'Right'],
 ]

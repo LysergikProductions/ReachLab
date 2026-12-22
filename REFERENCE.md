@@ -1,6 +1,33 @@
-# ReachLab 2.8.2 technical reference
+# ReachLab 2.9.1 technical reference
 
-Open **ReachLab.html** in desktop Chrome or Edge. See the [feature guide](features.md) for a tour of the controls. The simulator starts in the empty ReachWorks 4250-C40TT Dockstocker, in Cab view with the forks at 170 mm. The 7500-R45TT reach truck is available in **Setup** with **O**. Both trucks, the warehouse, the audio and the controls run offline. The static model references remain at 2.6.4 for the 4250 and 2.6.2 for the 7500. Live video, instrument logic and camera controls run in the HTML.
+Open **ReachLab.html** in a WebGL 2 desktop browser. The first run starts on the 5500 in aisle A. The [feature guide](features.md) covers all three models and the loading dock. The older 4250 and 7500 static export notes below apply to those vehicles only.
+
+## 5500 engineering notes
+
+The [reference guide](ReachLab-2.9.1-Reference.html) cross-references Raymond product information, dimensional and mast tables, operator views, maintenance information and photographs. Its drawings, speed curve and pallet balance diagrams run offline. The photographs and original publications remain linked at their sources. See also the [mast and chassis notes](PICKER-CHASSIS.md) and [cab notes](verification/5500-cab.md).
+
+| Portion | Implementation |
+| --- | --- |
+| User-facing model | ReachWorks 5500-OPC30TT, a reconstruction of a 24 V high-lift 5500 configuration. Details from different production years appear together. |
+| Geometric envelope | Fork tops span 0.083 to 9.296 m. The guard top is 2.159 m above them. The 3.886 m closed mast is higher than the guard through 1.727 m. The extended guard reaches 11.455 m. |
+| Mass model | A 3,146 kg dry truck plus an 816 kg battery, 80 kg default operator and 29 kg pallet totals 4,071 kg at the start. The estimated 496 kg rising station excludes the operator and 82 kg of forks. The operator moves with the station. |
+| Control orientation | Forward on the keyboard, mouse and USB controller means power unit first on the 5500. The solver and CSV retain the common forks-positive longitudinal axis. The F/R indicator and reverse sound use the operator’s direction. The handwheel and centre tyre turn in opposite signed directions about their local axes. |
+| Grip | The three trucks share a full-size mesh, pivot, roller, thumb pad, horn and finger switches. The 5500 has a dedicated saddle on the right of the mast-facing console. E and Q operate case pickup and gates. |
+| Travel view | The 5500 uses the rising operator eye for both directions. With a 1.704 m eye height, 148 mm setback and 1,067 mm blade, the target pitch frames the tips up to 78.5% down the view. On short windows it reserves extra space above the speed panel. The platform supplies the local frame, so mast height cancels out. Actual fork flex, perspective and cargo occlusion still apply. |
+| Automatic turn | Trigger speeds default to 1.5 km/h truck first and 3.0 km/h forks first. A 50 ms dwell and 0.8 s cooldown limit chatter. Each threshold is capped at 80% of the available speed under the 5500 height governor or precision control. Saved preferences override the per-model starting state. |
+| Drive and contact | One central steering drive and two tandem load-roller groups. The leading roller axis sits 1.524 m forward of the drive. The effective support axis lies between the rollers at 1.435 m. The rear vertices coincide, giving three support points. The unused fourth channel preserves the earlier logging layout. |
+| Height governor | The selected service-manual option reduces the travel request from 10.4 km/h at 1.524 m to 1.609 km/h at 6.096 m. The truck can coast or slide faster than the requested speed. The model does not include automatic aisle guidance. |
+| Source stock and cases | Six extra rack pallets carry individually labelled cases. The current target follows a fixed manifest. Source and destination centres and principal inertias use mass-weighted positions and the parallel axis theorem. Stock keeps one conservative box above each deck. The transfer is instantaneous. Individual cartons have no independent sliding or hand animation. |
+| Gates and tether | The simulation allows gate changes at rest. A 0.32 s stroke and an open gate inhibit motion. Tether changes and stepping off require low forks, at most 0.19 m. The two sides operate together. Tether and pedal behaviour represent model choices. There is no fall dynamics model. |
+| Pallet clamp | A centred, aligned timber stringer activates the two eccentric cams. The seated static grip threshold rises to a modelled 0.84 force ratio. The clamp is a retention approximation. Contact with the deck is assigned to the compliant blades with a 6 mm clearance above the collision proxies for the shoes. Slips, tipping and separation remain possible. |
+| Fork readout | Each blade has a 33-station nominal bending profile. The load resultant and pressure centre feed a tapered cantilever with 128 integration intervals, steel density 7,850 kg/m³ and E of 210 GPa. Integrating M/EI gives the elastic slope. The stress display uses the rectangular section modulus and includes exposed steel weight. It omits local cam contact, weld stresses, permanent set and shocks. The independent damage solver remains active. |
+| Sound | Existing samples and synthesized layers follow measured drive and lift states. The gate stops, clamp, tether and case cues use short remixed effects. These are approximations without 5500-specific recordings. |
+
+The nominal 1,361 kg catalogue value does not establish residual capacity at 9.296 m. No serial-specific capacity plate or field measurements of controller behaviour, steering ratio, mast stiffness, cylinder handoff, clamp force or component masses were available. Treat this build as an independent dynamics experiment. It cannot certify a lift or replace training.
+
+### Reproduce the picker checks
+
+Run `npm ci`, `npm run build` and `npm test`. The focused suite is `node --test test/picker*.test.js`. The order test drives the truck using the regular controls at 60, 120 and 240 TPS. It checks the 281 kg combined inventory, case placement, gate interlocks, set-down and truck changes. Separate tests exercise a floor pickup, charger, worker snapshot, CSV fields, stage overlap, chain length and motion of the cab controls. With Playwright for Python and Chromium installed, `python qa/picker-browser.py` drives the standalone build. Set `CHROMIUM` to select a custom browser executable. The CSV adds platform height, gate stroke, tether, lock and order count to the existing 5500 run data.
 
 ## Shared warehouse and fleet
 
@@ -60,9 +87,9 @@ Dock 12 has a stationary press with a 1.68 m wide hopper, a 980 mm high lip and 
 
 ### Charging model
 
-Back the power unit into a free stall. The bay checks the rear axle against the painted space, aligns the power unit within 0.70 m of the centreline and allows up to 25° yaw with the forks pointing out. The rear step needs clearance. A truck remains connected to its drive controller until the operator steps off. The charger takes the place of the vehicle plug on the battery. The station releases the battery as the operator boards. A simulated breakaway disconnects the cable beyond 1.18 m from the bay centre, 6° of lean or 30° of yaw. The charger returns to standby. The simulated cable curves follow the connector positions with estimated slack and have no collision or tensile model.
+Back the power unit into a free stall. The bay checks the rear axle against the painted space, aligns the power unit within 0.70 m of the centreline and allows up to 25° yaw with the forks pointing out. The cab step needs clearance, including a clear side on the 5500. A truck remains connected to its drive controller until the operator steps off. The charger takes the place of the vehicle plug on the battery. The station releases the battery as the operator boards. A simulated breakaway disconnects the cable beyond 1.18 m from the bay centre, 6° of lean or 30° of yaw. The charger returns to standby. The simulated cable curves follow the connector positions with estimated slack and have no collision or tensile model.
 
-The electrical model represents an 18-cell flooded lead-acid pack. Rated capacity is 875 Ah on the 7500 and 1,240 Ah on the 4250. Usable capacity is rated capacity multiplied by battery health. The simulator sets initial charger current to 0.16 times usable ampere-hours. This gives 140 A and 198.4 A respectively on fresh packs. Current tapers linearly with state of charge between 80% and 90%, holds at 0.045 times usable ampere-hours until 100%, then drops to zero. A constant 90% coulombic efficiency gives 4 h 10 min from 20% to 80% and 7 h 52 min from 20% to full. Cabinet current is positive. The pack records charge current with the opposite sign. The integrator uses the exact time integral of each segment in simulation seconds. Pausing, generating a prediction or closing the HTML adds no charge.
+The 5500 uses a 12-cell, 775 Ah flooded lead-acid model. The two 18-cell packs are 875 Ah on the 7500 and 1,240 Ah on the 4250. Usable capacity is rated capacity multiplied by battery health. The simulator sets initial charger current to 0.16 times usable ampere-hours. This gives 124 A, 140 A and 198.4 A respectively on fresh packs. Current tapers linearly with state of charge between 80% and 90%, holds at 0.045 times usable ampere-hours until 100%, then drops to zero. A constant 90% coulombic efficiency gives 4 h 10 min from 20% to 80% and 7 h 52 min from 20% to full. Cabinet current is positive. The pack records charge current with the opposite sign. The integrator uses the exact time integral of each segment in simulation seconds. Pausing, generating a prediction or closing the HTML adds no charge.
 
 [Crown's conventional charging guidance](https://www.crown.com/en-la/blog/articles/energy-management/optimize-battery-life-expectancy-with-conventional-charging.html) informs the bulk rate. The [Crown energy brochure](https://www.crown.com/content/dam/crown/pdfs/en-ca/energy-solutions-brochure-english.pdf) gives a comparable 5% finish rate. The taper breakpoints, efficiency, voltage curve and scaling with battery health are simulation estimates. The model omits thermal limits, cooling, equalisation and cell imbalance. The grey connector uses [Anderson SB350 dimensions](https://www.andersonpower.com/content/dam/ideal-anderson-power-dotcom/product-assets/default/data-sheets/ds-sb350.pdf) as a visual reference. Harness routing, clips, mounting points and the exact plug variants on these trucks are estimates.
 
@@ -176,7 +203,7 @@ The **4250 crank stops physically in both directions**. Holding a key or continu
 
 The [spinner sweep](verification/7500-spinner-sweep.log) tracks the knob drawn on the canvas and a point measured on the 3D spinner cap. It unwraps their motion at each simulation tick and checks alignment, steering angle, direction and cumulative revolutions. It covers slow and normal steering plus direct wheel rotation at 60, 120 and 240 TPS.
 
-## Display and fork camera on both trucks
+## Display and fork camera on the 4250 and 7500
 
 Press **1** for the cab or **6 → Display** for a close-up. Use **O** to change trucks. With the camera in the top right, the compact layout keeps lift, load, battery, voltage, steering, speed and tilt visible. The speed triangle fills horizontally in white at the same rate in both directions. At half ground speed the white bar spans half the width. The full scale is the model’s unrestricted top speed, 12.874752 km/h for the 4250 and 12.9 km/h for the 7500. Both read 12.9 km/h to one decimal place. A lower active limit leaves this scale unchanged.
 
@@ -296,7 +323,7 @@ The keyboard input queue in src/steeringKeys.js integrates the ramp over the act
 
 ## Explore the 7500
 
-- Press **1** for Cab, **2** for Orbit, **3** for Overhead, **4** for Forks and **5** for Blades. The default Cab uses the original resting eye position and a 77° field of view. Steering starts with auto-centring off. Press **Y** to change it or **F** to centre.
+- Press **1** for Cab, **2** for Orbit, **3** for Overhead, **4** for Forks on the 7500 and 4250 and **5** for Blades. The default Cab uses the original resting eye position and a 77° field of view. Steering starts with auto-centring off. Press **Y** to change it or **F** to centre.
 - Press **6** with the 7500 active to see the underside. Press it again to cycle through the baseleg, joystick, body, complete truck, console, footwell and display. The first three views offer **Isolate**. Use **Esc** to return to the warehouse in Orbit.
 - Drag to turn the inspection camera, right-drag to pan, scroll to zoom and double-click to reset the angle and framing. Press **U** for a clear view.
 - The warehouse and load are hidden during inspection. The simulation keeps running until you press **P** to pause. Use **A** and **D** with the simulation running to watch the drive unit, centre rocker, steering links and caster turn together.
@@ -320,7 +347,7 @@ node qa/sight-motion.mjs
 node qa/sight-motion.mjs --down
 ```
 
-The build writes offline HTML launchers for 60, 120 and 240 physics ticks per second. ReachLab.html and the distributed ReachLab-2.8.2.html are copies of the 240 TPS build. The audio and model data, fonts and renderer are packaged into each launcher.
+The build writes offline HTML launchers for 60, 120 and 240 physics ticks per second. ReachLab.html and the distributed ReachLab-2.9.1.html are copies of the 240 TPS build. The audio and model data, fonts and renderer are packaged into each launcher.
 
 The browser check and both static exports also use Python Playwright and Chromium. Run the following from the source root. Set the CHROMIUM environment variable if you use a system browser for the check. Pass the same executable path as an optional argument to the export script.
 

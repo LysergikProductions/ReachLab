@@ -10,7 +10,7 @@ import { DT, G, truck as T } from './spec.js'
 import { up, right, tiltPivot, forkRot, dockPivot } from './inertia.js'
 import { pinSetback } from './pivot.js'
 
-const slideAxis = (s) => s.cfg.truck === '4250' ? up.clone().applyQuaternion(forkRot(s)) : up.clone()
+const slideAxis = (s) => (s.dock||s.picker) ? up.clone().applyQuaternion(forkRot(s)) : up.clone()
 
 export function resetHoist(s) {
   s.slack = s.liftFlow = s.underForce = s.underMoment = 0
@@ -65,12 +65,12 @@ export function guideRows(s, contacts, before) {
       p.name !== 'Forks' &&
       p.name !== 'Pallet' &&
       p.name !== 'Extensions' &&
-      p.name !== 'Gripper'
+      p.name !== 'Gripper' && !(s.picker && p.name==='Operator')
     )
       continue
     moving += p.m
     // Angular momentum of one unit of slide speed, sum m (r x n).
-    if (s.cfg.truck === '4250') {
+    if (s.dock||s.picker) {
       const dx = p.pos.x - s.mass.c.x
       H.x += p.m * ((p.pos.y - s.mass.c.y) * n.z - (p.pos.z - s.mass.c.z) * n.y)
       H.y -= p.m * dx * n.z

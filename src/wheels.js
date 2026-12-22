@@ -7,7 +7,12 @@ export const drive = 3
 export const driveIndex = s => s.dock ? 0 : drive
 export function buildWheels(cfg) {
   const dock = cfg.truck === '4250'
-  const dims = dock ? [
+  const picker = cfg.truck === '5500'
+  const dims = picker ? [
+    [.076, .092, 2, 95, .022], [.076, .092, 2, 95, .022],
+    [.1525, .127, 1, 85, 4], // unused log column
+    [.1525, .127, 1, cfg.durometer, 4],
+  ] : dock ? [
     [0.206375, 0.1778, 1, 85, 4.5],
     [0.206375, 0.1778, 1, 85, 4.5],
     [0.127, 0.127, 1, 85, 0.12],
@@ -40,7 +45,8 @@ export function buildWheels(cfg) {
       shore,
       inertia,
       tyreK,
-      k,
+      k: picker && i===2 ? 0 : k,
+      inactive:picker && i===2,
       damping,
       spinMass: inertia / (radius * radius),
       rollingFactor: (cfg.rollingMM * 0.001) / radius,

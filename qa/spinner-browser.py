@@ -86,6 +86,7 @@ def audit(engine):
 
     key('p')
     key('o')
+    choose('4250')
     ratio(3.47)
     choose('7500')
     ratio(6)

@@ -392,7 +392,7 @@ function consoleMoulding(root) {
   rearHandgrip(base)
 }
 
-// Both installed controls use the same mesh, material groups, local joint
+// All three controls use the same mesh, material groups, local joint
 // frames and switch strokes. Only the mounting hardware and input response
 // of the truck differ. Joint transforms are independent across vehicles.
 export function installGrip(root) {

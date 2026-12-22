@@ -63,7 +63,10 @@ const plain = profiles(),
   extendedProfile = profiles(true),
   dockPlain = profiles(false,dockTruck.blade),
   dockExtended = profiles(true,dockTruck.blade)
-const rowsFor=(extended,dock)=>dock ? (extended?dockExtended:dockPlain) : (extended?extendedProfile:plain)
+// On the order picker the fork bars run under the deck. No vertical hooks.
+const barProfile=dockPlain.slice(12)
+barProfile.unshift({station:0,points:barProfile[0].points.map(([x,y])=>[x,y,0])})
+const rowsFor=(extended,dock,picker=false)=>picker?barProfile:dock ? (extended?dockExtended:dockPlain) : (extended?extendedProfile:plain)
 // Follow the same top-face datum as the collision chords. For contact
 // and residual bends rotate both cross-section axes, keeping the actual
 // thickness perpendicular to the tangent even after a large overload.
@@ -112,8 +115,8 @@ const breakAt = b => b.plastic?.fracture?.broken ? b.plastic.fracture.at : null
 // Lowest projection of the actual flexed fork surfaces along gravity.
 // The cab follows only when both fork undersides clear the driver's eye.
 export function forkMinimum(flex, axis) {
-  const rows = rowsFor(flex.extended,flex.dock)
-  const side = spec.forkOffset * axis.x
+  const rows = rowsFor(flex.extended,flex.dock,flex.picker)
+  const side = (flex.offset??spec.forkOffset) * axis.x
   let lowest = Infinity
   if (flex.left.contactX || flex.right.contactX || flex.left.plastic?.Y || flex.right.plastic?.Y ||
       breakAt(flex.left)!==null || breakAt(flex.right)!==null) {
@@ -155,8 +158,8 @@ function finish(u, side, steel) {
   if (side === 4) return 0x7b5923
   return side % 2 ? 0xf4d185 : 0xe19420
 }
-export function forkGeometry(extended = false, dock = false, detached = false) {
-  const rows = rowsFor(extended,dock)
+export function forkGeometry(extended = false, dock = false, detached = false,picker=false) {
+  const rows = rowsFor(extended,dock,picker)
   const geo = new T.BufferGeometry(),
     coords = [],
     colours = [],
@@ -176,7 +179,8 @@ export function forkGeometry(extended = false, dock = false, detached = false) {
     for (let i = 0; i < rows.length; i++) {
       const d = rows[i].station
       const steel = j === 0 ? (d > 0 ? 0x82919c : 0x596570) : j === 4 ? 0x38424c : j % 2 ? 0xaebbc1 : 0x48535d
-      const tone = extended ? finish(d, j, steel) : steel
+      const tone = picker ? (j===0 ? (d>.68?0x958580:0xd9313b) :
+        j===4 ? 0x792026 : j%2 ? 0xda5557 : 0xc3162f) : extended ? finish(d, j, steel) : steel
       const a = station.length
       vertex(i, j, tone)
       vertex(i, j + 1, tone)
@@ -196,6 +200,21 @@ export function forkGeometry(extended = false, dock = false, detached = false) {
   geo.computeVertexNormals()
   geo.computeBoundingSphere()
   geo.boundingSphere.radius += 0.22
+  if(picker){
+    const tint=new T.Color(), attr=geo.attributes.color
+    const bands=station.map(i=>Math.round(32*rows[i].station/L))
+    let prior
+    geo.userData.paint=(values,colour)=>{
+      if(prior===values)return
+      prior=values
+      if(!values)attr.array.set(colours)
+      else for(let i=0;i<bands.length;i++){
+        tint.setHex(colour(values[bands[i]]))
+        attr.setXYZ(i,tint.r,tint.g,tint.b)
+      }
+      attr.needsUpdate=true
+    }
+  }
   const poses = rows.map(() => ({}))
   geo.userData.section = u => cutSection(rows, poses, u)
   let lastSet, lastVersion, lastCut, lastCrack, F = 0,
@@ -251,14 +270,16 @@ export function forkMeshes(parent) {
     parent.add(m)
     return { mesh: m, original: m.geometry, sleeve: null }
   })
-  return (f) => {
+  return (f,field,colour) => {
     for (let i = 0; i < tines.length; ++i) {
       const t = tines[i]
-      const key = f.dock ? (f.extended ? 'dockSleeve' : 'dock') : (f.extended ? 'sleeve' : 'original')
-      const active = t[key] ??= forkGeometry(f.extended,f.dock)
+      t.mesh.position.x=(i===0?-1:1)*(f.offset??spec.forkOffset)
+      const key = f.picker?'bar':f.dock ? (f.extended ? 'dockSleeve' : 'dock') : (f.extended ? 'sleeve' : 'original')
+      const active = t[key] ??= forkGeometry(f.extended,f.dock,false,f.picker)
       t.mesh.geometry = active
       const blade = i === 0 ? f.left : f.right
       active.userData.bend(blade)
+      if(f.picker)active.userData.paint(i===0?field?.upper:field?.lower,colour)
       showFracture(t.mesh, blade)
     }
   }

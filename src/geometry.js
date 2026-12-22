@@ -10,6 +10,7 @@ import { mastExtension } from './mast.js'
 import { Vector3 as V, Quaternion, Matrix4 } from 'three'
 import { truck as T, dockTruck as D, clamp, depot, drain, palletPocket } from './spec.js'
 import { up, right, forward, face, loadBase, loadRot, forkRot, dockPivot, dockStages, onDockMast } from './inertia.js'
+import { onPickerMast } from './inertia.js'
 import { drop, thickness, width, taper, radius, sideBend, shortening, bladeEnd, brokenPair } from './flex.js'
 // Piecewise chord envelopes. Concentrate stations in the thin taper and
 // corners of the rounded toe. Each box follows the local upper surface.
@@ -244,7 +245,7 @@ export function hullsClearOfFloor(s) {
   const base = 0.04
   // All chassis-fixed shapes fit within 0.68 m laterally and 1.73 m
   // longitudinally. Check tilting rails separately in their own frame.
-  if (!(n.y > 0 && s.o.y + n.y * base - 0.68 * Math.abs(n.x) - 1.73 * Math.abs(n.z) > minY)) return false
+  if (!(n.y > 0 && s.o.y + n.y * base - (s.picker?.712:.68) * Math.abs(n.x) - 1.73 * Math.abs(n.z) > minY)) return false
   const rot = forkRot(s)
   const heel = s.o.y + n.dot(face(s, rot))
   const pivot = dock ? s.o.y + n.dot(dockPivot) : 0
@@ -258,8 +259,8 @@ export function hullsClearOfFloor(s) {
     thickness = s.flex.extended ? sleeve.thickness : (dock ? D.blade : T.blade)
   const sag = Math.max(drop(s.flex.left, length), drop(s.flex.right, length))
   const down = Math.max(0.008, thickness + sag)
-  const along = Math.max(n.z * (length + thickness), -n.z * 0.116)
-  if (!(n.y > 0 && heel - n.y * down - (dock ? 0.45 : 0.438) * Math.abs(n.x) - along > minY)) return false
+  const along = Math.max(n.z * (length + thickness), -n.z * (s.picker?.724:.116))
+  if (!(n.y > 0 && heel - n.y * down - (s.picker?.506:dock ? 0.45 : 0.438) * Math.abs(n.x) - along > minY)) return false
   if (!s.load) return true
   // The deck anchor lies one pocket height above the pallet base.
   const anchor = heel + n.dot(s.flex.origin)
@@ -272,7 +273,7 @@ export function hullsClearOfFloor(s) {
 const legY = 0.084, legZ = -1.207, legW = 0.14, legH = 0.088, legD = 1.03
 const legs = [-1,1].map(sign => obb(new V(sign * T.front, legY, legZ), q0, legW, legH, legD, 'leg'))
 export function legOverlap(s, pad = 0) {
-  if (s.dock || !s.load || s.load.kind === 'drum' || s.h > 0.65) return 0
+  if (s.dock || s.picker || !s.load || s.load.kind === 'drum' || s.h > 0.65) return 0
   const p = s.load
   if (!isBlockPallet(p) && !p.az && !s.flex.crossSlope &&
       Math.abs(s.shift + (p.dx || 0)) + halfWidth(p) + pad <= T.front - legW / 2) return 0
@@ -313,6 +314,7 @@ function attachedChords(parts, blade, dock) {
 
 // Share the blade shape between the moving truck and parked ones.
 export function forkChords(flex,dock,side,rot,loc,wq,box,out){
+  dock = !!flex.dock
   const blade = side < 0 ? flex.left : flex.right
   let x0 = 0, y0 = 0, z0 = 0
   const parts = flex.extended ? sleevePieces : dock ? dockPieces : bladePieces
@@ -333,7 +335,7 @@ export function forkChords(flex,dock,side,rot,loc,wq,box,out){
     if (dx) spin.premultiply(new Quaternion().setFromAxisAngle(up, -Math.atan2(dx, along)))
     const centre = new V(0, -h / 2, 0)
       .applyQuaternion(spin)
-      .add(new V(side * T.forkOffset + (x0 + x1) * 0.5, (y0 + y1) * 0.5, -u + (z0 + z1) * 0.5))
+      .add(new V(side * (flex.offset??T.forkOffset) + (x0 + x1) * 0.5, (y0 + y1) * 0.5, -u + (z0 + z1) * 0.5))
     box(
       centre.applyQuaternion(rot).add(loc),
       w,
@@ -362,7 +364,20 @@ export function truckBoxes(s) {
     out.push(b)
   }
   // Keep hull indices invariant across the transfer for swept checks.
-  if (dock) {
+  if(s.picker){
+    box(new V(0,.6225,-.245),1.016,1.143,.942,'body')
+    for(const sign of [-1,1]){
+      box(new V(sign*.660,.1175,-1.182),.102,.133,.904,'leg')
+      out.at(-1).legSide=sign
+      box(new V(sign*.575,.158,-.66),.247,.214,.287,'body')
+    }
+    const extra=mastExtension(s)
+    for(const j of [0,1,2]){
+      const p=onPickerMast(new V(0,1.973+extra*j/2,-.848-j*.015),rot)
+      box(p,.950-j*.107,3.826,.264-.032*j,'mast',wq)
+      out.at(-1).stage=j/2
+    }
+  } else if (dock) {
     const t = s.spec, extra = mastExtension(s)
     box(new V(0, 0.59, -0.425), 1.065, 1.05, 1.24, 'body')
     box(new V(0, 1.195, -0.48), 1.016, 0.16, 0.55, 'body')
@@ -391,13 +406,33 @@ export function truckBoxes(s) {
     out.at(-1).stage = 1
   }
   for (let side of [-1, 1]) {
-    if (!dock) {
+    if (!dock && !s.picker) {
       box(new V(side * T.front, legY, legZ), legW, legH, legD, 'leg')
       out.at(-1).legSide = side
     }
     forkChords(s.flex,dock,side,rot,loc,wq,box,out)
   }
-  if (dock)
+  if(s.picker){
+    // The platform, console, both uprights, guard and gate rails form a
+    // moving envelope. Keep the pallet entry and centre of the bay open.
+    const cab=(x,y,z,w,h,d)=>box(new V(x,y,z).applyQuaternion(rot).add(loc),w,h,d,'carriage',wq)
+    cab(0,.037,.365,.991,.154,.724)
+    cab(0,.816,.585,.88,1.184,.277)
+    cab(0,1.758,.668,.97,.7,.112)
+    cab(0,2.1335,.356,.995,.051,.734)
+    for(const side of [-1,1]){
+      cab(.452*side,1.628,.674,.085,.960,.092)
+      const a=s.gateFraction*Math.PI/2
+      const arm=.244,gateRot=wq.clone().multiply(new Quaternion().setFromAxisAngle(right,a))
+      box(new V(side*.464,1.069+arm*Math.sin(a),.53-arm*Math.cos(a)).applyQuaternion(rot).add(loc),
+        .054,.124,.566,'carriage',gateRot)
+      // The two cheeks enter separate pockets flanking the stringer.
+      // Leave the deck reactions to the two flexible blades when a
+      // seated pallet rocks between contact steps. Preserve the sides.
+      cab(side*.127,-.022,-.1395,.114,.032,.279)
+      out.at(-1).pocketPart='clamp'
+    }
+  } else if (dock)
     box(loc.add(new V(0, 0.6055, 0.0605).applyQuaternion(rot)), 0.9, 1.227, 0.111, 'carriage', wq)
   else if (s.flex.clamp)
     box(loc.add(new V(0, 0.442, 0.044).applyQuaternion(rot)), 0.787, 0.9, 0.078, 'carriage', wq)
@@ -633,7 +668,7 @@ export function inPocket(s, p) {
   const crown =
     top +
     Math.max(-half * rise, Math.min(half, length - half - dz) * rise) +
-    (T.forkOffset + w / 2) * Math.abs(roll)
+    ((s.spec?.forkOffset??T.forkOffset) + w / 2) * Math.abs(roll)
   const centred = Math.abs(dx) + yaw * half < (isBlockPallet(p)
     ? pocketTolerance(p, az, w)
     : 0.068 - (w - T.forkWidth) / 2)
@@ -645,7 +680,7 @@ export function inPocket(s, p) {
       !brokenPair(s.flex) &&
       yaw < 0.103 &&
       centred &&
-      top >= (s.flex.extended ? 0.059 : s.dock ? D.blade+.005 : 0.049) + (sideEntry(p, az) ? sole : 0) &&
+      top >= (s.flex.extended ? 0.059 : s.flex.dock ? D.blade+.005 : 0.049) + (sideEntry(p, az) ? sole : 0) &&
       top <= 0.148 &&
       Math.abs(s.tilt) < 2.01,
     centred,

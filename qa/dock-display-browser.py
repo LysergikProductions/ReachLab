@@ -79,7 +79,7 @@ def audit(engine):
         key('Escape')
         key('1')
 
-    key('p')
+    start('4250', .17)
     assert '4250' in read('modelTitle')
     check('preview', 'dock-cab', True)
     assert read('limit') == '12.9'

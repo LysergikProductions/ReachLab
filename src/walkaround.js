@@ -8,6 +8,20 @@ import { face, forkRot, onDockMast } from './inertia.js'
 import { joint } from './plugSpec.js'
 import { ramLength } from './dockTilt.js'
 
+// Cab-attached targets use the fork datum. Other targets use the axle.
+const pickerViews=[
+  ['Truck', [0,1.831,-1.16],2.325,.222,7.6,36],
+  ['Drive',[0,.117,0],.58,-.62,1.27,37],
+  ['Bogie',[-.66,.09,-1.435],-1.95,.18,.99,34],
+  ['Mast',[0,1.942,-.83],.715,.082,7.36,36],
+  ['Platform',[0,1.01,.32],2.39,.16,3.99,38],
+  ['Clamp',[0,.006,-.139],2.95,.56,.88,42],
+  ['Handle',[-.210,1.095,.450],2.28,.470,.415,49],
+  ['Steering',[.224,1.077,.478],-2.873,.475,.465,46],
+  ['Console',[0,1.08,.51],Math.PI,.277,.858,57],
+  ['Display',[0,1.335,.555],Math.PI,.433,.369,32],
+  ['Battery',[-.598,.765,-.294],-1.82,.312,.812,39]
+]
 const presets = [
   // look-at point (truck metres), yaw, elevation, distance, vertical field
   [[0,.113,-.081], .40,-.885,1.69,34],
@@ -47,6 +61,7 @@ const fingerViews=[
   [[.342,1.312,.036],-2.435,-.321,.495,32],
   [[.01961,1.191,-.3589],-2.435+.515,-.321,.495,32]
 ]
+const pickerFingers=[[-.213,1.084,.434],Math.PI-2.435,-.321,.495,32]
 const isHandle=(dock,id)=>id===(dock?6:2)
 const isConsole=(dock,id)=>id===(dock?8:5)
 const batteryView=10
@@ -80,6 +95,7 @@ const labels=[
 const button=id=>document.getElementById(id)
 export function setDetail(v,id,enabled=true) {
   if (!enabled) id=-1
+  if(v.inspectPicker)v.soloPart=false
   if (v.detail!==id) v.soloPart=v.inspectDock && [1,2,3,4].includes(id)
   const solo=button('soloPart'), dock=v.inspectDock
   const panels=button('removePanels')
@@ -91,12 +107,14 @@ export function setDetail(v,id,enabled=true) {
   }
   panels.onclick=()=>{v.panelsOff=!v.panelsOff;updatePanels();v.dirty=true}
   updatePanels()
-  const service=dock && id===7, operator=isConsole(dock,id), grip=isHandle(dock,id)
-  const plate=!dock && id===6
-  solo.hidden = id<0 || (dock ? id===0 || id>8 : id>2 && !operator && !plate)
+  const service=dock && id===7, operator=!v.inspectPicker && isConsole(dock,id)
+  const grip=v.inspectPicker ? id===6 : isHandle(dock,id)
+  const plate=!v.inspectPicker && !dock && id===6
+  solo.hidden = v.inspectPicker ? !grip : id<0 || (dock ? id===0 || id>8 : id>2 && !operator && !plate)
   solo.textContent=operator?'Operator view':service?'Internals':plate?'Data plate':'Isolate'
   document.body.classList.toggle('dockInspection',!!dock && id>=0)
-  button('detailMeasure').hidden=!dock || id<1 || id>5
+  button('detailMeasure').hidden=v.inspectPicker?id<0:!dock || id<1 || id>5
+  document.body.classList.toggle('pickerInspection',!!v.inspectPicker && id>=0)
   const refreshSolo=()=>{
     solo.setAttribute('aria-pressed',String(!!v.soloPart))
     solo.title=v.soloPart?(operator?'Return to the console':plate?'Return to the footwell':'Show the rest of the truck'):
@@ -109,7 +127,7 @@ export function setDetail(v,id,enabled=true) {
     if(operator || grip || plate){
       if(v.soloPart){
         v.savedConsole={az:v.az,elv:v.elv,zoom:v.zoom,detailPan:v.detailPan}
-        const [,az,elv]=detailPreset(dock,id,true)
+        const [,az,elv]=v.inspectPicker ? pickerFingers : detailPreset(dock,id,true)
         Object.assign(v,{az,elv,zoom:1,detailPan:new V()})
       }else if(v.savedConsole)Object.assign(v,v.savedConsole)
     }else if(service){
@@ -124,7 +142,7 @@ export function setDetail(v,id,enabled=true) {
   }
   if (id>=0) {
     if(v.detail<0) v.lastOrbit={az:v.az,elv:v.elv,zoom:v.zoom}
-    const [,a,e] = detailPreset(dock,id,v.soloPart)
+    const [,a,e] = v.inspectPicker?pickerViews[id].slice(1):detailPreset(dock,id,v.soloPart)
     v.az=a; v.elv=e; v.zoom=1
     if(service && v.soloPart) {v.az=-2.39; v.elv=.558; v.zoom=.78}
     v.detailPan=new V()
@@ -143,8 +161,8 @@ export function setDetail(v,id,enabled=true) {
       b.dataset.original=b.textContent
       b.dataset.tip=b.title
     }
-    b.hidden=!dock && k>=presets.length && k!==batteryView
-    const caption=dock?labels[k]:cabLabels[k]
+    b.hidden=!v.inspectPicker && !dock && k>=presets.length && k!==batteryView
+    const caption=v.inspectPicker?[pickerViews[k][0],'5500 · '+pickerViews[k][0]+' · drag to orbit, right-drag to pan']:dock?labels[k]:cabLabels[k]
     b.textContent=caption?.[0]??b.dataset.original
     b.title=caption?.[1]??b.dataset.tip
     b.setAttribute('aria-pressed',String(k===id))
@@ -159,10 +177,33 @@ export function panDetail(v,dx,dy) {
 }
 export function aimDetail(v,s,bias,left,right){
   const operator=s.dock && v.detail===8 && v.soloPart
-  const [point,,,d,fov]=detailPreset(s.dock,v.detail,v.soloPart)
+  const [point,,,d,fov]=s.picker?(v.soloPart && v.detail===6 ? pickerFingers : pickerViews[v.detail].slice(1)):detailPreset(s.dock,v.detail,v.soloPart)
   const local=new V(...point)
   let distance=d
-  if(s.dock) {
+  if(s.picker){
+    const gauge=button('detailMeasure'), mm=h=>Math.round(h*1000)+' mm'
+    const steer=(s.steer*180/Math.PI).toFixed(1)+'°'
+    const msg=[
+      '5500 OPC30TT   ·   24 V   ·   Forks '+mm(s.h),
+      'Drive   '+Math.round(s.wheels[3].rpm)+' rpm   ·   Steer '+steer+'   ·   A / D',
+      'Tandem rollers   ·   178 mm spacing   ·   '+Math.round(s.wheels[0].rpm)+' rpm',
+      'Rails   '+mm(mastExtension(s)*.5)+' / '+mm(mastExtension(s))+'   ·   Forks '+mm(s.h),
+      'Deck   '+mm(s.h+.114)+'   ·   Gates '+Math.round(90*s.gateFraction)+'°   ·   Q',
+      'Stringer   ·   '+(s.palletLocked?'Locked':s.releasedUID?'Released':'Open')+'   ·   L to release after landing',
+      v.soloPart?'Pick   E    ·    Gates   Q    ·    Horn   B':'W   Truck    ·    S   Forks    ·    Lift   ↑ / ↓    ·    Horn   B',
+      'Steer   '+steer+'   ·   A / D    ·    F to centre',
+      'Platform   '+mm(s.h+.114)+'   ·   '+(s.tethered?'Tether connected':'Tether off'),
+      'Deck   '+mm(s.h+.114)+'   ·   Charge '+s.pack.charge.toFixed(1)+'%',
+      '12 cells   ·   '+s.pack.volts.toFixed(1)+' V   ·   '+Math.round(s.pack.amps)+' A'
+    ][v.detail]
+    if(gauge.textContent!==msg)gauge.textContent=msg
+    if(v.detail===0 || v.detail===3){
+      const growth=v.detail===0?Math.max(0,s.h-1.727):mastExtension(s)
+      local.y+=growth*.5
+      distance+=growth*1.8
+      if(!document.body.classList.contains('clean'))distance*=1.15
+    }else if(v.detail>=4&&v.detail<=9)local.applyQuaternion(forkRot(s)).add(face(s))
+  }else if(s.dock) {
     const ext=mastExtension(s), q=forkRot(s)
     const growth=Math.max(0,s.h+s.spec.extended-s.spec.lift-2.235)
     if(v.detail===0) {
@@ -199,16 +240,16 @@ export function aimDetail(v,s,bias,left,right){
   const cam=v.cam, a=v.az,e=v.elv
   const delta=new V(Math.sin(a)*Math.cos(e),Math.sin(e),Math.cos(a)*Math.cos(e))
   const clean=document.body.classList.contains('clean')
-  const finger=v.soloPart && isHandle(s.dock,v.detail)
+  const finger=v.soloPart && (s.picker ? v.detail===6 : isHandle(s.dock,v.detail))
   const display = v.detail === (s.dock ? 9 : 7)
   if(s.dock && !clean && v.detail!==8 && !finger && !display) distance*=1.055
   const consoleView=!s.dock && v.detail===5
-  const plate=!s.dock && v.detail===6 && v.soloPart
+  const plate=!s.picker && !s.dock && v.detail===6 && v.soloPart
   const room=consoleView ? 1.40 : plate ? .70 : 1.26
   const scale=operator?1:Math.max(1,v.h*room/Math.max(v.w-left-right,300))*(clean?1:1.078)
   // Widen the lens for tight views instead of backing through the guard
   // or switching to a distant mesh. Clear the two bars on short screens.
-  const close=v.detail===batteryView || display || finger || (!s.dock && v.detail>=5)
+  const close=s.picker?[1,2,5,6,7,8,9,10].includes(v.detail):v.detail===batteryView || display || finger || (!s.dock && v.detail>=5)
   const inset=close && !clean ? v.h/Math.max(336,v.h-315) : 1
   const lens=Math.max(scale,inset*(finger || plate ? .90 : display ? .64 : .548))
   cam.position.copy(target).addScaledVector(delta.applyQuaternion(s.q),distance*v.zoom*(close?1:scale))
@@ -242,7 +283,12 @@ export function drawDetail(v,s) {
     if(node!==truck.g&&!node.isLight&&node!==sun.target) mask(node)
   }
   mask(truck.load)
-  if(s.dock) {
+  if(s.picker && v.soloPart && v.detail===6){
+    const handle=truck.pickerCab.control.root
+    for(let node=handle; node && node!==truck.g; node=node.parent)
+      for(const sibling of node.parent.children) if(sibling!==node)mask(sibling)
+    isolateGrip(handle)
+  }else if(s.dock) {
     const d=truck.dock, k=v.detail
     if(v.panelsOff && !button('removePanels').hidden) d.panels.forEach(mask)
     if(v.soloPart && k>0 && k<8) {
@@ -322,7 +368,7 @@ function warehouseProbe(){
 }
 export function surfaceFinish(v){
  const mList=new Set()
- for (const root of [v.truck.reachTruck,v.truck.dock?.body,v.truck.dock?.rest,v.truck.deck.dockControls?.root]) root?.traverse(part=>{
+ for (const root of [v.truck.reachTruck,v.truck.pickerBody?.root,v.truck.pickerCab?.root,v.truck.dock?.body,v.truck.dock?.rest,v.truck.deck.dockControls?.root]) root?.traverse(part=>{
    const m=part.material
    if(m?.isMeshStandardMaterial&&!m.map&&m.vertexColors&&m.roughness<.7) mList.add(m)
  })

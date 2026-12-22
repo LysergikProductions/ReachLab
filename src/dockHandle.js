@@ -9,9 +9,9 @@ import { bakeTrim } from './trim.js'
 const surface=(color,metalness=.13,roughness=.47)=>new T.MeshStandardMaterial({color,metalness,roughness})
 const resin=surface(0x363d44), rubber=surface(0x15191d,.025,.63), lip=surface(0x272e35),
   recess=surface(0x0c1014), zinc=surface(0x87919b,.54,.39)
-function mountingSeat(root) {
+export function mountingSeat(root,model='4250') {
   const seat=group(root)
-  seat.name='4250 • bearing cradle and mounting flange'
+  seat.name=model+' • bearing cradle and mounting flange'
   // Contoured flange, perimeter seal and dust tray. The top of the tray
   // sits 42 mm below the pin, clear of the moving lower shell at both stops.
   const section=(material,x,y,z,w,h,d,r)=>roundBox(seat,material,x*.001,y*.001,z*.001,

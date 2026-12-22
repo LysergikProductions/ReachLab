@@ -43,13 +43,13 @@ export function stepSway(s) {
   // 78 kN/m at maximum lift and 0.19 damping ratio are estimates.
   // The section overlap near free lift suppresses excitation smoothly.
   const mass = payloadKg(s) + (s.toolKg || 0)
-  const modal = mass + s.cfg.carriage + t.forks + (s.dock ? 180 + 220 * .5 ** 2 : 198 + 247 * 0.45 ** 2)
+  const modal = mass + s.cfg.carriage + t.forks + (s.picker ? s.cfg.operator + 248 + 310*.25 : s.dock ? 180 + 220 * .5 ** 2 : 198 + 247 * 0.45 ** 2)
   // Start from equal EI and scale the cantilever by actual length, then
   // allow extra compliance for the trunnion supports. Neither stiffness
   // nor damping has been measured on a 4250.
   const C = modal * (s.h / T.lift) ** 3 / (s.dock ? 64000 : 78000)
   const excitation = ease(Math.min(1, (s.h - handoff) / 0.85))
-  const ratio = (mass + t.forks + (s.dock ? .6 : .38) * s.cfg.carriage) / modal
+  const ratio = (mass + t.forks + (s.picker ? 1 : s.dock ? .6 : .38) * s.cfg.carriage) / modal
   // A vertical acceleration at an eccentric load produces a bending
   // moment. Its equivalent tip force on a cantilever is 3 M / (2 h).
   const lifting = 1.5 * clamp(s.hAccel, -4, 4) / s.h
@@ -115,7 +115,7 @@ function valvePickup(s, v, request) {
   }
   // Gentle creep already meters the approach. Slack take-up has its
   // own speed cap, and the stage transfer controls its own flow.
-  if (request <= 0.18 || s.slack > 0.00015 || s.h >= T.lift) {
+  if (request <= 0.18 || s.slack > 0.00015 || s.h >= (s.spec||T).lift) {
     s.spool = 0.08
     return v
   }

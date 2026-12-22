@@ -1,3 +1,4 @@
+import { Vector3 as V } from "three"
 // Standing operator, metres and radians in the same world as the trucks.
 // The model never owns a second camera or consumes browser input directly.
 import { clamp, stalls } from './spec.js'
@@ -73,14 +74,19 @@ function clear(s, boxes, x, z, endX, endZ, ignore) {
 
 // The 4250's rear step is offset towards the operator's right. Both open
 // towards local +Z. Aisle and trailer starts may be at any world heading.
-function threshold(s) {
+function threshold(s,side=1) {
+  if(s.picker){
+    const yaw=s.yaw()+side*Math.PI/2
+    const a=s.world(new V(side*.713,0,-1.387))
+    return {x:a.x,z:a.z,yaw,c:Math.cos(yaw),t:Math.sin(yaw)}
+  }
   const yaw = s.yaw(), x = s.dock ? 0.18 : 0, z = s.spec.rearEdge
   const c = Math.cos(yaw), t = Math.sin(yaw)
   return { x: s.o.x + c * x + t * z, z: s.o.z + c * z - t * x, yaw, c, t }
 }
 
-function landing(s, id) {
-  const door = threshold(s)
+function landing(s, id,side=1) {
+  const door = threshold(s,side)
   const boxes = nearby(s, door.x, door.z, 2.4)
   // Also support probing before the truck has been added to the parked list.
   id ??= boxes.find(b => b.parked != null &&
@@ -120,7 +126,7 @@ export class Walker {
     this.normal = { x: 0, z: 0 }
   }
   exit(s, id) {
-    const p = landing(s, id)
+    const p = landing(s, id) || (s.picker && landing(s,id,-1))
     if (!p) return false
     this.world = s
     this.x = p.x
@@ -135,11 +141,12 @@ export class Walker {
     const s = this.world
     if (!s) return null
     let best = null, distance = 1.4, boxes
-    for (const unit of units) {
-      const door = threshold(unit.sim)
+    for (const unit of units) for (const side of unit.sim.picker?[1,-1]:[1]) {
+      const door = threshold(unit.sim,side)
       const dx = this.x - door.x, dz = this.z - door.z
       const d = Math.hypot(dx, dz)
       // Allow approaching from either rear quarter, never over the forks.
+      if (unit.sim.picker && (d>.96 || dx*door.t+dz*door.c<-.1)) continue
       if (d > distance || dx * door.t + dz * door.c < -0.65) continue
       boxes ??= nearby(s, this.x, this.z, 1.5)
       if (!clear(s, boxes, this.x, this.z, door.x, door.z, unit.id)) continue

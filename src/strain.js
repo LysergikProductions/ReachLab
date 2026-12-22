@@ -1,3 +1,4 @@
+import {pickerStress} from './pickerStress.js'
 import {stressField} from './strainField.js'
 import {dockStress, tiltHold} from './dockStress.js'
 // Reduced local crossbar field. This module never changes the truck,
@@ -60,7 +61,8 @@ export function wireStrain() {
    <div id="strainRead" class="strainLine"></div>
    <div id="strainFlag" hidden></div>
    <details id="strainNotes"><summary>How this estimate works</summary>
-    <p>Colours show peak von Mises stress across each of 33 bands, from the operator’s left to right. Hover to read a section or click to pin it. Twist is the spread of section angles.</p>
+    <p id="pickerEstimate" hidden>Each band shows bending stress from the heel to the tip of one 5500 fork. The calculation uses the measured load and centre of pressure, the weight of the tapered blade and a fixed root. Slope estimates the elastic change in angle at the tip. The larger of the two root moments appears above. Local clamp forces and stress concentrations are excluded.</p>
+    <p id="barEstimate">Colours show peak von Mises stress across each of 33 bands, from the operator’s left to right. Hover to read a section or click to pin it. Twist is the spread of section angles.</p>
     <p>Drag the title to move the panel, or double-click it to reset.</p>
     <p id="reachEstimate">CarriageLab 02.1 elastic responses use 542 mm fork spacing here. The estimate combines the current force readouts and pressure centres with steel weight. Tilt hold assumes a 76.2 mm bore and zero return pressure.</p>
     <p id="dockEstimate" hidden>The 4250 uses separate 804 mm solid models for the two bars. The load estimate combines the measured fork forces and pressure centres with the weight of the steel. The model omits local stresses around the locking slots.</p>
@@ -135,11 +137,11 @@ export function wireStrain() {
     const j=pin>=0?pin:hover
     bars.classList.toggle('strainProbe',j>=0 && !!current)
     if (j<0 || !current) {
-      set('strainRead','Peak von Mises · Hover to inspect')
+      set('strainRead',picker?'Bending stress · Heel to tip':'Peak von Mises · Hover to inspect')
       return
     }
     bars.style.setProperty('--probe',100*j/32+'%')
-    const pos=Math.round((j-16)*(current.spanMM??864)/32)
+    const pos=Math.round((j-(picker?0:16))*(current.spanMM??864)/32)
     set('strainRead', (pin>=0?'◆ ':'')+(pos>0?'+':'')+pos+' mm  ·  '+Math.round(current.upper[j])+
       ' / '+Math.round(current.lower[j])+' MPa')
   }
@@ -158,17 +160,26 @@ export function wireStrain() {
     bar.style.background=values?'linear-gradient(90deg,'+Array.from(values,v=>
        colourTable[Math.min(300,Math.round(v))]).join(',')+')':'#40505f'
   }
-  let dock
+  let dock,picker
   const reachTip=$('holdDetails').title
   return (s,gauges)=>{
     // Off costs one visibility check and, on truck changes, a button toggle.
     const allow=!s.flex.extended && !s.flex.clamp
-    if(dock!==!!s.dock){
+    if(dock!==!!s.dock || picker!==!!s.picker){
+      picker=!!s.picker
+      $('pickerEstimate').hidden=!picker
+      $('barEstimate').hidden=picker
+      panel.querySelector('h2').textContent=picker?'Fork bending':'Fork bar stress'
+      button.title=picker?'5500 fork bending stress (R)':'Fork bar stress and tilt pressure · standard forks (R)'
+      for(const [i,line] of [...bars.querySelectorAll('.strainLine')].entries()){
+        line.querySelector('strong').textContent=(picker?['Left','Right']:['Upper','Lower'])[i]
+        line.querySelector('span').firstChild.data=picker?'Slope ':'Twist '
+      }
       dock=!!s.dock
-      $('reachEstimate').hidden=dock
+      $('reachEstimate').hidden=dock||picker
       $('dockEstimate').hidden=$('dockPressure').hidden=!dock
-      $('holdDetails').title=dock?'Ideal static hold pressure for two cylinders with 60 mm bores and 35 mm rods.':reachTip
-      set('holdLabel','Tilt hold')
+      $('holdDetails').title=picker?'Largest bending moment at a fork root':dock?'Ideal static hold pressure for two cylinders with 60 mm bores and 35 mm rods.':reachTip
+      set('holdLabel',picker?'Root moment':'Tilt hold')
       last=-Infinity
       key=''
       pin=hover=-1
@@ -188,7 +199,7 @@ export function wireStrain() {
     if (!changed && now-last<65) return false
     last=now
     const {left:l,right:r}=gauges.flex
-    const blocked=s.tip?'Truck tipped':s.underForce>25?'Support under forks':
+    const blocked=picker&&(s.flex.left.plastic?.fracture?.broken||s.flex.right.plastic?.fracture?.broken)?'Fork separated':s.tip?'Truck tipped':s.underForce>25?'Support under forks':
        gauges.backrestKg>5?'Backrest load bypasses forks':''
     const hold=dock&&!blocked?tiltHold(gauges,s):null
     const next=[hold?.chamber,hold?.tiltMPa.toFixed(2),l.force.toFixed(0),r.force.toFixed(0),l.at.toFixed(4),r.at.toFixed(4),
@@ -196,7 +207,7 @@ export function wireStrain() {
     if (!changed && next===key) return false
     key=next
     owner=s
-    const result=blocked?null:dock?dockStress(gauges,s,hold):stressField(gauges,s.cfg.carriage)
+    const result=blocked?null:picker?pickerStress(gauges):dock?dockStress(gauges,s,hold):stressField(gauges,s.cfg.carriage)
     current=result
     field=current
     if (field) field.revision=++revision
@@ -205,7 +216,7 @@ export function wireStrain() {
     set('strainLeft',(l.force*.001).toFixed(2)+' kN')
     set('strainRight',(r.force*.001).toFixed(2)+' kN')
     if(dock)set('holdLabel',hold?'Tilt · '+hold.chamber.toLowerCase():'Tilt hold')
-    set('strainHold',current ? current.load.tiltMPa.toFixed(2)+' MPa' : '—')
+    set('strainHold',current ? picker?(current.root/1000).toFixed(2)+' kN·m':current.load.tiltMPa.toFixed(2)+' MPa' : '—')
     const flag=blocked ? blocked+' · estimate unavailable' : current.unseated ?
       'Guide may unload · fixed contact assumed' : ''
     $('strainFlag').hidden=!flag

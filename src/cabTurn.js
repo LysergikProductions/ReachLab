@@ -9,6 +9,16 @@ export const forwardPitch = -0.18
 export const rearEye = () => homeEye().set(0.023, 1.68, -0.17)
 export const rearPitch = fov => -DEG * Math.min(fov * 0.5 - 10, 21 - 0.36 * (fov - 77))
 
+// The operator and fork face rise together. The tip is 1.067 m beyond
+// the heel and the unleaned eye is 148 mm behind it, 1.704 m above.
+// Reserve room above the speed panel for a strip of steel on short
+// windows. On tall screens keep more of the aisle above the tips.
+export function pickerTipPitch(fov, height = Infinity) {
+  const strip = height <= 670 ? 168 : 198
+  const down = Math.max(.30, Math.min(.57, 1 - 2 * strip / height))
+  return -Math.atan2(1.704 + .01, 1.067 + .148) + Math.atan(down * Math.tan(fov * DEG * .5))
+}
+
 const ease = t => t * t * (3 - 2 * t)
 
 // The direction latch belongs to the view, never to the truck or forecast.
@@ -27,15 +37,23 @@ export class CabTurn {
     this.ticks = 0
   }
   // Signed chassis velocity, in m/s. Zero means keep the current view.
-  directionAt(speed) {
+  directionAt(speed, s, fine=false) {
+    if (s?.picker) {
+      // The power unit leads in forward. Keep each threshold reachable
+      // with the governed platform raised or the precision modifier held.
+      const cap = .8 * Math.min(s.limit ?? Infinity, fine ? .55 : Infinity)
+      if (speed > 0 && speed >= Math.min(cap, this.reverseThreshold)) return 1
+      if (speed < 0 && -speed >= Math.min(cap, this.forwardThreshold)) return -1
+      return 0
+    }
     if (speed >= this.forwardThreshold) return 1
     if (speed <= -this.reverseThreshold) return -1
     return 0
   }
-  reset(speed = 0, facing = 1) {
+  reset(speed = 0, facing = 1, s) {
     this.cooldownTicks = Math.round(this.cooldown / DT)
     this.cancel()
-    this.pending = this.directionAt(speed)
+    this.pending = this.directionAt(speed, s)
     this.direction = this.pending || facing
     this.manualTravel = 0
     this.remaining = 0
@@ -46,7 +64,11 @@ export class CabTurn {
     this.motion = null
     this.manualGlance = false
   }
-  observe(speed) {
+  glance(s) {
+    // A rack check at rest must allow either travel direction to rearm.
+    this.reset(0, Math.abs(s.speed) > stoppedSpeed ? Math.sign(s.speed) : 0)
+  }
+  observe(speed, s, fine=false) {
     // Holding still keeps the last sight line. Ignore chatter near rest.
     // A brief correction during the cooldown must never be queued for
     // later. Require fresh evidence after the lockout has expired.
@@ -55,30 +77,33 @@ export class CabTurn {
       --this.remaining
       return
     }
-    if (this.manualTravel || this.directionAt(speed) !== -this.direction) {
+    const next = this.directionAt(speed, s, fine)
+    if (this.manualTravel || !next || next === this.direction) {
       this.ticks = 0
     } else if (++this.ticks >= Math.round(0.05 / DT)) {
       this.ticks = 0
-      this.direction *= -1
+      this.direction = next
       this.remaining = this.cooldownTicks
       this.pending = this.direction
     }
   }
   flip(view) {
-    const facing = this.motion?.direction ?? (Math.cos(view.look) >= 0 ? 1 : -1)
+    // From a rack-facing glance the operator normally checks the
+    // order pallet next. From the forks, End returns to the console.
+    const facing = this.motion?.direction ?? (Math.cos(view.look) >= (view.current?.picker ? .34 : 0) ? 1 : -1)
     this.pending = 0
     if (view.autoLook) {
       // End can set up a rear view without ever reaching the reverse
       // threshold. Honour an in-motion glance until that travel leg ends.
       this.ticks = 0
       this.direction = -facing
-      this.manualTravel = this.directionAt(view.current?.speed) === facing ? facing : 0
+      this.manualTravel = this.directionAt(view.current?.speed, view.current) === facing ? facing : 0
     }
-    this.begin(view, -facing)
+    this.begin(view, -facing, true)
     this.manualGlance = facing > 0
     if (this.manualGlance && view.autoSight) view.sight?.release()
   }
-  begin(view, direction) {
+  begin(view, direction, manual=false) {
     this.manualGlance = false
     const rear = direction < 0
     const yaw = rear ? Math.PI : 0
@@ -88,15 +113,17 @@ export class CabTurn {
     const raw = yaw - view.look
     let arc = Math.atan2(Math.sin(raw), Math.cos(raw))
     if (Math.abs(Math.abs(arc) - Math.PI) < 1e-8) arc = rear ? Math.PI : -Math.PI
-    const target = rear ? rearEye() : homeEye()
-    const pitch = rear ? rearPitch(view.cabFov) : forwardPitch
+    const target = rear && !view.current?.picker ? rearEye() : homeEye()
+    const pitch = view.current?.picker ?
+      (manual ? (rear ? -.66 : -1.01) : (rear ? -.25 : pickerTipPitch(view.cabFov, view.h))) :
+      rear ? rearPitch(view.cabFov) : forwardPitch
     // End may have lined up the sight before the truck moved.
     if (view.look === yaw && view.tilt === pitch && view.zoom === 1 && view.eye.equals(target)) {
       this.motion = null
       return
     }
     this.motion = {
-      direction, yaw, pitch, target, arc, elapsed: 0,
+      direction, manual, yaw, pitch, target, arc, elapsed: 0,
       duration: 0.22 + 0.36 * Math.abs(arc) / Math.PI,
       eye: view.eye.clone(), look: view.look, tilt: view.tilt, zoom: view.zoom,
     }

@@ -5,4 +5,4 @@ export function inputsAt(t) {
   if (t < 6.9) return { drive: -1, steer: 0.72 }
   return { brake: true, center: true }
 }
-export const phase = (t) => (t < 0.45 ? 'Settling' : t < 5.3 ? 'Reverse' : t < 6.9 ? 'Steering' : 'Braking')
+export const phase = (t,s) => (t < 0.45 ? 'Settling' : t < 5.3 ? (s?.picker?'Power unit first':'Reverse') : t < 6.9 ? 'Steering' : 'Braking')

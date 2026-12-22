@@ -2,6 +2,31 @@
 
 [Start driving](readme.md) · [Technical reference](REFERENCE.md) · [Vehicle screenshots from 2.6](screenshots/)
 
+## Operate the 5500
+
+**Order run** selects the 5500, fixed bar forks and a six-line order. The blue and orange rack holds six labelled cartons on separate pallets. Each pick changes the contents of two pallets. A new run restores the original stock. Leaving the cab preserves your progress.
+
+| Pick | Bin | Case | Added | Gross mass |
+| ---: | --- | --- | ---: | ---: |
+| 1 | A01 · 02 | Cobalt | 14 kg | 43 kg |
+| 2 | A01 · 03 | Ochre | 12 kg | 55 kg |
+| 3 | A02 · 03 | Juniper | 18 kg | 73 kg |
+| 4 | A02 · 04 | Copper | 10 kg | 83 kg |
+| 5 | A03 · 05 | Slate | 16 kg | 99 kg |
+| 6 | A03 · 02 | Saffron | 8 kg | 107 kg |
+
+Press **Right Arrow** to face the rack and **Left Arrow** to look across the aisle. **Z** brings the controls into view. Use **End** to turn between the mast and fork ends. The cab camera, steering wheel, grip, display, gates, simulated operator mass and overhead guard rise with the deck. The console reads deck height. The Lift meter reads fork height, 114 mm lower.
+
+The prompt measures travel along the aisle and lift relative to the next carton. **W** leads with the power unit. **S** leads with the forks. This mapping stays the same in every view. Release the lift control and stop before opening the gates with **Q**. **E** transfers one carton when the panel turns green. Close the gates to regain travel and lift. **X** toggles the tether when stopped near the floor. ReachLab automatically connects it when boarding. The gates and tether are simplified simulation controls.
+
+The 5500 uses the same working grip as the 7500 and 4250. Push it towards the mast for forward travel, or pull it towards the platform for reverse. The lift roller faces inwards. Open **6 → Handle → Isolate** to see the two red finger buttons move with **E** and **Q**.
+
+**Cab → FOV → Turn with travel direction** starts on for the 5500 unless you saved another preference. As the truck picks up speed forks first, the view turns and tilts down to include both bare tips near the bottom of the frame. The pallet and cartons can block the sightline. Use **End** for a closer look at the load or **Z** for the controls. Automatic turns use ground travel, so the cab waits for the truck to change direction when you brake by reversing the drive.
+
+Choose **O → Pickup** and hold **Shift + S** to approach a floor pallet. A well-centred timber stringer seats between the clamp shoes. After setting it back down, clear the deck and press **L** to release the clamp. Use **W** to withdraw. The 5500 has fixed forks. Reach, side shift, tilt, extensions and the separate drum attachment are unavailable. Use **O → Open floor** to try the full mast travel. See the [illustrated 5500 guide](ReachLab-2.9.1-Reference.html) for the dimensions and assumptions.
+
+**6** opens eleven live inspection views. Drag to orbit, right-drag to pan and scroll to zoom. The labels follow steering, roller speed, mast stage travel, deck height and battery readings. **R** shows the left and right fork stress estimates and colours the blades. Hover to compare the two at the same distance from the heel.
+
 ## Work across the warehouse
 
 Every run begins in the chosen truck. Twelve numbered doors face a wide receiving floor. Aisles **A through O** run 58 m from end to end, with a 5.8 m cross aisle halfway along. Each side has 18 bays with two pallet positions across. Four beam heights plus the floor give 5,400 nominal positions. The top beams are 6.88 m above the floor.
@@ -33,17 +58,17 @@ Stage a pallet upright on the receiving floor, clear of the plate, and withdraw 
 
 Hold **Space** to stop. Press **Tab** to step off. If the cab step is blocked, move the truck clear. Lower any loose, partly supported freight first. **W A S D** walks at 1.45 m/s. Holding **Shift** increases that to 2.25 m/s. Move the mouse to look, or use drag or the arrow keys. **Esc** releases the mouse. On foot the view stays in first person.
 
-Walk to the rear step of another truck. Its ID, model and battery readings appear when the step is within reach. Press **Tab** to board. **F2** shows the warehouse and the distance to each truck. White marks your position. Amber units are Dockstockers and teal units are reach trucks.
+Walk to a sidegate on the 5500 or the rear step of a 4250 or 7500. Its ID, model and battery readings appear when the step is within reach. Press **Tab** to board. **F2** shows the warehouse and the distance to each truck. White marks your position. Amber marks Dockstockers, teal marks reach trucks and violet marks the order picker.
 
 | Unit | Model | Default charge | Battery health |
 | --- | --- | ---: | ---: |
-| D-01 or R-01 | Starting truck | Setup | Setup |
+| P-01, D-01 or R-01 | Starting truck | Setup | Setup |
 | R-02 | 7500 | 91% | 96% |
-| R-03 | 7500 | 44% | 71% |
+| R-03 or P-03 | 7500 if you start in the 5500, otherwise 5500 | 44% | 71% |
 | D-04 | 4250 | 69% | 85% |
 | D-05 | 4250 | 24% | 59% |
 
-The four spares start connected to chargers near Dock 03. Their forks are fully lowered and tilted forward to −3°. The undersides contact the slab near the start of the taper. The thin noses sit slightly higher. Press **L** after boarding to level the blades. Leaving a truck during a run keeps the fork position you chose. A spare value close to your configured starting value is reduced by three percentage points so the gauges stay distinct. Battery health affects usable capacity and voltage under load. Mechanical wear is outside this version.
+The four spares start connected to chargers near Dock 03. The 5500 rests with fixed level forks and its gates open. The other trucks are fully lowered and tilted forward to −3°. The undersides contact the slab near the start of the taper. The thin noses sit slightly higher. Press **L** on the 4250 or 7500 to level the blades. Leaving a truck during a run keeps the fork position you chose. A spare value close to your configured starting value is reduced by three percentage points so the gauges stay distinct. Battery health affects usable capacity and voltage under load. Mechanical wear is outside this version.
 
 ### Lift a parked truck
 
@@ -63,7 +88,7 @@ A raised, moving or badly tilted truck cannot be boarded. If a parked truck move
 ### Charge a battery
 
 1. Choose **O → Charging → Start run**. This lines either truck up with the empty fifth bay. The preset uses 37% if Setup began at 0% or 100%. You can set another starting percentage before applying it.
-2. Inspect the connector with **6 → Battery**, then return to the cab with **1**. Hold **Shift + S** to back in with the forks facing out. Follow the alignment cue. Hold **Space** until stopped and press **Tab** to step down.
+2. Inspect the connector with **6 → Battery**, then return to the cab with **1**. Hold **Shift + W** on the 5500 or **Shift + S** on the other trucks to enter with the forks facing out. Follow the alignment cue. Hold **Space** until stopped and press **Tab** to step down.
 3. Walk to the battery side of the truck. The vehicle lead sits in its clip and the two charger cables run to the pack. The cabinet changes from **STANDBY** to **CHARGING**. The cabinet and **F2** show progress while you walk or use a different truck.
 4. At **FULL**, the current stops. You can reboard at any charge level. The lead returns to the cabinet, the vehicle reconnects to the pack and the station returns to **STANDBY**. Parking outside the bays preserves the charge.
 
@@ -71,7 +96,7 @@ The charger runs on simulation time. From 20% it takes about 4 h 10 min to reach
 
 ### Check blade reactions
 
-Choose **O → Push test → Empty → Start run**. Press **5** and ease forward with **Shift + W**. The bare tips will meet the face of the first pallet. A glancing hit can move a tip sideways, a push above the centre of the steel can lift it, and a straight push through the centre mainly compresses it. Reversing unloads the blades. Try the same contact on one side only.
+Choose **O → Push test → Empty → Start run**. Press **5** and ease towards the pallet with **Shift + S** on the 5500 or **Shift + W** on the other trucks. The bare tips will meet the face of the first pallet. A glancing hit can move a tip sideways, a push above the centre of the steel can lift it, and a straight push through the centre mainly compresses it. Reversing unloads the blades. Try the same contact on one side only.
 
 **Blade contact** tracks each fork separately. The two live values are the magnitude of the contact force and the resulting tip displacement. The direction describes the largest component. Heel means towards the truck and Nose means away from it. Peaks are independent maxima over the last second in this view. Vertical labels beside the blades include carried weight. The new contact table isolates the extra movement from pushing, scraping and striking objects.
 
@@ -149,7 +174,7 @@ Press **O** to open Setup. The scene sets the initial position, load and task. R
 | The steering disc turns three revolutions from centre to either lock. It can keep spinning at the stop. | The crank stops at either limit. Continued input adds no rotation. Reversing moves the steering immediately. |
 | E and Q operate the reach mechanism. | E and Q depress the two red switches on the shared handle. The carriage stays in place. |
 
-**Count the turns.** In Cab, hold **Shift + A** until LOCK appears. Reverse to **Shift + D** and count the spinner passes. The 7500 uses the six-turn count observed at slow speed for all steering rates. The yellow dot tracks the wheel angle. The reach truck’s lock-to-lock turns and the Dockstocker’s steering ratio are saved separately.
+**Count the turns.** In Cab, hold **Shift + A** until LOCK appears. Reverse to **Shift + D** and count the spinner passes. The 5500 defaults to an estimated three turns between locks. The 7500 uses the six-turn count observed at slow speed for all steering rates. The yellow dot tracks the wheel angle. The reach truck’s lock-to-lock turns and the Dockstocker’s steering ratio are saved separately.
 
 **Try a tight turn.** Watch **Ground** at the far left of the driving panel. With travel limits enabled, the 4250 changes the cap to 8 km/h from 18° and 4 km/h from 50°, in either direction. Each change takes 1.5 simulated seconds. These are adjustable estimates in **Setup → Steering speed limits**. The height limit can reduce speed further.
 
@@ -162,9 +187,11 @@ Press **O** to open Setup. The scene sets the initial position, load and task. R
 | 1 | Cab. Drag to look, right-drag to lean, Alt + wheel to adjust eye height. |
 | 2 | Orbit. Drag to rotate around the truck and use the wheel to zoom. |
 | 3 | Overhead. Watch the path through an aisle or turn. |
-| 4 | Forks. Look along the blades from the carriage. |
+| 4 | Forks. Look along the blades from the carriage on the 7500 and 4250. |
 | 5 | Blades. Inspect left and right forces, tip deflection and one-second peaks. |
 | 6 | Inspect. Choose a mechanism, isolate supported assemblies and move the controls. Esc returns to the warehouse. |
+
+### Camera options on the 7500 and 4250
 
 With **Follow pallet edge or fork tips** enabled, the cab view eases back as the fork undersides pass eye level. It makes smaller corrections as the carriage slows. Move the view manually to take over. **Home** or a new lift command that moves the carriage resumes tracking above eye level.
 

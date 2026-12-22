@@ -108,7 +108,7 @@ function tyre(s,b,w,contacts,group,pad){
 
 function environment(s,b,contacts,group){
   const pad=Math.min(.12,skin+DT*(b.v.length()+b.omega.length()*3.5))
-  for(const w of b.wheels)tyre(s,b,w,contacts,group,pad)
+  for(const w of b.wheels)if(w.k)tyre(s,b,w,contacts,group,pad)
   const x=(b.minX+b.maxX)/2,z=(b.minZ+b.maxZ)/2
   const dx=(b.maxX-b.minX)/2+pad,dz=(b.maxZ-b.minZ)/2+pad
   const near=fixedNear(s,x,z,dx,dz).filter(f=>!f.parked&&Math.abs(f.o.x-x)<=f.a+dx&&Math.abs(f.o.z-z)<=f.c+dz)
@@ -224,7 +224,7 @@ export function advanceParked(s,groups,contacts){
     // A stationary truck can sleep on its wheels, never in midair or on
     // another truck. The next intersecting contact wakes it immediately.
     const quiet=!wheels&&!b.flex.left.plastic?.flowing&&!b.flex.right.plastic?.flowing&&total<.001&&b.v.lengthSq()<1e-7&&b.omega.lengthSq()<1e-7&&
-      Math.abs(b.speed)<.0003&&b.wheels.every(w=>w.normal>1)
+      Math.abs(b.speed)<.0003&&b.wheels.every(w=>!w.k||w.normal>1)
     b.rest=quiet?b.rest+DT:0
     if(b.rest>.45){
       b.awake=false

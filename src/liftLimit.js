@@ -26,7 +26,7 @@ export function loadedRate(s, velocity) {
 // parked truck impulses all act on the same coordinate during the solve.
 export function limitLift(s, guide) {
   if (guide.pressure || s.act.h <= 0) return
-  const tension = (s.cfg.carriage + s.spec.forks + s.spec.cap) * G
+  const tension = (s.cfg.carriage + s.spec.forks + (s.picker?s.cfg.operator:0) + s.spec.cap) * G
   guide.capacity = tension * DT * guide.inv
   guide.hold = guide.low - s.act.h
   projectLift(guide)

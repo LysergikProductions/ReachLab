@@ -1,3 +1,6 @@
+import {pickerSwitch,collectCase} from './picker.js'
+import {pickerPanel} from './pickerPanel.js'
+import {pickerTruck} from './spec.js'
 import {brokenPair} from './flex.js'
 import { Fleet } from './fleet.js'
 import { Walker } from './walking.js'
@@ -16,7 +19,7 @@ import { bedKeys } from './shipment.js'
 import { wireReceipt, showReceipt } from './receiving.js'
 import { chepStack } from './loadScale.js'
 import { LoadDisplay } from './loadDisplay.js'
-import { Travel } from './travel.js'
+import { Travel, travelInput } from './travel.js'
 import { wireDisc } from './tiller.js'
 import { driveIndex } from './wheels.js'
 import { wireAudio } from './sound.js'
@@ -149,15 +152,31 @@ function refreshModel() {
   updateSteering()
   const t = sim.spec
   $('modelTitle').textContent = 'ReachWorks ' + t.name
-  $('modelSub').innerHTML = (sim.dock ? 'Dockstocker' : 'Single reach') + ' <span> / </span> '+fleet.active.id+' <span> / </span> 36 V'
-  $('reachMeter').hidden = sim.dock
-  $('reachAction').textContent = sim.dock ? 'Buttons' : 'Reach'
-  $('reachKeys').title = sim.dock ? 'Press the red finger switches · no reach mechanism' : 'Extend or retract the fork carriage'
+  $('modelSub').innerHTML = (sim.picker?'Order picker':sim.dock ? 'Dockstocker' : 'Single reach') + ' <span> / </span> '+fleet.active.id+' <span> / </span> '+(t.volts||36)+' V'
+  $('pickPanel').hidden=!sim.picker
+  $('forkTiltRow').hidden=sim.picker
+  $('sideKey').innerHTML='<kbd class="keyLeft">←</kbd><kbd class="keyRight">→</kbd> '+(sim.picker?'Look':'Shift')
+  $('tiltKey').innerHTML=sim.picker?'<kbd>L</kbd> Release':'<kbd>Z</kbd><kbd>X</kbd> Tilt'
+  $('readRear').previousElementSibling.textContent=sim.picker?'Centre drive':'Rear L / R'
+  $('autoSightQuick').closest('label').hidden=sim.picker
+  document.body.classList.toggle('pickerActive',!!sim.picker)
+  for(const button of cameraButtons)if(button.dataset.cam==='Forks')button.hidden=sim.picker
+  $('direction').title=sim.picker?'F · power unit first   /   R · forks first   /   N · no longitudinal motion':'F · forks first   /   R · power unit first   /   N · no longitudinal motion'
+  $('travelKeys').title=sim.picker?'W · power unit first    S · forks first':'W · forks first    S · power unit first'
+  $('travelKeys').innerHTML=sim.picker?'<kbd>W</kbd> Truck <kbd>S</kbd> Forks':'<kbd>W</kbd> <kbd>S</kbd> Travel'
+  $('fovButton').title=sim.picker?'Cab field of view and automatic turns':'Cab field of view, automatic sightlines, head turns and fork camera'
+  $('readFwd').previousElementSibling.textContent=sim.picker?'CoG toward forks':'CoG forward'
+  $('readAccel').previousElementSibling.textContent=sim.picker?'Forks-first accel.':'Forward accel.'
+  view.applyTravelDefault?.(sim.picker)
+  $('sightStatus').hidden=sim.picker
+  $('reachMeter').hidden = sim.dock||sim.picker
+  $('reachAction').textContent = sim.picker?'Pick / gates':sim.dock ? 'Buttons' : 'Reach'
+  $('reachKeys').title = sim.picker?'E collects an order case · Q opens or closes the gates':sim.dock ? 'Press the red finger switches · no reach mechanism' : 'Extend or retract the fork carriage'
   $('driveLabel').textContent = sim.dock ? 'Drive L' : 'Drive wheel'
-  $('wheelView').title = (sim.dock ? 'Left front' : 'Left rear') + ' drive tread speed and signed rpm · V for all wheels and the A/D steering curve'
+  $('wheelView').title = (sim.picker?'Centre':sim.dock ? 'Left front' : 'Left rear') + ' drive tread speed and signed rpm · V for all wheels and the A/D steering curve'
   $('liftMeter').style.setProperty('--free-lift', (t.free / t.lift) * 100 + '%')
   $('liftMeter').title = 'Free lift ends at ' + t.free.toFixed(3) + ' m · maximum lift ' + t.lift.toFixed(3) + ' m'
-  if(sim.dock) $('liftMeter').title+=' · estimated rail changeover at '+t.handoff.toFixed(3)+' m'
+  if(sim.dock||sim.picker) $('liftMeter').title+=' · estimated rail changeover at '+t.handoff.toFixed(3)+' m'
   $('gripButton').hidden = cfg.attachment !== 'clamp'
 }
 function start(conf, camera = cams[0]) {
@@ -171,6 +190,7 @@ function start(conf, camera = cams[0]) {
   document.body.classList.remove('walking')
   cfg = runConfig = {...conf}
   sim = new Sim(cfg)
+  if(sim.picker)cfg=runConfig={...sim.cfg}
   settleStart(sim)
   fleet=view.fleet=new Fleet(sim,savedTillerRatio)
   view.cabTurn.reset()
@@ -239,8 +259,8 @@ function changeCab(){
     if (!captured) captureLook()
   } else {
     const unit=walker.nearest(fleet.units)
-    if(!unit) return toast('Move beside the rear cab step to board')
-    if(!fleet.canBoard(unit))return toast('Wait until all four wheels are down and the truck stops')
+    if(!unit) return toast('Move beside the cab step to board')
+    if(!fleet.canBoard(unit))return toast('Wait for the truck to stop and settle')
     releaseControls()
     sim=fleet.board(unit)
     cfg=sim.cfg
@@ -305,6 +325,12 @@ function wireWalking(){
 }
 function orbitPreset() {
   if(view.batteryBayOrbit(sim)) return
+  if(sim.picker){
+    view.az=cfg.spawn==='order'?2.94:2.41
+    view.elv=.175
+    view.zoom=.955
+    return
+  }
   switch (cfg.spawn) {
     case 'mixed':
     case 'drum':
@@ -348,12 +374,26 @@ function orbitPreset() {
 let returnView
 function switchBlades() {
   if (view.mode !== 'Blades') return chooseCam('Blades')
+  if(!returnView || (sim.picker && returnView.mode==='Forks'))return chooseCam('Cab')
   chooseCam(returnView.mode)
   // setMode restores the independent cab pose, including any FOV edits.
   if (returnView.mode !== 'Cab') Object.assign(view, returnView)
   view.dirty = true
 }
 function chooseCam(mode) {
+  if(sim.picker && mode==='Forks'){
+    if(view.current===sim)return
+    mode='Cab'
+  }
+  // Pick the new truck's eye point before resetting the camera. A
+  // shoulder position from a different vehicle cannot be reused.
+  const changed=view.current!==sim
+  if(changed){
+    view.current=sim
+    view.stableYaw=sim.yaw()
+    view.cabPose=null
+  }
+  view.inspectPicker=!!sim.picker
   view.inspectDock=sim.dock
   setDetail(view,-1,mode==='Orbit')
   if (mode === 'Blades' && view.mode !== 'Blades') {
@@ -364,6 +404,7 @@ function chooseCam(mode) {
   $('bladeTools').hidden = mode !== 'Blades'
   disc?.cancel()
   view.setMode(mode)
+  if(changed)view.cabPose=null
   if (mode === 'Orbit') orbitPreset()
   for (const b of cameraButtons) {
     const active = b.dataset.cam === mode
@@ -373,6 +414,12 @@ function chooseCam(mode) {
 }
 function help() {
   releaseControls()
+  const link=$('guide5500')
+  if(!link.hasAttribute('href')){
+    const bytes=Uint8Array.from(atob(link.dataset.embedded),c=>c.charCodeAt(0))
+    link.href=URL.createObjectURL(new Blob([bytes],{type:'text/html;charset=utf-8'}))
+    delete link.dataset.embedded
+  }
   $('manual').showModal()
   $('manual').querySelector('.body').scrollTop = 0
 }
@@ -388,10 +435,9 @@ function controls() {
   const requestTilt = manualLevel ? levelTilt(sim) : tilt
   if (!requestTilt) manualLevel = false
   return steeringKeys.sample({
-    drive: h?.drive ?? (travel.on ? travel.command : k('KeyW') - k('KeyS')),
+    ...travelInput(sim,k('KeyW') - k('KeyS'),travel,h),
     usb:!!h,
     mouse: travel.on,
-    joystick: h?.drive ?? (travel.on ? travel.pos : null),
     steer: h?.steer,
     encoder: disc.take(),
     brake: !!h?.brake || brakePending || k('Space'),
@@ -435,9 +481,9 @@ function step(forced) {
   } else fleet.step(u)
   view.sampleBladeContact?.(sim)
   sim.operatorInput = u
-  if (!scripted && !forced && view.autoSight && u.lift && view.sight.manual)
+  if (!sim.picker && !scripted && !forced && view.autoSight && u.lift && view.sight.manual)
     view.sight.operatorLift(sim, u.lift, beforeLift)
-  if (view.autoLook && !sim.tip) view.cabTurn.observe(sim.speed)
+  if (view.autoLook && !sim.tip) view.cabTurn.observe(sim.speed,sim,u.fine)
   gauges.tick(sim)
   // Record the held command after consuming one-shot inputs exactly once.
   lastInput = u.keyParts ? { ...u, keyParts: null } : u
@@ -481,12 +527,13 @@ function draw() {
     }
     return
   }
+  if(sim.picker)pickerPanel(sim)
   reachButtons.display(sim, usb.input)
   // Skip identical 3D frames while stopped or paused. UI and telemetry
   // still track the fixed-step solver independently of graphics speed.
   const key =
     [
-      sim.mastDX||0, sim.mastDZ||0,
+      sim.mastDX||0, sim.mastDZ||0,sim.gateFraction||0,+!!sim.tethered,+!!sim.palletLocked,sim.revision,
       sim.operatorInput?.lift||0, sim.operatorInput?.extend||0, sim.operatorInput?.side||0, sim.operatorInput?.tilt||0, sim.operatorInput?.joystick ?? 0,
       +!!sim.deadmanTime, +$('horn').classList.contains('active'),
       sim.o.x,
@@ -597,7 +644,7 @@ function draw() {
     if ($('loadToggleLabel').textContent !== name) $('loadToggleLabel').textContent = name
   }
   const msg = scripted
-    ? 'Turn test   /   ' + phase(sim.clock) + '   ·   ' + Math.min(10, sim.clock).toFixed(1) + ' / 10 s'
+    ? 'Turn test   /   ' + phase(sim.clock,sim) + '   ·   ' + Math.min(10, sim.clock).toFixed(1) + ' / 10 s'
     : !cfg.limits
       ? sim.dock ? 'Test mode   ·   Height and steering limits off' : 'Test mode   ·   Height and reach limits off'
       : ''
@@ -624,7 +671,7 @@ function error(e) {
     (window.self !== window.top ? 'Download the HTML and open it directly in Chrome or Edge. ' : '') +
     (graphics
       ? 'This simulator needs WebGL 2. Check graphics acceleration and restart the browser.'
-      : 'If this repeats, share this message with the simulator version (2.8.2).')
+      : 'If this repeats, share this message with the simulator version (2.9.1).')
   $('error').hidden = false
 }
 function frame(now) {
@@ -645,7 +692,7 @@ function frame(now) {
       if (sim.tip) view.cabTurn.cancel()
       const turned = !sim.tip && view.cabTurn.advance(view, elapsed)
       if (turned) $('headPosition').hidden = true
-      view.sight.tick(view, sim, elapsed, turned, !!(travel.buttons & 4))
+      if(!sim.picker)view.sight.tick(view, sim, elapsed, turned, !!(travel.buttons & 4))
       }
       draw()
     }
@@ -808,7 +855,7 @@ function wire() {
   inspector = new Inspector(view)
   displayStrain=wireStrain()
   audio = wireAudio(() => !paused && !modal() && !comparison?.active && !document.hidden, view)
-  showSetup = setup(start)
+  showSetup = setup(start, view.travelPreference)
   showCoast = coastSelector('liveCoast', (value) => {
     runConfig.coast = cfg.coast = sim.cfg.coast = value
     rememberCoast(value)
@@ -844,7 +891,7 @@ function wire() {
     $('discToggle').setAttribute('aria-pressed', String(!$('disc').hidden))
   }
   $('monitor').onclick = () => {
-    if (view.monitor.canOperate()) view.monitor.cycle()
+    if (!sim.picker && view.monitor.canOperate()) view.monitor.cycle()
   }
   $('centreEye').onclick = () => {
     if (view.mode === 'Cab') view.resetEye()
@@ -961,6 +1008,25 @@ function wire() {
   document.addEventListener('click', (e) => {
     if (e.target.closest('button') && !modal()) document.activeElement?.blur()
   })
+  function pickerAction(action){
+    if(!sim?.picker||walker||modal())return
+    if(['rack','opposite','console'].includes(action)){
+      if(view.mode!=='Cab')chooseCam('Cab')
+      if(action==='console')view.cabTurn.reset(0,-1)
+      else view.cabTurn.glance(sim)
+      view.look=action==='console'?Math.PI:action==='rack'?Math.PI/2:-Math.PI/2
+      view.tilt=action==='console'?-.66:-.32
+      view.dirty=true
+      return
+    }
+    if(paused)return toast('Press P to resume first')
+    if(action==='collect'||action==='gate')reachButtons.pulse(sim,action==='collect'?1:-1)
+    const result=action==='collect'?collectCase(sim):pickerSwitch(sim,action)
+    if(result)toast(result)
+    view.dirty=true
+    resetForecast()
+  }
+  for(const el of document.querySelectorAll('[data-picker]'))el.onclick=()=>pickerAction(el.dataset.picker)
   window.addEventListener('keydown', (e) => {
     if (!modal() && view.mode === 'Cab' && (e.key === 'Alt' || e.code === 'AltLeft')) e.preventDefault()
     if (
@@ -1012,6 +1078,17 @@ function wire() {
       return
     }
     if(k==='Escape' && wayfinding.expanded){wayfinding.toggle();return}
+    if(sim.picker&&!e.altKey){
+      const a={KeyQ:'gate',KeyE:'collect',KeyL:'release',KeyX:'tether',KeyZ:'console',ArrowLeft:'opposite',ArrowRight:'rack'}[k]
+      if(a){
+        e.preventDefault()
+        if(!e.repeat){
+          if(!paused && (a==='gate'||a==='collect'))reachButtons.press(sim,k,false)
+          pickerAction(a)
+        }
+        return
+      }
+    }
     // A held look or strafe key must be released before it can move a
     // hydraulic function or steer the truck after boarding.
     if (e.repeat && !keys.has(k) && (k.startsWith('Arrow') || k==='KeyA' || k==='KeyD')) {e.preventDefault();return}
@@ -1067,11 +1144,14 @@ function wire() {
     if (e.repeat) return
     if (k === 'Digit6' || k === 'Numpad6') {
       if (view.mode !== 'Orbit') chooseCam('Orbit')
-      setDetail(view,view.detail===10?0:!sim.dock&&view.detail===7?10:view.detail+1)
+      setDetail(view,view.detail===10?0:!sim.dock&&!sim.picker&&view.detail===7?10:view.detail+1)
     }
     if (k==='Escape' && view.detail>=0) setDetail(view,-1)
     if (k === 'Digit5' || k === 'Numpad5') switchBlades()
-    if (k === 'KeyC') chooseCam(cams[(cams.indexOf(view.mode) + 1) % cams.length])
+    if (k === 'KeyC') {
+      const available = sim.picker ? cams.filter(c=>c!=='Forks') : cams
+      chooseCam(available[(available.indexOf(view.mode)+1)%available.length])
+    }
     if (/^(Digit|Numpad)[1-4]$/.test(k)) chooseCam(cams[Number(k.at(-1)) - 1])
     if (k === 'KeyU') document.body.classList.toggle('clean')
     const bind = {
@@ -1080,7 +1160,7 @@ function wire() {
       KeyR:'strainToggle',
       KeyP: 'pause',
       KeyY: 'steerMode',
-      KeyK: 'monitor',
+      KeyK: sim.picker ? '' : 'monitor',
       KeyN: 'discToggle',
       Home: 'centreEye',
       Period: 'step',
@@ -1139,18 +1219,18 @@ setTimeout(() => {
     document.fonts.ready.then(() => (view.dirty = true))
     start({
       ...def,
-      spawn: 'open',
+      spawn: 'order',
       low: startLow,
       kind: 'cartons',
-      truck:'4250',
-      battery:dockTruck.battery,
-      carriage:dockTruck.carriage,
-      mass: 0,
+      truck:'5500',
+      battery:pickerTruck.battery,
+      carriage:pickerTruck.carriage,
+      mass: 29,
       extension: 0,
       height: 0.17,
       deadman: 'immediate',
       coast: savedCoast(),
-      tillerRatio: savedTillerRatio('4250'),
+      tillerRatio: savedTillerRatio('5500'),
     })
     $('bootStep').textContent = 'Drawing the first frame…'
     document.body.dataset.ready = 'yes'

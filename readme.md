@@ -1,8 +1,24 @@
-# ReachLab 2.8.2
+# ReachLab 2.9.1
 
-Drive a reach truck in a narrow aisle, place a pallet on a rack or unload a trailer with a Dockstocker. ReachLab is a 3D forklift simulator that runs offline in a desktop browser. The instruments show how steering, lift height and load position change the forces on the truck.
+Pick six cases from a warehouse rack with the ReachWorks 5500. Unload trailers with the 4250 Dockstocker or put freight away with the 7500 single reach. All three trucks share one warehouse, and the physics, instruments, audio and 3D models run offline.
 
-[**Download ReachLab 2.8.2**](https://github.com/LysergikProductions/ReachLab/raw/refs/heads/main/ReachLab.html) · [Feature guide](features.md) · [Technical reference](REFERENCE.md) · [Cab and vehicle screenshots from 2.6](screenshots/)
+[Open ReachLab](ReachLab.html) · [5500 reference drawings and photographs](ReachLab-2.9.1-Reference.html) · [Feature guide](features.md) · [Technical reference](REFERENCE.md)
+
+## Your first order
+
+The 5500 starts beside the first bay in aisle A with a 29 kg empty pallet. Press **Right Arrow** to face the rack. Hold **Up Arrow** until the prompt changes to **Q · Raise gates**. Stop, open the gates with **Q** and take the Cobalt case with **E**. The scale and balance display respond to the extra 14 kg. Close the gates with **Q**.
+
+Keep following the prompt through the remaining five cases. **S** moves forks first to the next bay. **W** leads with the power unit. Use **Shift** for finer adjustments. Once you have all six cases, turn to the pallet with **End** or inspect it in **2 · Orbit**. The complete order weighs 107 kg. Lower it onto the floor and press **L** to release the stringer. Hold **W** to withdraw.
+
+The 5500 turns the cab view with travel by default unless you have already saved a preference. To see the tips, choose **O → Open floor → Start empty**, start the run and hold **S**. A pallet can hide the steel. **End** looks farther down at the pallet. Adjust automatic turning in **Cab → FOV**.
+
+Press **Z** to face the controls. Press **6** for the model inspection and choose **Mast**, **Platform**, **Clamp**, **Handle** or another live close-up. **R** shows an elastic bending estimate for each blade. The [illustrated reference](ReachLab-2.9.1-Reference.html) has sliders for platform height and case count, plus the source documents and photographs. The same guide opens from **Controls** in the standalone build. External links require an internet connection.
+
+| W · Truck first | S · Forks first |
+| --- | --- |
+| [![Mast and aisle from the 5500](screenshots/5500-truck-first.jpg)](screenshots/5500-truck-first.jpg) | [![Both tips above the cab instruments](screenshots/5500-tips-900.jpg)](screenshots/5500-tips-900.jpg) |
+
+See the [mounted joystick](screenshots/5500-grip.jpg), [finger switches](screenshots/5500-switches.jpg) and [2.9.1 checks](verification/5500-checks.md).
 
 ## Work five trailers from any start
 
@@ -26,7 +42,7 @@ The fracture model uses estimated material properties. The [fracture model and t
 
 Choose **O → Tip test → Yield test → Start run**. The 4250 starts in Blades view with just the right tip under a heavy test pallet. Hold **Shift + ↑** for about 1.3 seconds, release, then lower with **Shift + ↓** until the pallet rests on the floor. Watch the teal tip return towards the amber diamond. The gap from the dashed original line is the permanent bend.
 
-Both trucks now track permanent deformation independently on each blade. End contact, load position and the blade section all matter. A bend changes the steel you see and where the next contact occurs. Switching trucks and **F8** preserve it. Restarting restores the selected starting forks. See the [material model and checks](REFERENCE.md#permanent-bending) for estimates and limitations.
+All three trucks track permanent deformation independently on each blade. End contact, load position and the blade section all matter. A bend changes the steel you see and where the next contact occurs. Switching trucks and **F8** preserve it. Restarting restores the selected starting forks. See the [material model and checks](REFERENCE.md#permanent-bending) for estimates and limitations.
 
 ## Lift one side of a parked truck
 
@@ -36,13 +52,13 @@ Every parked truck can move, rock and tip. How much force a lift takes depends o
 
 ## Plug in a truck
 
-Choose **O → Charging → Start run** to line up with bay 05 by Dock 03. Reverse slowly with **Shift + S**. When the prompt changes, hold **Space** to stop and press **Tab** to step off. Walk around the truck to see the charger cable plugged into the battery and the truck lead clipped to the body. Press **F2** for charge, current and time remaining. The pack keeps charging while you drive another truck. Boarding reconnects the drive lead. Press **6 → Battery** to inspect the connection.
+Choose **O → Charging → Start run** to line up with bay 05 by Dock 03. Approach truck first with **Shift + W** on the 5500 or **Shift + S** on the other trucks. When the prompt changes, hold **Space** to stop and press **Tab** to step off. Walk around the truck to see the charger cable plugged into the battery and the truck lead clipped to the body. Press **F2** for charge, current and time remaining. The pack keeps charging while you drive another truck. Boarding reconnects the drive lead. Press **6 → Battery** to inspect the connection.
 
-Four spares start on charge, with their forks fully lowered and tilted down. The starting truck keeps its scenario pose. The simulated 36 V lead-acid packs take about 7 h 52 min to go from 20% to full.
+Four spares start on charge. The 5500 rests with its forks level. The other trucks tilt their forks down. The starting truck keeps its scenario pose. The simulated 24 V and 36 V lead-acid packs take about 7 h 52 min to go from 20% to full.
 
 ## See the blades flex
 
-Choose **O → Push test → Empty → Start run**. Press **5** and hold **Shift + W** to push the first pallet with the tips. Each blade responds independently to the contact point and direction of force. The panel shows direct force in kN, tip movement in mm and one-second peaks. Back away to watch the blades recover. See [blade contact](REFERENCE.md#blade-contact) for how the model handles impacts and how to read the measurements.
+Choose **O → Push test → Empty → Start run**. Press **5**. Use **Shift + S** on the 5500 or **Shift + W** on the other trucks to push the first pallet with the tips. Each blade responds independently to the contact point and direction of force. The panel shows direct force in kN, tip movement in mm and one-second peaks. Back away to watch the blades recover. See [blade contact](REFERENCE.md#blade-contact) for how the model handles impacts and how to read the measurements.
 
 ## Try the two-deep lanes
 
@@ -54,7 +70,7 @@ All twelve doors have three levels of three lanes. The lowered 4250 fits under t
 
 1. In **O → Trailer → Start run**, take the 4250 into the trailer at Dock 02. Bring a pallet onto the receiving floor. Lower it fully and back the forks clear.
 2. Reverse into a free green battery bay by Dock 03. Hold **Space** until stopped and press **Tab** to step out.
-3. Walk to the rear step of **R-02** or **R-03**. Press **Tab** when the boarding prompt appears. The truck opens in Cab view.
+3. Walk to the rear step of **R-02**. Press **Tab** when the boarding prompt appears. The truck opens in Cab view.
 4. Return to your pallet in the 7500 and choose an empty rack position. **F2** shows the 15 aisles, cross aisle and parked fleet.
 
 All five trailers, the stock, truck positions and batteries stay in the same run. Applying a new Setup or restarting resets the warehouse. The earlier 2.6 truck screenshots below illustrate the vehicle controls. The building and fleet have changed.
@@ -63,27 +79,31 @@ All five trailers, the stock, truck positions and batteries stay in the same run
 
 1. Save [ReachLab.html](ReachLab.html) to your computer. The versioned standalone file works the same way.
 2. Open the saved HTML in Chrome or Edge with WebGL 2 enabled. The models, warehouse, audio and fonts are included.
-3. The **4250 Dockstocker** starts with bare forks. Press **O** for Setup to choose the **7500 reach truck**, a load and a starting scene. Select **Start run**.
+3. The **5500 order picker** starts in Order run. Press **O** for Setup to choose a different truck, load or scene. Select **Start run**.
 
 | Action | Controls |
 | --- | --- |
-| Step out or board at the rear cab step | Tab |
+| Step off or board at a sidegate on the 5500 or the rear step on the other trucks | Tab |
 | Walk in first person or quicken the pace | W A S D · hold Shift for brisk walking |
 | Look around on foot | Mouse · drag or use arrow keys · Esc releases the pointer |
 | Show the floor plan and fleet batteries | F2 |
 | Show the nearest pushback lane from the side | F4 |
-| Travel forks first or power unit first | W / S |
+| Travel power unit first or forks first on the 5500 | W / S |
+| Travel forks first or power unit first on the 4250 and 7500 | W / S |
 | Steer or centre the steering | A / D · F to centre |
 | Brake by releasing the simulated deadman pedal | Space |
 | Raise or lower the forks | ↑ / ↓ |
-| Side shift or tilt | ← / → · Z / X |
+| Face rack, other side or console on the 5500 | → / ← / Z |
+| Open or close gates, pick case, release landed pallet, toggle tether | Q / E / L / X |
+| Side shift or tilt on the 7500 and 4250 | ← / → · Z / X |
 | Extend or retract on the 7500 | E / Q |
 | Make fine movements | Hold Shift |
-| Change view or inspect a component | 1–5 · 6 to inspect |
+| Cab, Orbit, Overhead, Blades or component inspection | 1 / 2 / 3 / 5 / 6 |
+| Fork camera on the 4250 and 7500 | 4 |
 | Pause or step forward | P · period |
 | Open help or restart the run | H · Backspace |
 
-## Two truck models and their steering systems
+## The 7500 and 4250 steering systems
 
 | 7500 single reach | 4250 Dockstocker |
 | --- | --- |

@@ -13,12 +13,12 @@ export function parkBody(unit){
   const s=unit.sim
   const cfg={...s.cfg,operator:0}
   const props=massProps({...s,cfg})
-  const axis=s.dock?up.clone().applyQuaternion(forkRot(s)):up.clone()
+  const axis=(s.dock||s.picker)?up.clone().applyQuaternion(forkRot(s)):up.clone()
   const b={
-    rig:{cfg,h:s.h,slack:s.slack,stageProgress:s.stageProgress,
+    rig:{cfg,picker:s.picker,h:s.h,slack:s.slack,stageProgress:s.stageProgress,
       tilt:s.tilt,reach:s.reach,shift:s.shift,mastDX:s.mastDX,mastDZ:s.mastDZ},
     cargo:s.load?{p:{...s.load},base:loadBase(s),rot:loadRot(s).toArray()}:null,
-    id:unit.id, dock:s.dock, flex:s.flex, forkBase:face(s), forkRot:forkRot(s), forkRevision:0, axis, moment:new V(),
+    id:unit.id, picker:s.picker, dock:s.dock, flex:s.flex, forkBase:face(s), forkRot:forkRot(s), forkRevision:0, axis, moment:new V(),
     slide:0, speed:0, initialH:s.h, initialSlack:s.slack, max:s.spec.lift-s.h,
     o:s.o,q:s.q,com:s.world(props.c),v:new V(),omega:new V(),L:new V(),inv:rotateTensor(props.inv,s.q),
     awake:!!s.lifted||!!s.parkContact||!!(s.dockBed&&s.o.x< -12)||

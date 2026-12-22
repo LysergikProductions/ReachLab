@@ -14,10 +14,10 @@ export const up = new V(0, 1, 0),
 // about the trunnion centre. This keeps the carriage, rail bearings, load
 // and cameras in the same frame. No shape change of the individual rails.
 const lateralAxis = new V(0,0,1)
-const arm = s => Math.max(.8, s.h - .24)
+const arm = s => Math.max(.8, s.h + (s.picker ? .37 : -.24))
 export function forkRot(s) {
   const a = s.tilt * DEG
-  if (!s.dock || !(s.mastDX || s.mastDZ)) return new Quaternion().setFromAxisAngle(right,a)
+  if ((!s.dock && !s.picker) || !(s.mastDX || s.mastDZ)) return new Quaternion().setFromAxisAngle(right,a)
   const h=arm(s)
   return new Quaternion().setFromAxisAngle(right,a+Math.atan2(s.mastDZ,h))
     .multiply(new Quaternion().setFromAxisAngle(lateralAxis,-Math.atan2(s.mastDX,h)))
@@ -26,7 +26,7 @@ export function forkRot(s) {
 // changing lever arm as the carriage slides during a residual oscillation.
 export function mastOmega(s) {
   let pitch=s.act.tilt*DEG
-  if(s.dock && (s.mastVX || s.mastVZ || s.mastDX || s.mastDZ)){
+  if((s.dock || s.picker) && (s.mastVX || s.mastVZ || s.mastDX || s.mastDZ)){
     const h=arm(s), a=s.tilt*DEG+Math.atan2(s.mastDZ,h), dh=h>.8?s.act.h:0
     pitch += (h*s.mastVZ-s.mastDZ*dh)/(h*h+s.mastDZ**2)
     const roll = (s.mastDX*dh-h*s.mastVX)/(h*h+s.mastDX**2)
@@ -36,6 +36,8 @@ export function mastOmega(s) {
 }
 // The 4250 tilts the entire slide about a low trunnion. All mast dimensions
 // are given in the upright chassis frame. h is travel along the slide.
+export const pickerPivot = new V(0, 0, -.850)
+export const onPickerMast=(v,q)=>v.sub(pickerPivot).applyQuaternion(q).add(pickerPivot)
 export const dockPivot = new V(0, 0.24, -1.47)
 // Outward-rounded extents of the three steel frames, including ties,
 // roller brackets and fixed lines. The heel and backrest travel separately.
@@ -50,9 +52,10 @@ export const onDockMast = (s, point, q = forkRot(s)) =>
 // The reach head travels with the mast and reach cylinder. Only the
 // hook bars, load backrest and forks follow the transverse slide. Both
 // pin centres are fixed in the reach head, independent of that slide.
-export const tiltPivot = (s) => s.cfg?.truck === '4250' ? dockPivot.clone() :
+export const tiltPivot = (s) => s.picker ? pickerPivot.clone() : s.cfg?.truck === '4250' ? dockPivot.clone() :
   new V(s.mastDX || 0, s.h + pinHeight, -T.head - s.reach + pinSetback + (s.mastDZ || 0))
 export const face = (s, q = forkRot(s)) => {
+  if (s.picker) return onPickerMast(new V(0,s.h,-s.spec.head),q)
   if (s.cfg?.truck === '4250') return onDockMast(s, new V(s.shift, s.h, -s.spec.head), q)
   // Preserve exact upright coordinates. Use the same pivot for the
   // broad-phase hull, deck compliance, mass tensor and both cameras.
@@ -63,7 +66,7 @@ export const face = (s, q = forkRot(s)) => {
 // includes another omega x (point - heel), even for side contacts.
 export function carriageVelocity(s) {
   const a = s.act, dock = s.cfg.truck === '4250'
-  const v = dock ? new V(a.shift, a.h, 0).applyQuaternion(forkRot(s)) :
+  const v = (dock||s.picker) ? new V(a.shift, a.h, 0).applyQuaternion(forkRot(s)) :
     new V(a.shift + (s.mastVX || 0), a.h, -a.reach + (s.mastVZ || 0))
   const omega = mastOmega(s)
   if (omega) v.add(omega.cross(face(s).sub(tiltPivot(s))))
@@ -82,7 +85,7 @@ export function massProps(s, prev = null, dt = 1) {
     q = forkRot(s),
     f = face(s, q),
     dock = s.cfg.truck === '4250',
-    spec = dock ? s.spec : T,
+    spec = (dock||s.picker) ? s.spec : T,
     p = s.load
   // The equipment specification gives shipping mass but not individual
   // component centroids. Each cuboid has an estimated radius of gyration.
@@ -98,10 +101,26 @@ export function massProps(s, prev = null, dt = 1) {
   function onFace(name, m, x, y, z, w, h, d, sag = 0) {
     const v = new V(x, y, z).applyQuaternion(q).add(f)
     part(name, m, v.x, v.y, v.z, w, h, d, s.tilt * DEG + sag,
-      dock ? (sag ? q.clone().multiply(new Quaternion().setFromAxisAngle(right, sag)) : q) : null)
+      (dock||s.picker) ? (sag ? q.clone().multiply(new Quaternion().setFromAxisAngle(right, sag)) : q) : null)
   }
   const carriage = s.cfg.carriage
-  if (dock) {
+  if (s.picker) {
+    // Distribute the published 3146 kg dry total. Component masses and
+    // radii of gyration below are estimates. Driver, controls and canopy
+    // share the carriage transform. Only the battery remains low.
+    const rails=[410,310,248], legs=184
+    part('Chassis', spec.mass-spec.driveUnit-legs-968-carriage-spec.forks,
+      0,.51,-.192,1.016,1.12,.91)
+    part('Drive unit',spec.driveUnit,0,.245,0,.32,.41,.31)
+    for(const x of [-.660,.660])part('Baselegs',legs/2,x,.118,-1.167,.102,.15,1.074)
+    rails.forEach((m,i)=>{
+      const a=onPickerMast(new V(0,1.97+extra*i/2,-.837-i*.022),q)
+      part(['Outer mast','Middle mast','Inner mast'][i],m,a.x,a.y,a.z,.95-.113*i,3.80,.22,0,q)
+    })
+    onFace('Carriage',carriage*.46,0,.054,.379,.991,.157,.724)
+    onFace('Carriage',carriage*.36,0,.940,.656,.946,1.83,.193)
+    onFace('Carriage',carriage*.18,0,2.085,.358,.991,.144,.769)
+  } else if (dock) {
     // Estimated dry mass budget. The rear castings straddle the standing
     // compartment. Splitting them keeps their contribution to roll inertia.
     const cab = 185, frame = 640
@@ -142,7 +161,7 @@ export function massProps(s, prev = null, dt = 1) {
     part('Carriage', linkage, mx, s.h + 0.376, -1.059 + mz - s.reach * 0.5, 0.56, 0.55, 0.1 + s.reach)
     onFace('Carriage', carriage - inner - linkage, 0, 0.345, 0.065, 0.77, 0.73, 0.115)
   }
-  const section=dock?dockSection:reachSection
+  const section=(dock||s.picker)?dockSection:reachSection
   // Pair of 1067 mm class II forks. The tapered blades have a
   // longitudinal centroid behind mid-length. Shanks travel with the face.
   for (const side of [-1, 1]) {
@@ -164,7 +183,8 @@ export function massProps(s, prev = null, dt = 1) {
       length,
       -Math.atan(tangent(blade, at)),
     )
-    onFace('Forks', tine * 0.375, x, 0.272, T.blade / 2, spec.forkWidth, 0.59, T.blade)
+    if(s.picker) onFace('Forks',tine*.375,x,-.019,.160,spec.forkWidth,spec.blade,.32)
+    else onFace('Forks', tine * 0.375, x, 0.272, T.blade / 2, spec.forkWidth, 0.59, T.blade)
   }
   if (s.cfg.attachment === 'extensions') {
     for (const side of [-1, 1]) {
@@ -188,7 +208,10 @@ export function massProps(s, prev = null, dt = 1) {
     onFace('Gripper', gripperMass * 0.55, 0, -0.022, -0.591, 0.676, 0.07, 0.99)
     onFace('Gripper', gripperMass * 0.45, 0, 0.015, -1.27, 0.86, 0.1, 0.56)
   }
-  if (dock) {
+  if (s.picker) {
+    part('Battery',s.cfg.battery,0,.570,-.521,.924,.784,.358)
+    onFace('Operator',s.cfg.operator,0,1.045,.18,.397,1.735,.29)
+  } else if (dock) {
     part('Battery', s.cfg.battery, 0, .6005, -.645, .978, .820, .533)
     part('Operator', s.cfg.operator, .205, 1.139, -.071, .30, 1.66, .39)
   } else {

@@ -81,6 +81,7 @@ with sync_playwright() as pw:
 
     frame()
     key('o')
+    click('[data-truck="4250"]')
     click('[data-loc=charging]')
     click('#apply')
     frame()

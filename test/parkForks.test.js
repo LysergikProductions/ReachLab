@@ -12,19 +12,20 @@ import { TPS, setPhysicsRate } from '../src/spec.js'
 // a little higher. Check both the collision envelopes and rendered steel.
 function checkRest(s) {
   assert.equal(s.tilt, s.spec.tiltDown)
-  assert.equal(s.tilt, -3)
+  assert.equal(s.tilt, s.picker ? 0 : -3)
   assert.ok(Math.abs(s.h - s.slack - s.spec.minLift) < 1e-8)
-  assert.ok(s.underForce > 2000)
+  const gap = s.picker ? s.world(face(s)).y - s.spec.blade : 0
+  assert.ok(s.picker ? s.underForce===0 : s.underForce > 2000)
   const boxes = truckBoxes(s).filter(b => b.kind === 'fork')
   const q = s.q.clone().multiply(forkRot(s))
   const base = s.world(face(s))
-  const geometry = forkGeometry(false, s.dock)
+  const geometry = forkGeometry(false, s.dock, false, s.picker)
   // Mark the original nose vertices before axial shortening moves them.
   const pos = geometry.attributes.position
   const tips = Array.from({ length:pos.count }, (_, i) => pos.getZ(i) <= -s.spec.forkLength + 1e-6)
   for (const side of [-1,1]) {
     const bottom = Math.min(...boxes.filter(b => b.forkSide === side).map(b => b.o.y - b.b))
-    assert.ok(Math.abs(bottom) < .00012, 'Blade contact gap ' + bottom)
+    assert.ok(Math.abs(bottom-gap) < (s.picker ? .001 : .00012), 'Blade contact gap ' + bottom)
     geometry.userData.bend(side < 0 ? s.flex.left : s.flex.right)
     const vertex = new Vector3()
     let low = Infinity, nose = Infinity
@@ -35,14 +36,14 @@ function checkRest(s) {
       low = Math.min(low, vertex.y)
       if (tips[i]) nose = Math.min(nose, vertex.y)
     }
-    assert.ok(low >= 0 && low < .0014, 'Visible blade clearance ' + low)
-    assert.ok(nose > low && nose < .017, 'Tapered nose clearance ' + nose)
+    assert.ok(low >= gap-.0014 && low < gap+.0014, 'Visible blade clearance ' + low)
+    assert.ok(nose > low && nose < gap + (s.picker?.038:.017), 'Tapered nose clearance ' + nose)
   }
   geometry.dispose()
 }
 
 for (const rate of [60,120,240]) {
-  test('All four spares start fully tilted onto the slab and board without a jump at ' + rate + ' TPS', () => {
+  test('All four spares start in their lowest attainable pose and board without a jump at ' + rate + ' TPS', () => {
     setPhysicsRate(rate)
     const first = new Sim({ spawn:'pushback', truck:'7500', mass:1100, height:3.635, tilt:1.6, extension:.577 })
     const fleet = new Fleet(first)

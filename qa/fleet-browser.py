@@ -50,8 +50,12 @@ with sync_playwright() as pw:
             seconds-=dt
         for k in keys: page.keyboard.up(k)
     frame()
+    key('o')
+    click('[data-truck="4250"]')
+    click('#apply')
+    frame()
     shot('starting-cab')
-    # The default Dockstocker and all five trailers coexist without selecting Trailer.
+    # The Dockstocker and all five trailers coexist without selecting Trailer.
     def inspect_manifests():
         assert page.locator('#dispatchButton').is_visible()
         click('#dispatchButton')

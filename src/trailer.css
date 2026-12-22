@@ -266,3 +266,56 @@
   .saltTotals b { font-size: 13px }
   .saltGrid div { gap: 2px }
 }
+/* Keep the live pick list clear of the central sightline. */
+body:not(.cabview):has(#pickPanel:not([hidden])):not(.modelInspect) :is(#toast,#runNotice){left:275px}
+#pickPanel{position:absolute;left:16px;top:130px;width:238px;border:1px solid #415262;
+ z-index:2;padding:13px 14px 8px;background:rgba(13,22,31,.94);border-radius:11px;box-shadow:0 6px 14px #0003}
+#pickPanel .orderHead,#pickPanel .pickStatus{display:flex;align-items:center;justify-content:space-between}
+#pickPanel .orderHead{font-size:12px;color:#c5d2df;letter-spacing:.1px}
+#pickCount{color:var(--teal);font:500 12px var(--mono)}
+#pickSKU{display:block;color:#f2f6f9;font-size:15px;letter-spacing:-.15px;margin-top:8px;white-space:pre}
+#pickProgress{display:flex;gap:3px;margin:9px 0}
+#pickProgress i{flex:1;height:3px;border-radius:2px;background:#3b4c59}
+#pickProgress .complete{background:#5ce5c5}
+#pickProgress .due{background:#ffbf65}
+#pickCue{color:#ffc878;margin:8px 0;font:500 12px/1.42 var(--mono)}
+#pickPanel[data-ready=yes] #pickCue{color:#64f3d2}
+#pickPanel button{height:27px;padding:0 5px;font-size:11.5px;border-radius:5px;justify-content:flex-start;gap:6px}
+#pickPanel kbd{font:500 11px var(--mono);color:#cad7e4}
+.pickKeys{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.pickKeys button{background:#283743}
+.pickKeys button:hover{background:#40556b}
+.pickKeys button:disabled{opacity:.46}
+.pickKeys [data-picker=collect]:enabled{background:#45e4c0;color:#091e1a}
+#pickPanel .pickStatus{border-top:1px solid var(--line);margin-top:8px;padding-top:4px}
+#pickPanel .pickStatus button{font-size:10.5px;color:#b1bfcb;padding:0 2px}
+#pickPanel .pickStatus [aria-pressed=true]{color:#60dfc0}
+#pickPanel .pickStatus [data-picker=tether][aria-pressed=false]{color:#ff9b71}
+.clean #pickPanel,.walking #pickPanel,.modelInspect #pickPanel,.bladeView #pickPanel,
+body:has(#inspector:not([hidden])) #pickPanel,body:has(#strainPanel:not([hidden])) #pickPanel{display:none}
+@media(min-width:841px){#scenes{grid-template-columns:repeat(8,minmax(0,1fr))}}
+@media(max-height:775px),(max-width:1100px){#pickPanel{top:111px;left:10px;transform-origin:top left;transform:scale(.87)}}
+@media(max-height:620px){#pickPanel{top:99px;transform:scale(.74)}}
+
+body.pickerInspection #drive{transform:scale(.83);transform-origin:left bottom}
+body.pickerInspection :is(#toast,#runNotice){top:calc(var(--bar) + var(--pad) + 126px)}
+body.pickerInspection:has(#strainPanel:not([hidden])) #detailMeasure{display:none}
+@media(max-width:980px){body.pickerInspection #detailMeasure{display:none}}
+/* Render the four arrows from strokes, even on offline systems whose
+   installed fonts and the embedded Latin subset lack these symbols. */
+:is(#pickPanel,footer) kbd:is(.keyUp,.keyDown,.keyLeft,.keyRight){position:relative;color:transparent}
+kbd:is(.keyUp,.keyDown,.keyLeft,.keyRight):after{
+  content:'';position:absolute;left:50%;top:50%;width:11px;height:11px;
+  background:#d5e4f0;clip-path:polygon(0 43%,71% 43%,44% 15%,55% 5%,100% 50%,55% 95%,44% 85%,71% 57%,0 57%);
+  transform:translate(-50%,-50%) rotate(var(--keyRotation,0deg))}
+.keyUp{--keyRotation:-90deg}.keyDown{--keyRotation:90deg}.keyLeft{--keyRotation:180deg}
+
+.pickerGuide{background:#172a30;border:1px solid #2e565b;border-radius:8px;margin:10px 0 15px;padding:11px 14px}
+.pickerGuide a{color:var(--teal);font-size:13px;font-weight:600;text-decoration:underline;text-underline-offset:3px}
+.pickerGuide small{display:block;font-size:11.5px;line-height:1.5;color:#bdcfd7;margin-top:5px}
+
+/* The field guide follows the active truck. Setup can be previewing another. */
+body.pickerActive #manual .tiltHelp,
+body:not(.pickerActive) #manual .pickerHelp,
+#config.pickerSetup .tiltHelp,
+#config:not(.pickerSetup) .pickerHelp{display:none}

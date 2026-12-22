@@ -1,3 +1,4 @@
+import {configurePicker} from './picker.js'
 import {demoDepthMM,tipComparison} from './fracturePreset.js'
 import { manifest, configureTrailer } from './shipment.js'
 import { bedProfile } from './bedprofile.js'
@@ -12,7 +13,7 @@ import { coastForces, validCoast } from './coast.js'
 
 // The previous shared preference belongs to the 4250. Its value must
 // never override the measured 7500 setting when switching trucks.
-const ratioKey = model => model === '4250' ? 'reachlab.tillerRatio' : 'reachlab.tillerRatio.7500'
+const ratioKey = model => model === '4250' ? 'reachlab.tillerRatio' : 'reachlab.tillerRatio.'+model
 export function savedTillerRatio(model) {
   const spec = specFor({truck:model})
   try {
@@ -106,9 +107,20 @@ const briefs = {
   aisle: 'Start between two racks with the forks pointing down the aisle. Try the cab or overhead view here.',
   drain:
     'Drive straight ahead to cross one side of the sloped drain. Adjust its grade below and compare wheel reactions.',
+  order: 'Collect six cases in aisle A with the 5500. Press Right Arrow to face the rack. Use S for the next bay and W to backtrack. Stop, raise the gates with Q, collect with E, then close the gates with Q.',
   trailer: 'Start the 4250 Dockstocker facing your chosen lane at Dock 02. All five trailers start at the height below. With suspension on, their beds move independently.',
-  dock: 'Face Dock 02 in your chosen truck. The lowered 4250 clears the 3.14 m beam at all five trailers. The 7500 mast is too tall. Press V to watch wheel slip and tyre wetness.',
+  dock: 'Face Dock 02 in your chosen truck. Only the lowered 4250 clears the 3.14 m beam at all five trailers. Press V to watch wheel slip and tyre wetness.',
   turn: 'Automatic 10 s comparison. The model reverses, steers, then brakes. Try a low and a high lift with the same mass. Travel limits start off here. Any driving key takes over.',
+}
+const pickerBriefs = {
+  open: 'Hold W to travel truck first or S to go forks first. Use ↑ and ↓ to move the platform and forks together. Press End to look toward the forks or the controls.',
+  pick: 'Hold Shift + S to enter the floor pallet forks first. Stop with the pallet fully seated. Check the clamp indicator, then lift with ↑.',
+  rack: 'Hold Shift + ↓ to set down the pallet and lower the blades clear of the deck. Press L to release the clamp if locked. Hold Shift + W to withdraw the forks.',
+  push: 'Two floor pallets sit beyond the carried load. Hold Shift + S to push the first into the second. Compare different floor pallet masses and grip.',
+  charging: 'Bay 05 · Approach power unit first with Shift + W. Stop with Space at the bay prompt, then press Tab to step off and connect. F2 shows charging current and time remaining.',
+  drain: 'Drive forks first with S to cross one side of the sloped drain. Adjust its grade below and compare wheel reactions.',
+  dock: 'The forks point toward Dock 02. Only the lowered 4250 clears the 3.14 m beam at all five trailers. Press V to watch wheel slip and tyre wetness.',
+  turn: 'Automatic 10 s comparison. The 5500 travels power unit first, steers, then brakes. Compare a low and a high lift at the same mass. Travel limits start off here. Any driving key takes over.',
 }
 // Setup only. In plan view the near edge is y = 0 and the tips point up.
 // Show geometric separation, without predicting support or stability.
@@ -136,7 +148,7 @@ function tipPlan(cfg) {
   $('tipGap').textContent = Math.abs(gap) + ' mm'
   $('tipRelation').textContent = gap > 0 ? 'beyond tips' : gap < 0 ? 'behind tips' : 'level with tips'
 }
-export function setup(onApply) {
+export function setup(onApply, travelPreference) {
   const dialog = $('config')
   let draft
   // Keep each truck's unsaved settings while switching within Setup.
@@ -193,7 +205,7 @@ export function setup(onApply) {
   function displayValue(id) {
     if (id==='crackMM') return draft.crackMM || 0
     if (id === 'drumDiameter') return Math.round(draft[id] * 1000)
-    if (id === 'tillerRatio' && draft.truck === '7500') return +turnsForRatio(draft[id]).toFixed(2)
+    if (id === 'tillerRatio' && draft.truck !== '4250') return +turnsForRatio(draft[id]).toFixed(2)
     return draft[id]
   }
   for (const [id, label, min, max, step, unit, section] of fields) {
@@ -219,7 +231,7 @@ export function setup(onApply) {
     const update = () => {
       const value = +slide.value
       draft[id] = id === 'drumDiameter' ? value / 1000 :
-        id === 'tillerRatio' && draft.truck === '7500' ? ratioForTurns(value) : value
+        id === 'tillerRatio' && draft.truck !== '4250' ? ratioForTurns(value) : value
       note()
     }
     slide.oninput = () => {
@@ -381,7 +393,9 @@ export function setup(onApply) {
   }
   function selectTruck(truck, refresh = true) {
     if (truck === draft.truck) return
-    if (truck === '7500' && draft.spawn === 'trailer') exitTrailer('dock')
+    if (truck !== '4250' && draft.spawn === 'trailer') exitTrailer('dock')
+    if (draft.spawn==='order' || truck==='5500' && ['drum','endLift','pushback'].includes(draft.spawn))exitTrailer('open')
+    if (truck==='5500')draft.attachment='forks'
     const previous = specFor(draft)
     modelDrafts.set(draft.truck, {
       battery: draft.battery, carriage: draft.carriage, tillerRatio: draft.tillerRatio,
@@ -403,24 +417,46 @@ export function setup(onApply) {
     const dock = draft.truck === '4250'
     for (const b of $('truckChoice').children)
       b.setAttribute('aria-pressed', String(b.dataset.truck === draft.truck))
+    const picker=draft.truck==='5500'
+    $('config').classList.toggle('pickerSetup',picker)
+    if(travelPreference)$('autoLook').checked = travelPreference(picker)
+    $('cargoCards').querySelector('[data-kind="drum"]').hidden = picker
+    for (const b of $('toolChoice').children) b.hidden = picker && b.dataset.tool !== 'forks'
+    for (const id of ['autoSight', 'followForkTilt', 'showForkZero']) $(id).closest('label').hidden = picker
+    $('forkMonitorSettings').hidden = picker
+    $('turnForwardSpeed').labels[0].textContent = picker ? 'Toward tractor' : 'Rear → forward'
+    $('turnReverseSpeed').labels[0].textContent = picker ? 'Toward forks' : 'Forward → rear'
+    const timeout = picker ? 'Lowering timeout' : 'Tilt & lowering timeout'
+    $('num-deadmanDelay').labels[0].textContent = timeout
+    $('slide-deadmanDelay').setAttribute('aria-label', timeout)
+    $('deadmanInputs').querySelector('small').textContent = picker
+      ? 'While holding Space you can steer for 3 seconds. Set how long lowering stays active. The horn always works.'
+      : 'While holding Space you can steer for 3 seconds. Set how long tilt and lowering stay active. The horn always works.'
+    $('packVoltage').textContent=picker?'24 V':'36 V'
+    $('reachTyres').querySelector('label').textContent=picker?'Drive tyre · 305 × 127 mm':'Drive tyre · 343 × 152 mm'
+    $('pickerWeight').hidden=!picker
     $('setupModel').textContent = 'REACHWORKS ' + T.name
     $('nominalLoad').dataset.kg = T.cap
     $('nominalLoad').textContent = T.cap.toLocaleString('en-CA') + ' kg'
     $('packRating').textContent = T.capacityAh.toLocaleString('en-CA') + ' Ah'
-    $('travelLimitsLabel').textContent = dock ? 'Travel limits by height and steering' : 'Travel limits by height & reach'
+    $('limits').disabled = draft.spawn === 'order'
+    $('travelLimitsLabel').textContent = draft.spawn === 'order' ? 'Speed limits on for Order run'
+      : picker ? 'Travel limits by lift height' : dock ? 'Travel limits by height and steering' : 'Travel limits by height & reach'
     const ratioLabel = dock ? 'Steering wheel ratio' : 'Lock-to-lock turns'
     const ratio = $('num-tillerRatio')
     ratio.labels[0].textContent = ratioLabel
     ratio.nextElementSibling.textContent = dock ? ':1' : 'rev'
     $('slide-tillerRatio').setAttribute('aria-label', ratioLabel)
     setRange('tillerRatio', dock ? 1.5 : .75, dock ? 4 : 10)
-    $('ratioHint').textContent = dock
+    $('ratioHint').textContent = picker?'Estimated three turns between stops. The centre drive wheel steers the truck.':dock
       ? 'Crank rotation per degree on the steering gauge. The 4250 crank stops at full lock in either direction.'
       : 'The 7500 defaults to six turns between stops, three from centre to either side. The cab wheel and overlay turn together.'
     showTurnLimits()
     $('reachTyres').hidden = $('reachCarriage').hidden = $('reachMassNote').hidden = dock
     $('dockTyres').hidden = $('dockCarriage').hidden = !dock
-    $('num-extension').parentElement.parentElement.hidden = dock
+    if(picker)$('reachCarriage').hidden=$('reachMassNote').hidden=true
+    $('num-extension').parentElement.parentElement.hidden = dock||picker
+    for(const k of ['tilt','shift'])$('num-'+k).parentElement.parentElement.hidden=picker
     const tiltLabel = dock ? 'Mast tilt' : 'Fork tilt'
     $('num-tilt').labels[0].textContent = tiltLabel
     $('slide-tilt').setAttribute('aria-label', tiltLabel)
@@ -434,7 +470,7 @@ export function setup(onApply) {
       setRange(id, min, max)
       draft[id] = clamp(draft[id], min, max)
     }
-    if (dock) draft.carriage = T.carriage
+    if (dock||picker) draft.carriage = T.carriage
     const atDock = draft.spawn === 'dock'
     $('dockStart').disabled = atDock
     $('dockAction').textContent = atDock ? 'Dock selected' : 'Use Dock start'
@@ -501,7 +537,8 @@ export function setup(onApply) {
         : draft.height > 2.5 && draft.mass
           ? 'Capacity at elevation is configuration-dependent. '
           : ''
-    if (!draft.limits) str += T.reach ? 'Height and reach speed limits are off. ' : 'Height and steering speed limits are off. '
+    if (!draft.limits) str += draft.truck === '5500' ? 'Height-based speed limits are off. '
+      : T.reach ? 'Height and reach speed limits are off. ' : 'Height and steering speed limits are off. '
     str += 'Estimated physics. Do not use these results to set real operating limits.'
     $('configNote').textContent = str
   }
@@ -515,7 +552,7 @@ export function setup(onApply) {
     configure(draft)
     showTruck()
     const trailer = draft.spawn === 'trailer'
-    $('loadSetup').hidden = trailer
+    $('loadSetup').hidden = trailer||draft.spawn==='order'
     $('saltManifest').hidden = !trailer
     const tank = draft.kind === 'ibc',
       drum = draft.kind === 'drum',
@@ -531,7 +568,7 @@ export function setup(onApply) {
     const maxY = Math.min(1.05, Math.floor((types[draft.kind].height - 0.137) * 100) / 100)
     if (!tank && !drum) draft.cargoY = Math.min(draft.cargoY, maxY)
     setRange('cargoY', 0.1, maxY)
-    setRange('mass', drum ? 18 : 0, drum ? 350 : 3200)
+    setRange('mass', drum ? 18 : draft.spawn === 'pick' ? 1 : 0, drum ? 350 : 3200)
     setRange('testInsertion', 0.01, extended ? 1.2 : 1.05)
     if (draft.testSide) draft.testInsertion = Math.min(draft.testInsertion, extended ? 1.2 : 1.05)
     const side = drum && draft.drumSide
@@ -557,8 +594,11 @@ export function setup(onApply) {
       b.setAttribute('aria-pressed', String(b.dataset.kind === draft.kind))
     for (const b of $('toolChoice').children)
       b.classList.toggle('active', b.dataset.tool === draft.attachment)
-    $('toolNote').hidden = !(drum || extended)
-    $('toolNote').textContent = drum
+    const picker = draft.truck === '5500'
+    $('toolNote').hidden = !(picker || drum || extended)
+    $('toolNote').textContent = picker
+      ? 'Fixed forks · The clamp locks automatically on a seated centre stringer. Set the pallet down before pressing L to release. Totes and block pallets stay unclamped.'
+      : drum
       ? 'The 68 kg gripper holds one drum at a time. A drum resting on top is free to move. Palletised pairs travel together on forks.'
       : 'The sleeves add 50 kg and project 433 mm past the original tips. Watch for contact beyond the far side of the pallet.'
     $('liquidMotion').checked = draft.liquidMotion
@@ -573,6 +613,7 @@ export function setup(onApply) {
     }
     $('brief').textContent = side
       ? 'A loose drum lies across your path. Push its curved side to see it roll, then try an end to compare sliding.'
+      : picker && pickerBriefs[loc] ? pickerBriefs[loc]
       : loc === 'rack' && !specFor(draft).reach
         ? 'Start over the first beam. Hold Shift + ↓ to set down the pallet. With the blades clear inside the pockets, reverse to withdraw the forks.'
         : briefs[loc]
@@ -582,7 +623,7 @@ export function setup(onApply) {
     $('num-crackMM').closest('.inputline').parentElement.hidden=draft.attachment!=='forks'
     $('tipSetup').hidden = !tip
     $('hydro').hidden = tip || drum
-    $('loads').querySelector('[data-kg="0"]').hidden = tip
+    $('loads').querySelector('[data-kg="0"]').hidden = draft.spawn === 'pick'
     for (const b of $('testSide').children)
       b.setAttribute('aria-pressed', String(b.dataset.side === draft.testSide))
     const depthLabel = tip ? 'Load centre from entry face' : 'Load centre from heel'
@@ -624,6 +665,15 @@ export function setup(onApply) {
   }
   function scene(loc) {
     delete draft.crackMM
+    if(draft.spawn==='order')exitTrailer('open')
+    if(loc==='order'){
+      selectTruck('5500',false)
+      draft.spawn='order'
+      configurePicker(draft,draft)
+      if(draft.charge<10)draft.charge=100
+      paint()
+      return
+    }
     if (loc === 'charging' || loc === 'endLift') {
       if (draft.spawn === 'turn') draft.limits = true
       delete draft.testSide
@@ -731,7 +781,8 @@ export function setup(onApply) {
     }
   $('defaults').onclick = () => {
     modelDrafts.clear()
-    draft = { ...def, deadman:'immediate' }
+    draft = { ...def, spawn: 'order', deadman: 'immediate', low: !!draft.low }
+    configurePicker(draft, {})
     paint()
   }
   $('apply').onclick = () => {
@@ -770,6 +821,8 @@ export function setup(onApply) {
   return (cfg) => {
     modelDrafts.clear()
     draft = { ...def, ...cfg }
+    if(draft.spawn==='order' && draft.truck!=='5500')exitTrailer('open')
+    if (draft.truck === '5500') configurePicker(draft, cfg)
     paint()
     dialog.showModal()
     dialog.querySelector('.body').scrollTop = 0

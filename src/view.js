@@ -1,7 +1,7 @@
 import { fragmentMesh } from './crackArt.js'
 import { setDetail, panDetail, aimDetail, drawDetail, surfaceFinish, updateFinish } from './walkaround.js'
 import { floorHeight } from './dockSurface.js'
-import { CabTurn, forwardPitch, rearEye, rearPitch } from './cabTurn.js'
+import { CabTurn, forwardPitch, rearEye, rearPitch, pickerTipPitch } from './cabTurn.js'
 import { mastExtension } from './mast.js'
 import { CabMonitor, homeEye, lean, forkCamera, placeInCab } from './cab.js'
 import { CabSight } from './cabSight.js'
@@ -79,7 +79,7 @@ export class View {
     this.wireCabOption('autoLook', on => {
       const cab = this.mode === 'Cab' ? this : this.cabPose
       const facing = cab && Math.cos(cab.look) < 0 ? -1 : 1
-      this.cabTurn.reset(on ? this.current?.speed : 0, on ? facing : 1)
+      this.cabTurn.reset(on ? this.current?.speed : 0, on ? facing : 1, this.current)
     })
     this.low = low
     this.reset()
@@ -176,14 +176,19 @@ export class View {
       for (const box of controls) box.checked = enabled
       this.dirty = true
     }
-    let enabled = initial
+    let enabled = initial, explicit = false
     try {
       const stored = localStorage.getItem(key)
-      if (stored !== null) enabled = stored === 'true'
+      if (stored !== null) { explicit = true; enabled = stored === 'true' }
     } catch {}
     apply(enabled)
+    if (name === 'autoLook') this.travelPreference = picker => explicit ? this.autoLook : !!picker
+    if (name === 'autoLook') this.applyTravelDefault = picker => {
+      if (!explicit && this.autoLook !== !!picker) apply(!!picker)
+    }
     for (const box of controls) {
       box.onchange = () => {
+        explicit = true
         apply(box.checked)
         try {
           localStorage.setItem(key, String(box.checked))
@@ -252,13 +257,18 @@ export class View {
     const el = (id) => document.getElementById(id)
     const storageKey = 'reachlab.cabFov'
     const change = (value, save = true) => {
-      const rear = this.mode === 'Cab' && this.look === Math.PI && this.tilt === rearPitch(this.cabFov)
+      const picker = this.current?.picker
+      const tips = picker && this.mode === 'Cab' && this.look === 0 && this.tilt === pickerTipPitch(this.cabFov, this.h)
+      const rear = !picker && this.mode === 'Cab' && this.look === Math.PI && this.tilt === rearPitch(this.cabFov)
       this.cabFov = clamp(Math.round(value), 40, 105)
       if (this.mode === 'Cab') this.zoom = 1
       if (rear) this.tilt = rearPitch(this.cabFov)
+      if (tips) this.tilt = pickerTipPitch(this.cabFov, this.h)
       if (this.cabTurn.motion) {
         this.cabTurn.motion.zoom = 1
-        if (this.cabTurn.motion.direction < 0) this.cabTurn.motion.pitch = rearPitch(this.cabFov)
+        const motion = this.cabTurn.motion
+        if (!picker && motion.direction < 0) motion.pitch = rearPitch(this.cabFov)
+        if (picker && motion.direction > 0 && !motion.manual) motion.pitch = pickerTipPitch(this.cabFov, this.h)
       }
       if (this.cabPose) this.cabPose.zoom = 1
       for (const id of ['cabFov', 'fovQuick']) el(id).value = this.cabFov
@@ -278,10 +288,7 @@ export class View {
     for (const b of document.querySelectorAll('.resetFov')) b.onclick = () => change(77)
     this.showFov = (open) => {
       el('fovPanel').hidden = !open
-      if (open) {
-        el('forkMonitorQuick').hidden = false
-        this.sight.status(this)
-      }
+      if (open && !this.current?.picker) this.sight.status(this)
       el('fovButton').setAttribute('aria-expanded', String(open))
     }
     el('fovButton').onclick = () => this.showFov(el('fovPanel').hidden)
@@ -341,6 +348,7 @@ export class View {
       this.cabTurn.reset()
     }
     this.eye = homeEye()
+    if(this.current?.picker){this.look=Math.PI;this.tilt=-.66;this.cabTurn.reset(0,-1)}
     if (this.autoSight) {
       this.dirty = true
       document.getElementById('headPosition').hidden = true
@@ -355,6 +363,12 @@ export class View {
     this.eye = rear ? rearEye() : homeEye()
     this.look = rear ? Math.PI : 0
     this.tilt = rear ? rearPitch(this.cabFov) : this.mode === 'Cab' ? forwardPitch : -0.055
+    if(this.mode==='Cab' && this.current?.picker){
+      this.look=Math.PI;this.tilt=-.66;this.eye=homeEye()
+      // The stationary console view can lift to the aisle for the first W
+      // or turn round to the fork tips for the first S.
+      this.cabTurn.reset(0,0)
+    }
     this.zoom = 1
     if (this.mode === 'Orbit') this.batteryBayOrbit(this.current)
     if (this.mode === 'Blades') {
@@ -396,12 +410,18 @@ export class View {
     this.showFov(false)
     document.getElementById('fovButton').hidden = n !== 'Cab'
     document.getElementById('discToggle').hidden = n !== 'Cab'
-    document.getElementById('monitor').hidden = n !== 'Cab'
+    const picker = !!this.current?.picker
+    document.getElementById('monitor').hidden = n !== 'Cab' || picker
+    document.getElementById('forkMonitorQuick').hidden = picker
+    for (const id of ['followForkTiltQuick', 'showForkZeroQuick'])
+      document.getElementById(id).closest('label').hidden = picker
     document.getElementById('centreEye').hidden = n !== 'Cab'
     this.el.style.cursor = ''
     this.reset()
     if (n === 'Cab' && this.cabPose) {
       Object.assign(this, this.cabPose)
+      if (picker && this.autoLook)
+        this.cabTurn.reset(this.current.speed, Math.abs(Math.cos(this.look)) < .34 ? 0 : Math.sign(Math.cos(this.look)), this.current)
       this.cabPose = null
     }
   }
@@ -410,7 +430,16 @@ export class View {
     updateFinish(this)
     this.depot.setGraphics(this.low)
     this.w = Math.max(1, innerWidth)
+    const previousHeight = this.h
     this.h = Math.max(1, innerHeight)
+    if (this.current?.picker) {
+      const pitch = pickerTipPitch(this.cabFov, this.h)
+      const pose = this.mode === 'Cab' ? this : this.cabPose
+      if (pose?.look === 0 && pose.tilt === pickerTipPitch(this.cabFov, previousHeight))
+        pose.tilt = pitch
+      const turn = this.cabTurn.motion
+      if (turn && !turn.manual && turn.direction > 0) turn.pitch = pitch
+    }
     // At the standard 7500 eye and FOV, the LCD starts 15% down the frame.
     // Clear the camera toolbar on short windows without changing the eye,
     // the actual viewing angle or the frame as the operator moves the head.
@@ -428,10 +457,6 @@ export class View {
     })
   }
   camera(s) {
-    if (this.current && this.current !== s) {
-      this.cabPose = null
-      if (this.mode === 'Cab') this.reset()
-    }
     if (this.current !== s || !s.tip) this.stableYaw = s.yaw()
     this.current = s
     const cam = this.cam,
@@ -451,16 +476,17 @@ export class View {
       return
     }
     const dock = s.cfg.truck === '4250'
-    const height = Math.max(dock ? Math.max(2.235, s.h + s.spec.extended - s.spec.lift) : 0, (s.spec || spec).collapsed + mastExtension(s))
+    const height = Math.max(s.picker?s.h+2.159:dock ? Math.max(2.235, s.h + s.spec.extended - s.spec.lift) : 0, (s.spec || spec).collapsed + mastExtension(s))
     let target
     cam.up.set(0, 1, 0)
     if (cab || fork) {
       if (fork) forkCamera(s, cam, this.tilt, this.look)
       else {
-        this.sight?.apply(this, s)
+        if(!s.picker)this.sight?.apply(this, s)
         const d = new V(0, 0, -1).applyEuler(new T.Euler(this.tilt, this.look, 0, 'YXZ')).applyQuaternion(s.q)
+        if(s.picker)d.applyQuaternion(s.q.clone().multiply(forkRot(s)).multiply(s.q.clone().invert()))
         cam.position.copy(s.world(placeInCab(this.eye.clone(), s)))
-        cam.up.copy(up).applyQuaternion(s.q)
+        cam.up.copy(up).applyQuaternion(s.picker?s.q.clone().multiply(forkRot(s)):s.q)
         target = cam.position.clone().add(d)
       }
       cam.fov = clamp((cab ? this.cabFov : 72) * this.zoom, 32, cab ? 110 : 103)
@@ -489,7 +515,7 @@ export class View {
       // Keep the short truck's rear step clear of the speed readout on
       // laptop displays. Fade this offset out as the mast extends.
       const lowCab = dock && !top ? 0.136 * clamp(3.235 - height, 0, 1) : 0
-      const point = s.world(new V(0, height * 0.465 - lowCab, dock ? -1.275 : -0.996 - s.reach * 0.35))
+      const point = s.world(new V(0, height * 0.465 - lowCab, s.picker ? -1.186 : dock ? -1.275 : -0.996 - s.reach * 0.35))
       if (s.tip) point.y = Math.max(0.67, point.y)
       target = point
       cam.fov = top ? 42 : 43
@@ -529,7 +555,7 @@ export class View {
     if (top && dock && height+s.o.y<2.94 && target.x< -9 && target.x> -23 && this.elv>1.559)
       cam.near=Math.max(.026,cam.position.y-3.03)
     if (!fork) cam.lookAt(target)
-    const insetY = cab && !dock ? (this.lcdInset || 0) * Math.max(0, Math.cos(this.look)) : 0
+    const insetY = cab && !dock && !s.picker ? (this.lcdInset || 0) * Math.max(0, Math.cos(this.look)) : 0
     cam.setViewOffset(this.w, this.h, bias * 0.5, cab ? -insetY : -2, this.w, this.h)
     cam.updateMatrixWorld()
     this.depot.frameTrailers(this.mode, cam.position, target)
@@ -550,7 +576,7 @@ export class View {
     g.save()
     const labels = []
     for (const side of [-1, 1]) {
-      const x = side * spec.forkOffset
+      const x = side * s.spec.forkOffset
       const blade = side < 0 ? s.flex.left : s.flex.right
       const p = blade.plastic, fracture = p?.fracture
       const length = bladeEnd(blade)
@@ -745,6 +771,11 @@ export class View {
     // Choose the active glass before painting this frame's instrument layout.
     this.monitor.place(s)
     this.truck.update(s, gauges)
+    if(s.picker&&!this.pickerFinish){
+      this.pickerFinish=true
+      surfaceFinish(this)
+      updateFinish(this)
+    }
     if (s.dock && !this.dockFinish) {
       this.dockFinish=true
       surfaceFinish(this)
@@ -766,12 +797,14 @@ export class View {
       this.chargers.update(this.fleet)
       this.parked.update(this.fleet.units,this.fleet.active,this.cam.position)
     }
-    if (this.mode === 'Cab' && !document.getElementById('fovPanel').hidden) this.sight.status(this)
+    if (!s.picker && this.mode === 'Cab' && !document.getElementById('fovPanel').hidden) this.sight.status(this)
     const pos = this.sun.target.position
     pos.set(Math.round(s.o.x * 20) / 20, 1.8, Math.round((s.o.z - 1) * 20) / 20)
     this.sun.position.copy(pos).add(new V(8.2, 15, -4.7))
-    this.depot.visibility(null)
-    this.monitor.draw(s, true)
+    if (!s.picker) {
+      this.depot.visibility(null)
+      this.monitor.draw(s, true)
+    }
     if(this.detail>=0 && this.mode==='Orbit') return drawDetail(this,s)
     this.depot.visibility(this.cam)
     this.ren.render(this.scene, this.cam)

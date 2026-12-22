@@ -204,7 +204,10 @@ function follow(b, target, [a, c, d, e]) {
   }
 }
 export class ForkFlex {
-  constructor(load, tilt = 0, attachment = load?.attachment, dock = load?.truck === "4250") {
+  constructor(load, tilt = 0, attachment = load?.attachment, dock = load?.truck === "4250", picker = load?.truck === "5500") {
+    this.picker = picker
+    this.offset=picker?.279:B
+    dock ||= picker
     this.dock = dock
     this.extended = attachment === 'extensions'
     this.clamp = attachment === 'clamp'
@@ -239,6 +242,7 @@ export class ForkFlex {
       if(history)this[key].plastic=history
     }
     if (this.dock) this.left.dock = this.right.dock = true
+    if(this.picker)this.left.picker=this.right.picker=true
     if (this.extended) this.left.extended = this.right.extended = true
     if (this.clamp) this.left.isClamp = this.right.isClamp = true
     if (p) {
@@ -256,7 +260,7 @@ export class ForkFlex {
     const moving = (p?.mass || 0) + (s.spec||T).forks + s.cfg.carriage + (s.toolKg || 0)
     const bound = s.powerLoss || s.deadmanTime ? 5 :
       Math.abs(s.h - (s.spec?.handoff ?? (s.spec||T).free)) < 0.1 ? approachAccel :
-        !s.dock && !s.jaws && s.act.h >= 0.18 && liftAccel < 0 ? releaseDecel : 2
+        !s.dock && !s.picker && !s.jaws && s.act.h >= 0.18 && liftAccel < 0 ? releaseDecel : 2
     gravity.y += clamp(liftAccel, -bound, bound) * (1 - moving / s.mass.mass)
     gravity.applyAxisAngle(X, -s.tilt * DEG)
     // For a gripper, the previous solve resolves loads through the head
@@ -309,7 +313,7 @@ export class ForkFlex {
       sin = Math.sin(az)
     const offset =
       (p?.dx || 0) + (p?.lateral || 0) * cos + (halfDepth(p) - (p?.depth || 0.6)) * sin - scale * gravity.x
-    const share = clamp(0.5 + offset / (2 * B), 0, 1)
+    const share = clamp(0.5 + offset / (2 * (this.offset??B)), 0, 1)
     const min = Math.max(0.025, (p?.dz || 0) + 0.002)
     const limit = this.extended || isBlockPallet(p) ? Math.min(this.length, (p?.dz || 0) + 2 * insertionHalf(p)) : L
     const target =
@@ -396,7 +400,7 @@ export class ForkFlex {
     }
     const yl = l.at * slope - drop(l, l.at),
       yr = r.at * slope - drop(r, r.at)
-    const bank = (yr - yl) / (2 * B)
+    const bank = (yr - yl) / (2 * (this.offset??B))
     const pitch = -Math.atan(slope),
       roll = Math.atan(bank * Math.cos(pitch))
     this.slope = slope
@@ -425,7 +429,7 @@ export class ForkFlex {
 export const tipLocal = (s, side) => {
   const b=side<0?s.flex.left:s.flex.right
   const last=bladeEnd(b)
-  return new V(side*B+sideBend(b,last),-b.tip,-last+shortening(b,last))
+  return new V(side*(s.flex.offset??B)+sideBend(b,last),-b.tip,-last+shortening(b,last))
 }
 export const pocketBase = (f) => new V(0, -palletPocket, 0).applyQuaternion(f.deck).add(f.origin)
 

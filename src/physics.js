@@ -1,3 +1,5 @@
+import { configurePicker, startPicker, pickerSpeed, pickerInputs, updateLatch } from './picker.js'
+import { pickerPivot } from './inertia.js'
 import { nearFragments,fragmentRows,advanceFragments } from './fragment.js'
 import { separateBlades } from './separation.js'
 import { seedCrack } from './plastic.js'
@@ -133,10 +135,12 @@ function project(c, dir, polygon) {
 export class Sim {
   constructor(conf = {}) {
     const draft = { ...def, ...conf }
+    configurePicker(draft,conf)
     const trailer = draft.spawn === 'trailer'
     const cfg = this.cfg = configure(trailer ? configureTrailer(draft) : configureDocks(draft))
     this.spec = specFor(cfg)
     this.corners = cornersFor(cfg)
+    this.picker = cfg.truck === '5500'
     this.dock = cfg.truck === '4250'
     if (this.dock) {
       const t = this.spec
@@ -147,7 +151,7 @@ export class Sim {
       cfg.carriage = t.carriage
       if (!(cfg.battery >= t.batteryMin && cfg.battery <= t.batteryMax)) cfg.battery = t.battery
     }
-    if (!trailer && cfg.kind !== 'ibc') {
+    if (cfg.spawn!=='order' && !trailer && cfg.kind !== 'ibc') {
       if (conf.mass == null) cfg.mass = types[cfg.kind].kg
       if (conf.cargoY == null) cfg.cargoY = types[cfg.kind].y
     }
@@ -164,12 +168,13 @@ export class Sim {
     this.coastMeter = new CoastMeter()
     // The 4250 option lets the operator leave D-01 in line with the
     // reach truck in bay 01 for a rear lift. All spares keep their bays.
-    const loc = this.dock && cfg.spawn === 'endLift'
+    const loc = cfg.spawn==='order' ? [15.878,-11.286,-Math.PI/2] : this.dock && cfg.spawn === 'endLift'
       ? [stalls[0].x,positions.charging[1],0] : positions[cfg.spawn]
     const manifests = vans.map(v=>inboundFreight(cfg,v))
     for (const [i,v] of vans.entries()) this[v.bedKey] = createBed(cfg,v,manifests[i])
     this.o = new V(loc[0], floorHeight(this, loc[0], loc[1]), loc[1])
     if (trailer) this.o.z = laneZ(cfg.lane === 'right')
+    if (this.picker && cfg.spawn === 'rack') this.o.z -= .039
     if (this.dock && cfg.spawn === 'rack') this.o.z -= 0.063
     this.q = yawQ(loc[2])
     this.v = new V()
@@ -214,6 +219,7 @@ export class Sim {
     this.carrying = false
     this.hAccel = 0
     this.stock = depot.pallets.map((p, i) => palletBox(rackFreight(p, i)))
+    if(this.picker)startPicker(this)
     initPush(this)
     this.fixed = trailerWorld(...vans.map(v=>this[v.bedKey]))
     for (const items of manifests.reverse()) for (const p of items) this.stock.push(palletBox(p))
@@ -271,7 +277,7 @@ export class Sim {
           mass: cfg.mass || 900,
           x: this.o.x,
           y: 0,
-          z: this.o.z - (this.dock ? 3.339 : 2.825) - (forkLength(cfg) - this.spec.forkLength),
+          z: this.o.z - (this.picker ? 3.363 : this.dock ? 3.339 : 2.825) - (forkLength(cfg) - this.spec.forkLength),
           yaw: 0,
         }),
       )
@@ -297,7 +303,8 @@ export class Sim {
     }
     resetMast(this)
     this.bearingShare = 0
-    this.flex = new ForkFlex(this.load, this.tilt, cfg.attachment, this.dock)
+    this.flex = new ForkFlex(this.load, this.tilt, cfg.attachment, this.dock, this.picker)
+    if(this.picker)updateLatch(this)
     if (crackPreset(cfg)) seedCrack(this.flex.right,cfg.crackMM)
     // A low custom start with full extension and negative tilt can
     // still put the rear runner over a leg as the heel swings aft.
@@ -335,7 +342,7 @@ export class Sim {
     this.lastV = new V()
     this.bodyV = new V()
     this.speed = 0
-    this.limit = this.dock ? resetTurnLimit(this) : 0
+    this.limit = this.picker ? pickerSpeed(this) : this.dock ? resetTurnLimit(this) : 0
     this.contact = ''
     this.near = null
     this.hint = ''
@@ -378,10 +385,11 @@ export class Sim {
     this.wheels.forEach((w, i) => { w.wet = oldWheels[i].wet })
     this.com = this.world(this.mass.c)
     resetScale(this)
-    this.limit = this.dock ? resetTurnLimit(this) : (payloadKg(this) + this.toolKg > 680 ? 12.1 : 12.9) / 3.6
+    this.limit = this.picker ? pickerSpeed(this) : this.dock ? resetTurnLimit(this) : (payloadKg(this) + this.toolKg > 680 ? 12.1 : 12.9) / 3.6
     if (this.dock && this.cfg.limits && this.h > .6)
       this.limit = Math.min(this.limit, (this.h > this.spec.collapsed ? 2.9 : 5.6) / 3.6)
     for (const w of this.wheels) {
+      if(w.inactive)continue
       const pt = this.world(new V(w.x, contactOffset, w.z))
       w.gap = pt.y - wheelTerrain(this,pt.x,pt.z,new V(),w.radius)
       finishWheel(w, Math.max(0, -w.gap * w.k) * DT, 0)
@@ -489,7 +497,7 @@ export class Sim {
       } else {
         if (this.h < 0.3 || things.some((t) => t.kind === 'shelf' && Math.abs(t.o.y + t.b - gap) < 0.14)) {
           const seat = seating(this)
-          if (seat) this.hint = 'Lower to set on ' + (seat.rack ? 'rack' : 'floor')
+          if (seat && !this.load?.cases) this.hint = 'Lower to set on ' + (seat.rack ? 'rack' : 'floor')
         }
         return
       }
@@ -539,7 +547,7 @@ export class Sim {
       ? Math.sign(next) * limit : clamp(next, -limit, limit)
     const arrived = Math.abs(this.steer) === limit && old !== this.steer
     if (arrived) this.lockCount++
-    if (this.dock) {
+    if (this.dock || this.picker) {
       // The 4250's crank hits a physical stop with its rear swivel.
       // Discard overtravel on every input, even within an encoder batch.
       this.discAngle = this.steer * this.cfg.tillerRatio
@@ -674,7 +682,7 @@ export class Sim {
           b.p &&
           b.p.kind !== 'drum' &&
           !this.flex.clamp &&
-          a.kind === 'fork' &&
+          (a.kind === 'fork' || a.pocketPart==='clamp') &&
           a.e[1].dot(b.e[1]) > 0.48 &&
           (this.act.h > 0 || this.act.tilt || this.act.shift || this.act.reach)
         ) {
@@ -794,6 +802,7 @@ export class Sim {
     return this.tractionRef
   }
   wheelRows(i, rel, u, pathTarget, driveAngle) {
+    if(this.wheels[i].inactive)return null
     const w = this.wheels[i],
       front = i < 2,
       n = new V()
@@ -808,7 +817,7 @@ export class Sim {
     if (front && !this.dock) {
       // Paired rollers see the same joint at different times. Average
       // both supports at their bogie pivot, retaining the old drain model.
-      const dz = forward.clone().applyQuaternion(this.q).multiplyScalar(0.0665)
+      const dz = forward.clone().applyQuaternion(this.q).multiplyScalar(this.picker?.089:.0665)
       if (pt.x < -12.87 && this.cfg.dockJoints !== false) {
         const second = new V()
         road = 0.5 * (wheelTerrain(this,pt.x+dz.x,pt.z+dz.z,n,w.radius) +
@@ -824,7 +833,9 @@ export class Sim {
     const gap = (pt.y - road) * n.y
     w.gap = gap
     const mu = roadGrip(this,w,pt.x,pt.z)
-    const a = this.steer
+    // The picker operator faces the steer tyre. Clockwise handwheel
+    // input therefore swivels this tyre the other way in chassis space.
+    const a = this.picker ? -this.steer : this.steer
     // Turning the common steer head rolls the two rear tyres in opposite
     // directions even if the chassis itself does not move.
     const pivotSpeed = this.dock && !front ? w.axleX * (a - w.steer) / DT : 0
@@ -937,6 +948,10 @@ export class Sim {
     if (contacts.stackRows && finishStacks(contacts)) this.solveContacts(contacts, passes)
   }
   step(u = {}) {
+    if(this.picker){
+      this.gateFraction=move(this.gateFraction,+this.gateOpen,DT/.32)
+      u=pickerInputs(this,u)
+    }
     // Space represents taking the foot OFF the pedal. The horn is
     // independent. Keep raw input intact for recording and prediction.
     this.deadmanTicks = u.brake ? this.deadmanTicks + 1 : 0
@@ -1001,9 +1016,9 @@ export class Sim {
     this.inv = rotateTensor(m.inv, this.q)
     this.omega.copy(this.L).sub(m.rel.clone().applyQuaternion(this.q)).applyMatrix3(this.inv)
     this.v.y -= G * DT
-    this.limit = this.dock ? stepTurnLimit(this) : (payloadKg(this) + this.toolKg > 680 ? 12.1 : 12.9) / 3.6
+    this.limit = this.picker ? pickerSpeed(this) : this.dock ? stepTurnLimit(this) : (payloadKg(this) + this.toolKg > 680 ? 12.1 : 12.9) / 3.6
     const governed = this.cfg.limits && (this.reach > 0.03 || this.h > 0.6)
-    if (governed) this.limit = Math.min(this.limit, (this.h > this.spec.collapsed ? 2.9 : 5.6) / 3.6)
+    if (governed && !this.picker) this.limit = Math.min(this.limit, (this.h > this.spec.collapsed ? 2.9 : 5.6) / 3.6)
     // Height governs launch slew. The steering cap has its own ramp in stepTurnLimit.
     const demand = this.travelTarget(u, governed)
     const pathTarget = this.dock && u.drive && !u.fine && !u.brake && demand * u.drive > 0 &&
@@ -1091,14 +1106,14 @@ export class Sim {
           dv.add(cross(hinge, a.o.clone().sub(pivot)))
         }
       }
-      if (this.dock && a.kind === 'mast') {
-        if (hinge) dv.add(cross(hinge, a.o.clone().sub(this.world(dockPivot))))
+      if ((this.dock||this.picker) && a.kind === 'mast') {
+        if (hinge) dv.add(cross(hinge, a.o.clone().sub(this.world(this.picker?pickerPivot:dockPivot))))
         if (a.stage) dv.addScaledVector(up.clone().applyQuaternion(forkRot(this)).applyQuaternion(this.q),
           a.stage * (mastExtension(this) - oldRails) / DT)
       }
-      if (!this.dock && a.kind === 'mast' && a.stage)
+      if (!this.dock && !this.picker && a.kind === 'mast' && a.stage)
         dv.add(new V(this.mastVX || 0, (mastExtension(this) - oldRails) / DT, this.mastVZ || 0).applyQuaternion(this.q))
-      const spin = (a.kind === 'fork' || a.kind === 'load' || a.kind === 'carriage' || (a.kind === 'mast' && this.dock)) ? hinge : null
+      const spin = (a.kind === 'fork' || a.kind === 'load' || a.kind === 'carriage' || (a.kind === 'mast' && (this.dock||this.picker))) ? hinge : null
       if(looseSteel){
         looseSteel.set(a,dv)
         if (!pairs.length && !held && a.o.y - a.b > floorCeiling(a,this))continue
@@ -1363,6 +1378,7 @@ export class Sim {
       this.focusBox.o.distanceToSquared(this.world(face(this))) > 6.25
     )
       this.focusBox = null
+    if(this.picker)updateLatch(this)
     this.measure()
     this.coastMeter.afterStep(this)
     remember(this)
@@ -1426,7 +1442,7 @@ export class Sim {
       this.support.z += w.z * w.share
       w.filtered = damper(w.filtered ?? w.share, w.share, 24)
     }
-    this.lifted = this.wheels.filter((w) => w.gap > 0.002 && w.normal < 50).length
+    this.lifted = this.wheels.filter((w) => !w.inactive && w.gap > 0.002 && w.normal < 50).length
     this.liftTime = this.lifted ? this.liftTime + DT : 0
     if (this.liftTime > 0.05 && this.firstLift === null) {
       this.firstLift = Math.max(0, this.clock - 0.05)

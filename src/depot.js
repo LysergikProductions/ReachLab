@@ -168,6 +168,19 @@ export class Depot {
       groups.set(node, item)
     }
     for (const b of s.stock) add(b.p, b)
+    // Pre-batch the empty rack decks and each successive order state
+    // only once. A transfer should never rebuild the other 925 pallets.
+    if(s.cfg.spawn==='order' && s.load?.cases?.length===0){
+      const order=s.stock.filter(b=>b.p.source!=null).sort((a,b)=>a.p.source-b.p.source)
+      let mass=29
+      const cases=[]
+      for(const b of order){
+        add({...b.p,mass:29,picked:true,height:.15},null)
+        cases.push(b.p.source)
+        mass+=b.p.mass-29
+        add({...s.load,mass,cases:cases.slice(),height:.45},null)
+      }
+    }
     if (s.load) add(s.load, null)
     this.sections=Array.from(sections.values())
     for(const {root} of this.sections) batch(root, true, (m, batch, i) => {

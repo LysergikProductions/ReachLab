@@ -2,7 +2,7 @@ import { hornField } from './horn.js'
 import { Vector3 } from 'three'
 import bank from '../audio/bank.js'
 import { driveIndex } from './wheels.js'
-import { clamp, def, hoistRate, truck, payloadKg } from './spec.js'
+import { clamp, def, hoistRate, truck, payloadKg, travelSign } from './spec.js'
 import { $, ico, toast } from './hud.js'
 
 // CC0 recordings with synthesized machine layers. One graph per page. All control inputs are
@@ -31,7 +31,7 @@ export function hydraulicSound(s, weight = payloadKg(s) + (s.toolKg || 0)) {
 // It never sets hydraulic speed or schedules a change at a fixed time.
 export function pumpVoice(s, weight, opening) {
   const stage = sat(s.stageProgress || 0)
-  const sag = sat((36.6 - (s.pack?.volts ?? 36.6)) / 3.4)
+  const sag = sat((36.6 - ((s.pack?.volts ?? 36.6)/(s.pack?.cellScale??1))) / 3.4)
   const effort = sat(weight / 1300) * (0.5 + 0.5 * sag)
   const full = sat(opening)
   const intensity = effort * full * full
@@ -596,11 +596,22 @@ export class MachineAudio {
     this.layer('scrape', 0.485 + 0.56 * coarse, 0.26 * drag * this.cueLevel, 0.02, 1960 + 4250 * coarse)
     const pan = this.layers.scrape.pan
     if (pan.setTargetAtTime) move(pan, (s.bladePan || 0) * 0.46, this.c.currentTime, 0.036)
-    const backing = alarm && !s.tip && !s.powerLoss && s.speed < -0.08
+    const backing = alarm && !s.tip && !s.powerLoss && s.speed * travelSign(s) < -0.08
     if (!backing) this.beepStart = null
     else if (this.beepStart == null) this.beepStart = s.clock
     this.layer('alarm', 1025, backing && (s.clock - this.beepStart) % 0.94 < 0.34 ? 0.104 : 0, 0.009)
     if (prev) {
+      if(s.picker){
+        // Short, spatially split end stops. Use actual gate position,
+        // not key repeat or the switch edge during a reversal.
+        if(s.gateFraction!==prev.gate && (s.gateFraction===0||s.gateFraction===1)){
+          this.cue('body',.098,.14,-.56,1.32)
+          this.cue('steel',.071,.11,.55,s.gateOpen?1.58:1.29)
+        }
+        if(s.palletLocked!==prev.latch)this.cue('steel',.12,.18,.02,s.palletLocked?1.13:1.42)
+        if(s.tethered!==prev.tether)this.cue('steel',.055,.075,.31,1.78)
+        if((s.load?.cases?.length||0)>prev.cases)this.cue('body',.105,.13,s.load.lateral,1.42)
+      }
       if (s.mastHits > prev.mastHits) {
         const strength = sat(s.mastStrength)
         this.cue(
@@ -639,6 +650,7 @@ export class MachineAudio {
     this.last = {
       s,
       locked,
+      gate:s.gateFraction,latch:s.palletLocked,tether:s.tethered,cases:s.load?.cases?.length||0,
       brakeHits: w.brakeHits,
       mastHits: s.mastHits,
       floorHits: s.floorHits,

@@ -381,8 +381,8 @@ export function stable(s, p, margin = 0) {
   const a = localDemand(s, p)
   return (
     a.y > 0 &&
-    a.ratio <= s.cfg.forkMu - margin &&
-    Math.abs(a.x) <= B + (s.flex.extended ? sleeve.width : T.forkWidth) / 2 - margin &&
+    (a.ratio <= s.cfg.forkMu - margin || (s.picker && s.palletLocked && a.ratio < .84 - margin)) &&
+    Math.abs(a.x) <= (s.flex.offset??B) + (s.flex.extended ? sleeve.width : T.forkWidth) / 2 - margin &&
     a.u <= (s.flex.extended || isBlockPallet(p) ? Math.min(s.flex.length, p.dz + 2 * insertionHalf(p)) : L) - margin &&
     a.u >= Math.max(0, p.dz) + margin
   )

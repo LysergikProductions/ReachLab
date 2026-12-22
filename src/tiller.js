@@ -3,6 +3,7 @@
 import { truck as spec } from './spec.js'
 export const homeKnob = -Math.PI * 0.805
 export const dockKnob = -Math.PI * 0.38
+export const pickerKnob = -.26
 
 // On the 4250 only the short crank and its spinner turn. The triangular
 // inset and raised rim are stationary parts of the steering console.
@@ -65,11 +66,12 @@ export function drawTiller(s) {
   const el = document.getElementById('disc')
   if (el.hidden || !document.body.classList.contains('cabview')) return
   const dock = s.cfg.truck === '4250'
-  const key = [dock, s.steer, s.discAngle, s.cfg.assist].join('/')
+  const picker = s.cfg.truck === '5500'
+  const key = [s.cfg.truck, s.steer, s.discAngle, s.cfg.assist].join('/')
   if (key === last) return
   last = key
   const a = s.discAngle,
-    knob = (dock ? dockKnob : homeKnob) + a
+    knob = (dock ? dockKnob : picker ? pickerKnob : homeKnob) + a
   const g = el.getContext('2d')
   const locked = Math.abs(s.steer) >= (s.spec || spec).steerLimit - 1e-9
   const colour = locked ? '#ff936b' : s.cfg.assist ? '#71f6e1' : '#ffd17e'
@@ -129,6 +131,11 @@ export function drawTiller(s) {
   ellipse(0, 0, 93, 77, shaded(0, 0, 92, '#6876835c', '#303b478a', '#0a111cd9'), '#e2efffc2', 1.6)
   if (dock) {
     dockCrank(g, knob, ellipse, shaded)
+  } else if (picker) {
+    // Shallow solid dish, with a near-vertical axis in the cab's image.
+    ellipse(0, -1, 87, 71, '#12171bec', '#848f98', 1.5)
+    ellipse(0, -1, 83, 68, shaded(0, -5, 82, '#5e656ced', '#394148eb', '#24282eef'), '#171b1f', 2)
+    ellipse(0, -2, 37, 30, shaded(0,-3,38,'#535d66','#4a535b','#384049'))
   } else {
     ellipse(0, -1, 86, 70, null, '#121a21cd', 2.9)
     ellipse(0, -2, 84, 68, null, '#919ead80', 1.2)
@@ -158,8 +165,8 @@ export function drawTiller(s) {
     g.fillText('REACHWORKS', 0, 4, 79)
     g.restore()
   }
-  const x = Math.cos(knob) * 70,
-    y = Math.sin(knob) * (dock ? 70 * .825 : 57)
+  const x = Math.cos(knob) * (picker ? 67 : 70),
+    y = Math.sin(knob) * (picker ? 55 : dock ? 70 * .825 : 57)
   ellipse(x, y + 3, 23, 18, '#03060877')
   ellipse(x, y, 16, 13, '#0b111a', '#9eabbc')
   g.fillStyle = '#1f262e'

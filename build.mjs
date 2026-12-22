@@ -30,6 +30,7 @@ let html = read('src/template.html', 'utf8'),
   css = read('src/style.css', 'utf8') + '\n' + read('src/support.css', 'utf8') + '\n' + read('src/setup209.css', 'utf8') + '\n' + read('src/trailer.css', 'utf8') + '\n' + read('src/cargoProgress.css', 'utf8')
 css += ['compare','usb','strain','fleet'].map(k=>read('src/'+k+'.css','utf8')).join('\n')
 html = html.replace('<!--ACCESSORIES-->',()=>['compare','usb'].map(k=>read('src/'+k+'.html','utf8')).join('\n'))
+html=html.replace('/*REFERENCE_5500*/',()=>read('ReachLab-2.9.1-Reference.html').toString('base64'))
 const fonts = [
   ['Inter', '@fontsource-variable/inter', 'wght', '100 900'],
   ['Plex', '@fontsource/ibm-plex-mono', '500', 500],
@@ -61,8 +62,8 @@ for(const hz of [60,120,240]) {
     '\n<!--\n' +
     credits.replaceAll('--', '—') +
     '\n-->'
- const content=game.replace('<title>Reach Lab 2.8.2','<title>Reach Lab 2.8.2 · '+hz+' TPS')
- write('ReachLab-2.8.2-'+hz+'TPS.html',content)
+ const content=game.replace('<title>Reach Lab 2.9.1','<title>Reach Lab 2.9.1 · '+hz+' TPS')
+ write('ReachLab-2.9.1-'+hz+'TPS.html',content)
  if(hz===240)write('ReachLab.html',content)
 }
 write('Third-party.txt', credits)

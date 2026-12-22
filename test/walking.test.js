@@ -141,14 +141,15 @@ test('Walk from the trailer to a charger bay, change units and walk along the ba
   assert.equal(reach.stock,sim.stock)
   assert.ok(fleet.park())
   assert.ok(w.exit(reach))
-  w.yaw = -Math.PI/2
-  w.step(row[0].sim, held('KeyW'), 1.84)
-  assert.equal(w.nearest(units), row[1])
+  to(6.94,15.94)
+  to(6.94,13.81)
+  assert.equal(row[1].sim.picker,true)
+  assert.equal(w.nearest(units)?.id, row[1].id)
   for (const u of row.slice(1)) {
     assert.equal(fleet.board(u),u.sim)
     assert.ok(w.exit(u.sim, u.id))
     assert.ok(fleet.park())
-    assert.equal(w.nearest(units), u)
+    assert.equal(w.nearest(units)?.id, u.id)
   }
   // Approach the first truck's right fork at right angles.
   w.x = row[0].sim.o.x + 1.25
@@ -156,7 +157,7 @@ test('Walk from the trailer to a charger bay, change units and walk along the ba
   w.yaw = Math.PI/2
   w.step(fleet.world, held('KeyW'), 1.2)
   assert.ok(w.x > row[0].sim.o.x + .48)
-  assert.equal(w.nearest(units), null)
+  assert.equal(w.nearest(units)?.id, undefined)
 })
 
 test('Head follows the drain and trailer grades. Real trailer walls and the far perimeter block travel', () => {

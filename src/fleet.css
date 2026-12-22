@@ -73,6 +73,7 @@ body.walking:not(.clean) #fleetMap.fullPlan ~ #boardPrompt:not([hidden]) {left:c
 #roster div>span:not(:first-child){text-align:right}
 #roster div>span:nth-child(4){text-align:left;padding-left:12px}
 #unitRows>div>span:first-child b {color:var(--teal)}
+#unitRows div[data-picker]>span:first-child b {color:#bfacff}
 #unitRows div[data-dock]>span:first-child b {color:#ffc16a}
 #unitRows .driven{background:#ffffff0d}
 #unitRows .driven>span:first-child b{color:white}

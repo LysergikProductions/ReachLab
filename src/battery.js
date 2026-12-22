@@ -1,10 +1,10 @@
-// 18-cell flooded traction pack. State is owned by the Sim, including
+// 12- or 18-cell flooded traction pack. State is owned by the Sim, including
 // the single RC polarisation branch. All resistance and power limits are
 // illustrative estimates. They are not Raymond controller calibration.
 import { clamp, DT, G, specFor, payloadKg, stageHeight, railTravel } from './spec.js'
 import { drive } from './wheels.js'
 import { stoppedSpeed } from './coast.js'
-const floor = 28.8
+const cellScale = cfg => cfg?.truck === "5500" ? 2/3 : 1
 const electronics = 150,
   copper = 1250 / (7400 * 7400)
 // 36 V open-circuit reference at 10% intervals. The last measured
@@ -21,14 +21,15 @@ export function resistance(charge, health) {
 }
 export function packPreview(charge = 100, health = 100, cfg) {
   const capacity = specFor(cfg).capacityAh
-  const ocv = rested(charge)
-  return { ah: (capacity * health) / 100, ocv, loaded: ocv - 300 * resistance(charge, health) }
+  const scale=cellScale(cfg), ocv = rested(charge)*scale
+  return { ah: (capacity * health) / 100, ocv, loaded: ocv - 300 * resistance(charge, health)*scale }
 }
 export function newPack(cfg) {
   const charge = (cfg.charge = Number.isFinite(cfg.charge) ? clamp(cfg.charge, 0, 100) : 100)
   const health = (cfg.health = Number.isFinite(cfg.health) ? clamp(cfg.health, 40, 100) : 100)
   const { ah, ocv } = packPreview(charge, health, cfg)
   return {
+    cellScale:cellScale(cfg),
     charge,
     health,
     ah,
@@ -41,7 +42,7 @@ export function newPack(cfg) {
     limited: false,
     depleted: !charge,
     polarization: 0,
-    r: resistance(charge, health),
+    r: resistance(charge, health)*cellScale(cfg),
     budget: 0,
     hydraulics: 0,
     aux: 0,
@@ -64,18 +65,19 @@ export function newPack(cfg) {
 export function preparePack(s) {
   const p = s.pack
   p.limited = false
-  p.r = resistance(p.charge, p.health)
-  p.ocv = rested(p.charge)
+  const scale=p.cellScale ?? 1, floor=28.8*scale
+  p.r = resistance(p.charge, p.health)*scale
+  p.ocv = rested(p.charge)*scale
   p.budget = p.depleted || s.powerLoss ? 0 : Math.max(0, ((p.ocv - p.polarization - floor) * floor) / p.r)
 }
 function movingKg(s) {
   const truck = specFor(s.cfg)
   const rails =
     s.h - s.slack >= stageHeight(truck)
-      ? ((s.dock ? 180 + 220 / 2 : 198 + 247 / 2) * railTravel(truck)) / (truck.lift - stageHeight(truck))
+      ? ((s.picker ? 248 + 310 / 2 : s.dock ? 180 + 220 / 2 : 198 + 247 / 2) * railTravel(truck)) / (truck.lift - stageHeight(truck))
       : 0
   const payload = payloadKg(s) + (s.parkedLiftN||0) / G
-  return s.cfg.carriage + truck.forks + s.toolKg + payload + rails
+  return s.cfg.carriage + truck.forks + s.toolKg + payload + rails + (s.picker ? s.cfg.operator : 0)
 }
 export function availableLift(s, speed) {
   if (speed <= 0) return speed
@@ -105,7 +107,7 @@ export function hydraulicDraw(s) {
   // A relief valve diverts pump flow even with a stalled carriage.
   // Use the commanded metering fraction at rated load, independent of
   // the small velocity increments used to retry the lift each tick.
-  const bypass=s.liftRelief && s.liftFlow>0 ? (s.dock?.3302:.41)*s.liftDemand : 0
+  const bypass=s.liftRelief && s.liftFlow>0 ? (s.picker?.28:s.dock?.3302:.41)*s.liftDemand : 0
   const lift = Math.max(0, s.liftFlow, bypass||0)
   const work = (lift * G * movingKg(s)) / 0.78 + Math.max(0, s.stageFlow) * 4800
   const shift =
@@ -122,6 +124,8 @@ export function limitDrive(s, w) {
   const v = (Math.abs(w.tread) + 0.012) / 0.86
   // Invert the motor power approximation |F v| / efficiency + k F².
   const force = (2 * watts) / (v + Math.sqrt(v * v + 4 * copper * watts))
+  // 6.3 hp AC traction motor at its nominal shaft power. Peak launch force estimated.
+  if (s.picker) w.maxP=Math.min(w.maxP, DT*4700/Math.max(1,Math.abs(w.tread)))
   if (force * DT < w.maxP) {
     w.maxP = force * DT
     p.limited = true

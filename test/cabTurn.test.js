@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Euler, PerspectiveCamera, Vector3 as V } from 'three'
-import { CabTurn, forwardPitch, rearPitch, rearEye } from '../src/cabTurn.js'
+import { face, forkRot } from '../src/inertia.js'
+import { CabTurn, forwardPitch, rearPitch, rearEye, pickerTipPitch } from '../src/cabTurn.js'
 import { homeEye, placeInCab } from '../src/cab.js'
 import { Sim } from '../src/physics.js'
 import { View } from '../src/view.js'
@@ -251,4 +252,81 @@ test('Changing one threshold does not change the other', () => {
   assert.equal(c.directionAt(-3/3.6), 0)
   assert.equal(c.directionAt(2.2/3.6), 1)
   assert.equal(c.directionAt(-4.5/3.6), -1)
+})
+
+test('5500 End frames the case locations from either sidegate, then returns to the console',()=>{
+  const s=new Sim({spawn:'order'})
+  for(const look of [-Math.PI/2,Math.PI/2,Math.PI]){
+    const v=cab()
+    v.current=s
+    v.look=look
+    v.cabFov=77
+    v.cabTurn.flip(v)
+    v.cabTurn.advance(v,1)
+    v.camera(s)
+    close(v.look,0)
+    for(const x of [-.232,.232])for(const z of [.22,.6,.98]){
+      const p=s.world(new V(x,s.h+.327,-s.spec.head-z)).project(v.cam)
+      assert.ok(Math.abs(p.x)<.7 && Math.abs(p.y)<.69 && Math.abs(p.z)<1)
+    }
+    v.cabTurn.flip(v)
+    v.cabTurn.advance(v,1)
+    close(v.look,Math.PI)
+    close(v.tilt,-.66)
+  }
+})
+
+
+test('5500 S auto turn frames both real fork tips at every cab lens and platform height', () => {
+  const v=cab(), s=v.current=new Sim({truck:'5500',spawn:'open',mass:0})
+  assert.equal(s.picker,true)
+  for (const h of [.083,3,9.296]) for(const fov of [40,77,105]) for (const height of [600,720,768,900,1080]){
+    v.h=height
+    v.w=Math.round(height * 16/9)
+    s.h=h
+    v.cabFov=fov
+    v.cabTurn.reset(0,-1)
+    v.look=Math.PI
+    v.tilt=-.66
+    for(let i=0;i<20;i++)v.cabTurn.observe(1,s)
+    v.cabTurn.advance(v,.7)
+    close(v.look,0)
+    close(v.tilt,pickerTipPitch(fov,v.h))
+    v.camera(s)
+    for(const sign of [-1,1]){
+      const tip=s.world(new V(sign*.279,-.01,-1.067).applyQuaternion(forkRot(s)).add(face(s))).project(v.cam)
+      const bottom = v.h * (1+tip.y)/2
+      assert.ok(Math.abs(tip.x)<.7 && tip.y<-.28 && tip.y>-.59 && Math.abs(tip.z)<1,tip.toArray().join(','))
+      assert.ok(bottom > (v.h<=670?160:190),'Tip needs clearance over the instruments')
+    }
+  }
+})
+
+test('5500 uses the right thresholds for each gear, including creep and high lift', () => {
+  const c=new CabTurn(), s={picker:true,limit:3}
+  assert.equal(c.directionAt(.6,s),0)
+  assert.equal(c.directionAt(-.6,s),-1)
+  assert.equal(c.directionAt(.9,s),1)
+  assert.equal(c.directionAt(.49,s,true),1)
+  s.limit=.44704
+  assert.equal(c.directionAt(.4,s),1)
+  assert.equal(c.directionAt(-.4,s),-1)
+  assert.equal(c.directionAt(.1,s),0)
+  assert.equal(c.directionAt(.4,{picker:false},true),0)
+})
+
+test('5500 rack glance at rest rearms travel to either side and respects the cooldown',()=>{
+  const v=cab(), c=v.cabTurn, s=v.current={picker:true,limit:3,speed:0}
+  for(const sign of [1,-1]){
+    c.glance(s)
+    v.look=Math.PI/2
+    for(let i=0;i<16;++i)c.observe(sign,s)
+    assert.ok(c.advance(v,1))
+    close(v.look,sign===1?0:Math.PI)
+    for(let i=0;i<16;++i)c.observe(-sign,s)
+    assert.equal(c.advance(v,1),false)
+    for(let i=0;i<250;++i)c.observe(-sign,s)
+    assert.ok(c.advance(v,1))
+    close(v.look,sign===1?Math.PI:0)
+  }
 })

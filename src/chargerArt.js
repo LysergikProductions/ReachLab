@@ -52,7 +52,7 @@ function lettering(root) {
     // The live display and the illuminated bay signs use a separate atlas.
     rect(0,448,490,576,'#1b2831')
     text('RW',24,510,48,amber)
-    text('POWER   /   HF 36',127,507,36,white,331)
+    text('POWER  /  HF DC',127,507,36,white,331)
     rect(17,547,453,157,'#070f13')
     rect(29,558,276,135,'#1e4649')
     for (let i=0;i<3;i++) {
@@ -61,7 +61,7 @@ function lettering(root) {
       g.arc(335+47*i,625,17,0,2*pi)
       g.fill()
     }
-    text('36 V     •     CC / DC',37,770,31,white)
+    text('24 / 36 V    •    DC',37,770,31,white)
     for(let j=0;j<10;j++) for(let i=0;i<2;i++) {
       rect(29+229*i,804+j*19,204,11,'#10181f')
       rect(29+229*i,804+j*19,204,2,'#647780')
@@ -75,7 +75,7 @@ function lettering(root) {
     text('HAUTE TENSION',994,631,40,navy,355)
     text('HIGH VOLTAGE',994,699,40,navy,355)
     rect(855,784,522,240,white)
-    text('RW    /    HF 36',880,853,55,navy)
+    text('RW    /    HF DC',880,853,55,navy)
     const random=rng(77)
     for (let i=883;i<1345;i+=7+random()*6) rect(i,890,2+random()*5,91,navy)
   })
@@ -317,12 +317,12 @@ function displays(root){
       rect(1010,122,512,32,'#41545b')
       rect(1010,122,pct*5.12,32,lit)
     }else{
-      text('36 V',1100,144,114,'#d6e6e5',323)
+      text('24/36 V',1100,144,114,'#d6e6e5',323)
       bolt(ctx,1494,104,116,amber)
     }
     rect(1576,0,425,stride,'#102326')
     text(title,1595,71,68,lit,377)
-    text(unit?amps+' A   '+volts+' V':'36 V   /   DC',1595,130,52,white,375)
+    text(unit?amps+' A   '+volts+' V':'24 / 36 V DC',1595,130,52,white,375)
     text(unit?unit.id+'   '+soc+'%':'READY',1595,186,51,lit,374)
     rect(2007,0,41,stride,lit)
     ctx.restore()
