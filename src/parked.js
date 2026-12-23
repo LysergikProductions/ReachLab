@@ -453,7 +453,7 @@ export class ParkedArt {
     this.forward=new T.Vector3()
     this.cab=new T.Vector3()
   }
-  update(units,active,eye,camera=null) {
+  update(units,active,eye,camera=null,compact=false) {
     // The machine next to the walker gets the live controls and hardware.
     // Keep the current selection at the midpoint between two cabs.
     let closest=null, best=3.9
@@ -484,6 +484,10 @@ export class ParkedArt {
       if(slot.update(unit) && unit===closest)closeMoved=true
       slot.body.visible=unit!==closest
       slot.under.visible=!!unit.sim.load
+      const near = !compact || eye.distanceToSquared(unit.sim.o) < 64
+      slot.leads.root.visible = near
+      if (unit.sim.picker)
+        for (const part of slot.pickerCab.fittings) part.visible = near
     }
     for(let i=units.length;i<this.bays.length;i++)this.bays[i].node.visible=false
     const truck=this.vehicle

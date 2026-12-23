@@ -118,15 +118,22 @@ export function orderStatus(s){
 }
 // Each completed transfer changes both bodies, including their inertia,
 // support forces and relative centres. Transfer only while stationary.
-export function collectCase(s){
+export function collectCase(s,caseId){
   const status=orderStatus(s)
   if(!status?.ready)return status?.msg||'Choose Order run in setup'
   const {count,stock,target}=status, old=s.load
-  // Choose the nearer front carton on this pallet. Only the present
-  // carton and its potential supports are inputs to the placement search.
+  // A tap identifies one carton. Never substitute a different one if the
+  // operator touched another line or already moved it on a previous tap.
+  // The keyboard still selects the nearer front carton automatically.
   const units=stock.p.cases
-  let take=units[0]
-  for(const c of units)if(c.z>take.z || (c.z===take.z && Math.abs(c.x+status.travel)<Math.abs(take.x+status.travel)))take=c
+  let take
+  if(caseId!==undefined){
+    take=units.find(c=>c.id===caseId)
+    if(!take)return 'Tap '+target.sku+' at '+target.bin
+  }else{
+    take=units[0]
+    for(const c of units)if(c.z>take.z || (c.z===take.z && Math.abs(c.x+status.travel)<Math.abs(take.x+status.travel)))take=c
+  }
   const placed=placeCase(old.cases,take)
   if(!placed)return 'No supported space on this pallet'
   const p=weighCases({...old},[...old.cases,placed])

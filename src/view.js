@@ -58,7 +58,7 @@ export class View {
     fill.position.set(-5, 4, 6)
     scene.add(fill)
     this.cam = new T.PerspectiveCamera(42, 1, 0.026, 185)
-    this.depot = new Depot(scene, low)
+    this.depot = new Depot(scene, low, touch)
     this.truck = new Vehicle(scene)
     this.parked = new ParkedArt(scene,this.truck)
     this.chargers = chargerArt(scene, touch)
@@ -402,7 +402,11 @@ export class View {
   }
   resize() {
     this.dirty = true
-    updateFinish(this)
+    // A mobile address bar can resize the canvas over many frames. Only
+    // invalidate lighting programs when the graphics preset has changed.
+    const lightingChanged = !this.touch || this.lastLow !== this.low
+    this.lastLow = this.low
+    if (lightingChanged) updateFinish(this)
     this.depot.setGraphics(this.low)
     this.w = Math.max(1, this.touch ? this.el.clientWidth : innerWidth)
     const previousHeight = this.h
@@ -421,13 +425,15 @@ export class View {
     const toolbar = document.getElementById('cameras').getBoundingClientRect().bottom
     this.lcdInset = clamp(toolbar + 4 - .15 * this.h, 0, 36)
     this.dpr = Math.min(devicePixelRatio || 1, this.low ? 1 : 1.5)
-    this.ren.setPixelRatio(this.dpr * (this.low ? 0.79 : 1))
+    const scale = this.dpr * (this.low ? .79 : 1)
+    const pixels = this.touch && this.low ? Math.min(scale, Math.sqrt(900000 / (this.w * this.h))) : scale
+    this.ren.setPixelRatio(pixels)
     this.ren.setSize(this.w, this.h, false)
     this.over.width = this.w * this.dpr
     this.over.height = this.h * this.dpr
     this.g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0)
     this.ren.shadowMap.enabled = !this.low
-    this.scene.traverse((m) => {
+    if (lightingChanged) this.scene.traverse((m) => {
       if (m.material) m.material.needsUpdate = true
     })
   }
@@ -701,7 +707,7 @@ export class View {
     cam.updateMatrixWorld()
     this.depot.frameTrailers('Walk',cam.position,null)
     this.chargers.update(this.fleet)
-    this.parked.update(this.fleet.units,null,cam.position,cam)
+    this.parked.update(this.fleet.units,null,cam.position,cam,this.touch && this.low)
     const pos=this.sun.target.position
     pos.set(Math.round(cam.position.x*20)/20,1.8,Math.round(cam.position.z*20)/20)
     this.sun.position.copy(pos).add(new V(8.2,15,-4.7))
@@ -747,6 +753,11 @@ export class View {
     // Choose the active glass before painting this frame's instrument layout.
     this.monitor.place(s)
     this.truck.update(s, gauges)
+    if (this.touch) {
+      const deck = this.truck.deck
+      const grip = s.picker ? this.truck.pickerCab.control : s.dock ? deck.dockControls.control : deck.control
+      grip.compact(this.low && this.detail < 0)
+    }
     if(s.picker&&!this.pickerFinish){
       this.pickerFinish=true
       surfaceFinish(this)
@@ -772,14 +783,14 @@ export class View {
     this.camera(s)
     if (this.fleet) {
       this.chargers.update(this.fleet)
-      this.parked.update(this.fleet.units,this.fleet.active,this.cam.position)
+      this.parked.update(this.fleet.units,this.fleet.active,this.cam.position,null,this.touch && this.low)
     }
     if (!s.picker && this.mode === 'Cab' && !document.getElementById('fovPanel').hidden) this.sight.status(this)
     const pos = this.sun.target.position
     pos.set(Math.round(s.o.x * 20) / 20, 1.8, Math.round((s.o.z - 1) * 20) / 20)
     this.sun.position.copy(pos).add(new V(8.2, 15, -4.7))
     if (!s.picker) {
-      this.depot.visibility(null)
+      if (!this.touch || !this.low) this.depot.visibility(null)
       this.monitor.draw(s, true)
     }
     if(this.detail>=0 && this.mode==='Orbit') return drawDetail(this,s)

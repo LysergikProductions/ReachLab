@@ -1,11 +1,16 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Box3, Group, Quaternion, Vector3 as V } from 'three'
+import { Box3, BoxGeometry, Group, InstancedMesh, Matrix4, MeshBasicMaterial, PerspectiveCamera, Quaternion, Vector3 as V } from 'three'
 import { Depot } from '../src/depot.js'
 import { Vehicle } from '../src/truck.js'
 import { ParkedArt } from '../src/parked.js'
 import { Sim } from '../src/physics.js'
-import { caseStock, orderLines } from '../src/picker.js'
+import { caseStock, collectCase, orderLines, orderStatus, pickerSwitch } from '../src/picker.js'
+import { rackCaseAt } from '../src/caseTap.js'
+import { View } from '../src/view.js'
+import { homeEye } from '../src/cab.js'
+import { CabTurn } from '../src/cabTurn.js'
+import { TPS } from '../src/spec.js'
 import { placeCase } from '../src/casePacking.js'
 import { weighCases } from '../src/caseMass.js'
 import { palletBox } from '../src/geometry.js'
@@ -24,16 +29,21 @@ function canvas(t) {
   }}
 }
 
-test('Each order deck retains one stock slot across transfers, in-place slip, drop and pickup',t=>{
-  canvas(t)
-  const s=new Sim({spawn:'order'})
+function stockScene(s) {
   // Exercise the production stock/detail path without building walls or scenery.
   const scene=new Group(), stockRoot=new Group(), empty={update(){}}
   scene.add(stockRoot)
   const depot=Object.assign(Object.create(Depot.prototype),{
-    scene,stockRoot,trailers:[],pushArt:empty,docks:empty,slope:s.cfg.slope
+    scene,stockRoot,wall:new Group(),trailers:[],pushArt:empty,docks:empty,slope:s.cfg.slope
   })
   depot.update(s)
+  return {scene,depot}
+}
+
+test('Each order deck retains one stock slot across transfers, in-place slip, drop and pickup',t=>{
+  canvas(t)
+  const s=new Sim({spawn:'order'})
+  const {depot}=stockScene(s)
   const items=depot.items
   assert.equal(items.length,s.stock.length+1)
   const order=items.find(i=>i.uid===s.load.uid), source=items.find(i=>i.uid===orderLines[0].uid)
@@ -92,6 +102,73 @@ test('Each order deck retains one stock slot across transfers, in-place slip, dr
   other.spills.length=0
   depot.update(other)
   assert.equal(free.parent,null)
+})
+
+test('A tap selects the rendered rack carton through the open gate, respecting occlusion and order rules', t=>{
+  canvas(t)
+  const s=new Sim({spawn:'order'})
+  const run=(seconds,input={})=>{
+    for(let i=0;i<Math.round(seconds*TPS);i++)s.step(input)
+  }
+  run(.1)
+  run(1.62,{lift:1})
+  run(.4)
+  const [left,right,,back]=orderStatus(s).stock.p.cases
+  assert.match(collectCase(s,right.id),/Raise gates/)
+  pickerSwitch(s,'gate')
+  run(.5)
+  assert.ok(orderStatus(s).ready)
+  assert.match(collectCase(s,caseStock(orderLines[1])[0].id),/Tap Cobalt/)
+  assert.equal(s.load.cases.length,0)
+
+  const {scene,depot}=stockScene(s)
+  new Vehicle(scene).update(s)
+  scene.updateMatrixWorld()
+  const {node}=depot.caseDecks.find(item=>item.uid===orderLines[0].uid)
+  const cam=new PerspectiveCamera()
+  for(const [w,h] of [[844,343],[390,480]]){
+    const rect={left:23,top:77,width:w,height:h}
+    const el={getBoundingClientRect:()=>rect}
+    const view=Object.assign(Object.create(View.prototype),{
+      cam,el,depot,scene,w,h,current:s,mode:'Cab',detail:-1,zoom:1,
+      cabFov:85,eye:homeEye(),tilt:0,look:Math.PI
+    })
+    const turn=new CabTurn('5500')
+    turn.throughGate(view)
+    turn.advance(view,1)
+    view.camera(s)
+    const position=c=>node.cases.byId.get(c.id).getWorldPosition(new V())
+    const tap=c=>{
+      const [x,y]=view.project(position(c))
+      return rackCaseAt(view,x+rect.left,y+rect.top)
+    }
+    assert.equal(tap(left),left.id)
+    assert.equal(tap(right),right.id)
+    assert.equal(tap(back),right.id)
+    assert.equal(rackCaseAt(view,rect.left-1,rect.top),null)
+    assert.equal(rackCaseAt(view,rect.left+5,rect.top+5),null)
+
+    // Racks are drawn in instanced batches. Hidden geometry must not
+    // intercept a tap, even if its last world transform still occludes it.
+    const beam=new InstancedMesh(new BoxGeometry(.08,.08,.08),new MeshBasicMaterial(),1)
+    beam.setMatrixAt(0,new Matrix4().setPosition(cam.position.clone().lerp(position(right),.5)))
+    scene.add(beam)
+    assert.equal(tap(right),null)
+    beam.visible=false
+    assert.equal(tap(right),right.id)
+    if(w<h){
+      assert.match(collectCase(s,tap(right)),/Cobalt/)
+      assert.match(collectCase(s,tap(right)),/Tap Cobalt/)
+      assert.deepEqual(s.load.cases.map(c=>c.id),[right.id])
+      depot.update(s)
+      scene.updateMatrixWorld()
+      assert.equal(tap(back),back.id)
+      assert.match(collectCase(s,tap(back)),/Cobalt/)
+      assert.deepEqual(s.load.cases.map(c=>c.id),[right.id,back.id])
+      assert.equal(s.load.mass,29+2*right.kg)
+      assert.equal(orderStatus(s).target.source,1)
+    }
+  }
 })
 
 test('A packed order stays on the actual flexed fork deck across active and parked trucks',t=>{

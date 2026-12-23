@@ -1,10 +1,18 @@
-# ReachLab 2.9.9
+# ReachLab 3.0.0
 
 Pick a mixed order from a warehouse rack with the ReachWorks 5500. Unload trailers with the 4250 Dockstocker or put freight away with the 7500 single reach. All three trucks share one warehouse, and the physics, instruments, audio and 3D models run offline.
 
-[Play ReachLab](https://lysergikproductions.com/reachlab/) · [English](https://lysergikproductions.com/) · [Français](https://lysergikproductions.com/fr/) · [Standalone simulator](ReachLab.html)
+[Play ReachLab](https://lysergikproductions.com/reachlab/) · [Play on mobile](https://lysergikproductions.com/reachlab/#touch) · [English](https://lysergikproductions.com/) · [Français](https://lysergikproductions.com/fr/) · [Standalone simulator](ReachLab.html)
 
 [![A 7500 working the pushback lane over the open trailer at Dock 09](screenshots/dock-09.jpg)](https://lysergikproductions.com/reachlab/)
+
+## New in 3.0
+
+**4250 Dockstocker** — Half throttle asks for 6.44 km/h with the forks low. In a turn with an 8 km/h limit, the target stays at 6.44. In a tighter turn with a 5 km/h limit it becomes 5.00. Reducing the lever from full to half in that tight turn leaves the target at 5.00.
+
+**Phones and tablets** — Turn the wheel with one thumb and drag up or down on the right with the other. Lift your thumb to coast. On the 5500, open the gates and tap the actual cartons to pick them.
+
+[Touch controls](#play-on-a-phone-or-tablet) · [Speed and rendering checks](verification/release-3.0.0.md)
 
 ## Standalone models
 
@@ -27,7 +35,7 @@ On all three trucks, ease off the lever to coast down to the new speed. You can 
 
 The 5500 cab starts 90 mm to the right with an 85° field of view. Default turn speeds are 0.3 km/h towards the tractor and 1.5 km/h towards the forks. The 7500 and 4250 keep their existing defaults. Each truck saves its own view and turn settings.
 
-**Open the gates with Q** at rest alongside a rack. The [cab turns towards the nearer shelf](screenshots/first-case.jpg). At each stop, press E twice or tap Pick twice. The picker takes [one carton at a time](screenshots/load.jpg) and [stacks it](screenshots/mixed-stack.jpg) using only the space and support already available. A hard jolt can spill cartons. If the count drops, the pick list directs you to a replacement.
+**Open the gates with Q** at rest alongside a rack. The [cab turns towards the nearer shelf](screenshots/first-case.jpg). At each stop, press E twice or tap two cartons. The picker takes [one carton at a time](screenshots/load.jpg) and [stacks it](screenshots/mixed-stack.jpg) using only the space and support already available. A hard jolt can spill cartons. If the count drops, the pick list directs you to a replacement.
 
 | Carriage stress | Wheel slip | Mass distribution | Battery voltage |
 | --- | --- | --- | --- |
@@ -59,11 +67,12 @@ With the pallet resting on the floor, **W** can [drag the pallet](screenshots/dr
 
 ## Play on a phone or tablet
 
-The touch layout introduced in **2.9.3** uses the same HTML as desktop. Open it in a browser with JavaScript and WebGL 2. A file preview may show only the opening screen. Landscape gives you a wider view of the warehouse. Portrait keeps the controls below the scene.
+Choose **Play on mobile** on the [English homepage](https://lysergikproductions.com/) or **Jouer sur mobile** on the [French homepage](https://lysergikproductions.com/fr/). The regular Play link also detects phones and tablets. Open the game in a browser with WebGL 2. Landscape gives you a wider view of the warehouse. Portrait keeps the wheel and buttons below the scene.
 
-Hold **Truck** or **Forks** to lead with that end of the truck. Use the left arrows to steer while travelling. Tap the steering angle to centre the wheels. **Fine** toggles slower inputs. Hold **Brake** to stop. Drag the scene to look around and pinch to zoom. Tap the truck number for Setup or the speed readout for Instruments.
-
-For your first pick, tap **Wire**, hold **Raise** until the prompt changes, then release. Once stopped, tap **Open gates**, **Pick** twice and **Close gates**. The next prompt gives you a direction and distance. [See all touch controls](features.md#touch-controls).
+- **Steer** by dragging the wheel in circles. Tap **Centre** to straighten. The yellow dot shows the axle angle.
+- **Drive** by dragging vertically on the rightmost 40% of the scene or on the marked travel control. The place where you first touch is neutral. Travel increases with distance. Release to coast or cross neutral to plug. Drag farther in the opposite direction for stronger plugging. Hold **Brake** to stop.
+- **Look around** by dragging the middle of the scene. Pinch to zoom. Tap the truck number for Setup or the speed readout for Instruments. **Menu → Use buttons** restores the steering arrows and travel buttons.
+- **Pick an order** on the 5500. Tap **Wire**, hold **Raise** until the prompt changes, then release. At rest, tap **Open gates**, tap two visible Cobalt cartons at the requested bin, then tap **Close gates**. Each tap moves one carton. [See all touch controls](features.md#touch-controls).
 
 [5500 order picking](screenshots/pick.png) · [5500 portrait controls](screenshots/portrait-5500.png) · [7500 controls](screenshots/drive-7500.png) · [4250 controls](screenshots/drive-4250.png)
 

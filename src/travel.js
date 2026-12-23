@@ -1,5 +1,5 @@
 import { clamp, DT, travelSign } from './spec.js'
-import { fineSpeed } from './coast.js'
+import { travelDemand } from './coast.js'
 import { $, toast } from './hud.js'
 
 // One physical command for keyboard, mouse or calibrated USB controls.
@@ -233,14 +233,13 @@ export class Travel extends Lever {
     const c = this.command
     const h = c === 0 ? 0 : this.pos
     const percent = 50 - 50 * h
-    const limit =
-      this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') ? Math.min(fineSpeed, s.limit) : s.limit
+    const fine = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight')
     $('stick').style.setProperty('--accent', c < 0 ? '#ffd084' : c > 0 ? '#71f6e1' : '#eef5fb')
     $('grip').style.top = percent + '%'
     $('stroke').style.top = Math.min(percent, 50) + '%'
     $('stroke').style.height = Math.abs(percent - 50) + '%'
-    const pct = Math.round(Math.abs(h) * 100)
+    const pct = Math.round(Math.abs(c) * 100)
     $('request').textContent = c === 0 ? 'N' : (c > 0 ? 'F ' : 'R ') + pct + '%'
-    $('setSpeed').textContent = (Math.abs(c) * limit * 3.6).toFixed(2)
+    $('setSpeed').textContent = (Math.abs(travelDemand(s, c, fine)) * 3.6).toFixed(2)
   }
 }

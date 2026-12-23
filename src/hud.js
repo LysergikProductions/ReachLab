@@ -428,7 +428,7 @@ function mastGauge(s) {
   show('liftLabel', active ? (s.mastDir > 0 ? 'Mast ↑' : 'Mast ↓') : 'Lift')
 }
 let lastSparkRow
-export function hud(s, history, preview, warning, trailStart, gauges = s) {
+export function hud(s, history, preview, warning, trailStart, gauges = s, showGraphs = true) {
   const alert = $('warnings').checked ? warning : null
   forecastHud(s, preview, alert)
   drawTiller(s)
@@ -576,6 +576,9 @@ export function hud(s, history, preview, warning, trailStart, gauges = s) {
   show('hint', message)
   $('recover').classList.toggle('suggest', jam)
 
+  // In the touch layout the plots live in a closed dialog. Compute them
+  // from the current state on entry, without redrawing hidden canvases.
+  if (!showGraphs) return
   if (!$('readingsTable').hidden) {
     const pair = (i, j) => fixed(s.wheels[i].normal / 1000) + ' / ' + fixed(s.wheels[j].normal / 1000) + ' kN'
     const displayed = s.displayMass || s.mass

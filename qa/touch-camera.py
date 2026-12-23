@@ -101,7 +101,10 @@ with sync_playwright() as pw:
     tick(.1)
     assert el('#config').is_hidden() and el('#touchModel').inner_text() == '5500'
     assert el('#autoLookQuick').is_checked() and el('#touchReverse').inner_text() == 'Forks'
-    hold('#touchRight [data-hold="KeyS"]', .5, .5, .5, .5)
+    touch('touchStart',(594,165))
+    touch('touchMove',(594,247))
+    for _ in range(4): tick(.5)
+    touch('touchEnd')
     assert el('#touchGear').inner_text() == 'R'
     if os.getenv('PREVIEWS'):
         out = Path(os.environ['PREVIEWS'])

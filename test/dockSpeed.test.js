@@ -130,6 +130,59 @@ test('4250 • full throttle follows the ground-speed cap even when the inside f
   }
 })
 
+test('4250 • partial travel uses the straight-line range throughout both cap ramps and unwind',()=>{
+  for (const sign of [-1,1]) {
+    const s=dock()
+    s.handle=sign*.5
+    for (const angle of [11,37.5,18,0]) {
+      s.steer=sign*angle*DEG
+      for(let i=0;i<TPS*rampSeconds;++i) {
+        s.limit=stepTurnLimit(s)
+        near(s.travelTarget({drive:sign*.5},false)*3.6,sign*Math.min(max*.5,s.limit*3.6))
+        near(s.travelTarget({drive:sign*.25},false)*3.6,sign*max*.25)
+        near(s.travelTarget({drive:sign*.5,fine:true},false),sign*.275)
+      }
+    }
+  }
+})
+
+test('4250 • half throttle holds 5 km/h at lock, lower demand coasts and half plug stays proportional',()=>{
+  for(const sign of [-1,1]) {
+    const s=dock({coast:'medium'})
+    s.steer=sign*87*DEG
+    run(s,TPS*rampSeconds+30)
+    run(s,TPS*3,{drive:sign})
+    const full=branch(s)
+    run(full,TPS,{drive:sign})
+    run(s,TPS,{drive:sign*.5})
+    near(s.groundSpeed*3.6,5,.13)
+    near(s.groundSpeed,full.groundSpeed)
+    const plug=branch(s)
+    plug.step({drive:-sign*.5})
+    for(const w of plug.wheels.filter(w=>w.powered)) {
+      assert.equal(w.brakeMode,'plug')
+      near(w.maxP*TPS,(3000+(10300-3000)*.5)/2)
+    }
+    const neutral=branch(s)
+    neutral.step()
+    s.step({drive:sign*.25})
+    for(const w of s.wheels.filter(w=>w.powered)) assert.equal(w.brakeMode,'coast')
+    near(s.groundSpeed,neutral.groundSpeed)
+    run(s,3*TPS,{drive:sign*.25})
+    near(s.groundSpeed*3.6,max*.25,.13)
+  }
+})
+
+test('4250 • height and steering cap the same half-throttle request',()=>{
+  for (const [height,angle,kmh] of [[.17,11,max*.5],[1,11,5.6],[1,38,5],[3,38,2.9]]) {
+    const s=dock({height})
+    s.steer=angle*DEG
+    run(s,TPS*rampSeconds+30)
+    run(s,3*TPS,{drive:.5})
+    near(s.groundSpeed*3.6,kmh,.13)
+  }
+})
+
 test('4250 • configured caps combine with lift limits, fine control and the ungoverned test mode',()=>{
   for (const [height,angle,target] of [[.2,15,max],[.2,20,6.3],[.2,45,6.3],[.2,55,3.4],[1,20,5.6],[1,56,3.4],[3,56,2.9]]) {
     const s=dock({height,turnAngle1:20,turnSpeed1:6.3,turnAngle2:55,turnSpeed2:3.4})

@@ -34,7 +34,7 @@ import { resetMast, stepSway, stageSpeed, finishStage, mastExtension } from './m
 import { resetHoist, metered, resistTilt, seatGoal, guideRows, slide, settleGuide } from './hoist.js'
 import { free, stable, supports, results, tryStick, carried } from './bearing.js'
 import { ForkFlex, drop, pocketBase, bladeEnd, plasticDrop } from './flex.js'
-import { CoastMeter, coastForces, fineSpeed, returnRate, validCoast, stoppedSpeed } from './coast.js'
+import { CoastMeter, coastForces, fineSpeed, returnRate, validCoast, stoppedSpeed, travelDemand } from './coast.js'
 import { clearPose, remember } from './recovery.js'
 import { buildWheels, swivel, dockDriveAngle, spinSpeed, finishWheel, setDriveBrake } from './wheels.js'
 import { Vector3 as V, Quaternion, Matrix3, Euler } from 'three'
@@ -801,8 +801,8 @@ export class Sim {
     const moving = sign * this.speed > 0 && this.groundSpeed > stoppedSpeed
     const attained = moving ? this.groundSpeed : 0
     const pickup = moving ? attained + handleRate * cap * DT : 0
-    const request = sign ? sign * Math.min(Math.abs(u.drive) * cap,
-      Math.max(sign * this.handle * cap, pickup)) : 0
+    const request = sign ? sign * Math.min(Math.abs(travelDemand(this, u.drive, u.fine)),
+      Math.max(sign * travelDemand(this, this.handle, u.fine), pickup)) : 0
     // Coasting, stopping, and plugging retain the normal torque paths.
     // A reversal must not store up a full launch while still plugging.
     if (!governed || !sign || u.brake || this.tip || sign * request <= 0 ||

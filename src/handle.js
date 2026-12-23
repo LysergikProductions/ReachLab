@@ -87,7 +87,7 @@ function installControls(root) {
     }
     controls.push(parts)
   }
-  return controls
+  return { controls, lod }
 }
 
 // Pictograms on the wall behind the travel pin, redrawn for this console.
@@ -396,7 +396,7 @@ function consoleMoulding(root) {
 // frames and switch strokes. Only the mounting hardware and input response
 // of the truck differ. Joint transforms are independent across vehicles.
 export function installGrip(root) {
-  const levels = installControls(root)
+  const {controls: levels, lod} = installControls(root)
   const [mount,travel,lift,hat,extend,retract,horn] = levels[0]
   const axis = new T.Vector3()
   function update(s, pressed = false) {
@@ -417,7 +417,13 @@ export function installGrip(root) {
       signal.position.y = pressed ? -.003 : 0
     }
   }
-  return {root,levels,mount,travel,lift,hat,extend,retract,horn,update}
+  // At phone resolution, reserve the full 219k-triangle mesh for the
+  // inspector or an extreme close-up. All three rigs share switch travel.
+  function compact(on) {
+    lod.levels[1].distance = on ? .24 : .69
+    lod.levels[2].distance = on ? .5 : 1.85
+  }
+  return {root,levels,mount,travel,lift,hat,extend,retract,horn,update,compact}
 }
 
 export function makeHandle(parent) {

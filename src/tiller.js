@@ -64,7 +64,7 @@ function dockCrank(g, knob, ellipse, shaded) {
 let last = ''
 export function drawTiller(s) {
   const el = document.getElementById('disc')
-  if (el.hidden || !document.body.classList.contains('cabview')) return
+  if (el.hidden || (!document.body.classList.contains('cabview') && !document.body.classList.contains('rlTouch'))) return
   const dock = s.cfg.truck === '4250'
   const picker = s.cfg.truck === '5500'
   const key = [s.cfg.truck, s.steer, s.discAngle, s.cfg.assist].join('/')
@@ -239,7 +239,7 @@ export function wireDisc(allowed, takeOver) {
   el.addEventListener('lostpointercapture', (e) => {
     if (id === e.pointerId) id = null
   })
-  el.addEventListener('pointercancel', cancel)
+  el.addEventListener('pointercancel', e => { if (id === e.pointerId) cancel() })
   return {
     cancel,
     get held() {

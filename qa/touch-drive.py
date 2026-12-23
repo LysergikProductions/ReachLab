@@ -62,6 +62,17 @@ with sync_playwright() as pw:
         contact('Cancel' if cancel else 'End')
         tick(.39)
         assert page.locator('#touchHud .pressed').count()==0
+    def fingers(event,*points):
+        data=[dict(id=i+1,x=x,y=y) for i,(x,y) in enumerate(points)]
+        cdp.send('Input.dispatchTouchEvent',dict(type='touch'+event,touchPoints=data))
+        if event in ('Cancel','End'):
+            page.wait_for_function("!document.querySelector('#travelRail.driving')",polling=20,timeout=5000)
+    def lever_at(percent):
+        # The compositor may coalesce consecutive motion events until
+        # the next display refresh. Advance the manual solver only after
+        # the new lever position has reached the pointer handler.
+        page.wait_for_function("p=>document.querySelector('#leverThumb').textContent===p",
+                               arg=str(percent)+'%',polling=15,timeout=5000)
     def check_buttons(selector):
         failed = page.locator(selector+' button').evaluate_all("""bs=>bs.filter(b=>{
             const r=b.getBoundingClientRect()
@@ -95,6 +106,7 @@ with sync_playwright() as pw:
     tick()
     assert page.locator('body.rlTouch').count() and txt('touchModel')=='5500'
     assert txt('clockButton')=='120 TPS'
+    assert page.locator('#disc').is_visible() and page.locator('#travelRail').is_visible()
     tap('#touchWire')
     assert txt('touchWire')=='Align',txt('touchWire')
     tick(1.2)
@@ -131,16 +143,32 @@ with sync_playwright() as pw:
     assert page.locator('#touchPick').is_enabled(),txt('touchCue')
     tick(.42)
     assert page.locator('#touchGates').is_visible() and txt('touchGates')=='Gates open'
-    assert txt('touchCue')=='Tap Pick twice',txt('touchCue')
+    assert txt('touchCue')=='Tap 2 boxes',txt('touchCue')
+    assert txt('leverThumb')=='Locked'
     capture('pick')
-    tap('#touchPick')
-    assert txt('pickCount')=='1 / 12' and txt('touchCue')=='Tap Pick'
-    tap('#touchPick')
+    # Aim at the two visible front faces. The right-hand one overlaps the
+    # joystick zone. An empty tap and a cancelled contact cannot take a box.
+    r=page.locator('#scene').bounding_box()
+    def carton(x,y):
+        return r['x']+r['width']*x,r['y']+r['height']*y
+    page.touchscreen.tap(*carton(.08,.55))
+    fingers('Start',carton(.76,.52))
+    fingers('Cancel')
+    tick()
+    assert txt('pickCount')=='0 / 12'
+    page.touchscreen.tap(*carton(.76,.52))
+    tick()
+    assert txt('pickCount')=='1 / 12' and txt('touchCue')=='Tap 1 box',txt('toast')
+    page.touchscreen.tap(*carton(.48,.49))
+    tick()
     assert txt('pickCount')=='2 / 12'
     tap('#touchGate')
     tick(.43)
     assert page.locator('#touchGates').is_hidden()
     hold(2.6,'ArrowDown')
+    tap('#touchMore')
+    tap('#touchLayout')
+    assert page.locator('#disc').is_hidden() and page.locator('#touchPick').is_visible()
     contact('Start','KeyW')
     tick(.68)
     assert txt('touchGear')=='F' and float(txt('touchSpeed'))>.4
@@ -157,11 +185,62 @@ with sync_playwright() as pw:
     assert page.locator('#touchRelease').get_attribute('aria-pressed')=='false'
     assert txt('pickLock')=='Ready'
     print('Order workflow passed',flush=True)
+    tap('#touchMore')
+    tap('#touchLayout')
     for model in ('5500','7500','4250'):
         select(model)
         rotate(320,568)
+        rotate(568,320)
         rotate(667,375)
         rotate(844,390)
+        wheel=page.locator('#disc').bounding_box()
+        assert wheel and txt('leverThumb')=='Drag'
+        def rim(x,y):
+            return (wheel['x']+wheel['width']*x,wheel['y']+wheel['height']*y)
+        # Steer and operate the analogue handle with separate thumbs.
+        # Begin in the unobstructed scene, well outside the visible rail.
+        fingers('Start',(596,214),rim(.5,.20))
+        fingers('Move',(596,175),rim(.81,.51))
+        lever_at(50)
+        tick(.44)
+        assert txt('leverThumb')=='50%' and txt('touchAngle')!='0°',(txt('leverThumb'),txt('touchAngle'))
+        assert txt('touchGear')=='F' and float(txt('touchSpeed'))>0
+        capture('wheel-'+model)
+        fingers('Move',(596,314),rim(.81,.51))
+        lever_at(100)
+        tick(.05)
+        assert txt('dirtext')=='Plugging',txt('dirtext')
+        fingers('Cancel')
+        tick(.04)
+        assert txt('leverThumb')=='Drag' and txt('dirtext')=='Coasting',txt('dirtext')
+        hold(1.5,'Space')
+        tap('#touchCentre')
+        tick(1.3)
+        assert txt('touchAngle')=='0°'
+        r=point('#travelRail')
+        fingers('Start',(r['x'],r['y']))
+        fingers('Move',(r['x'],r['y']+83))
+        lever_at(100)
+        tick(.4)
+        assert txt('touchGear')=='R' and txt('leverThumb')=='100%'
+        fingers('End')
+        tick(.04)
+        assert txt('leverThumb')=='Drag' and txt('dirtext')=='Coasting'
+        hold(1.5,'Space')
+        # Braking with the other thumb must disarm a held joystick.
+        fingers('Start',(596,214))
+        fingers('Move',(596,120))
+        lever_at(100)
+        brake=point('#touchBrake')
+        fingers('Start',(596,120),(brake['x'],brake['y']))
+        tick(.12)
+        assert txt('leverThumb')=='Locked'
+        fingers('End')
+        tick(.2)
+        assert txt('leverThumb')=='Drag' and float(txt('touchSpeed'))<.2
+        print(model,'wheel, simultaneous 50% travel, plug, cancel, reverse and release passed',flush=True)
+        tap('#touchMore')
+        tap('#touchLayout')
         contact('Start','KeyW')
         tick(1.15)
         contact('End')
@@ -205,6 +284,8 @@ with sync_playwright() as pw:
         assert page.locator('body.paused').count()
         tap('#touchPause')
         assert not page.locator('body.paused').count()
+        tap('#touchMore')
+        tap('#touchLayout')
         capture('portrait-'+model)
     assert not remote and not errors,(remote,errors)
     print('Touch driving, order picking, cancellation, rotation and hydraulics passed offline.')

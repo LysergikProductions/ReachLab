@@ -149,7 +149,10 @@ test('4250 · reapplying travel at lock uses the pivot path while one motor spin
     const s = new Sim({truck:'4250',spawn:'open',mass:0,coast:'long',assist:false})
     s.steer = 87*Math.PI/180
     for(let i=0;i<2*TPS;i++) s.step()
-    for(let i=0;i<2*TPS;i++) s.step({drive:sign*.4})
+    // Start at the same 2 km/h even though the 5 km/h cap no longer
+    // rescales the travel lever. At lock the pivot moves mostly sideways.
+    const drive = sign * (2 / 3.6) / s.spec.travelMax
+    for(let i=0;i<2*TPS;i++) s.step({drive})
     for(let i=0;i<TPS/3;i++) s.step()
     const v = s.groundSpeed
     assert.ok(Math.abs(s.speed)<.025 && v>.3)

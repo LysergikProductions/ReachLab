@@ -216,6 +216,7 @@ function start(conf, camera = cams[0]) {
   disc?.cancel()
   walker=view.walker=null
   wayfinding.mode(false)
+  const wasWalking = document.body.classList.contains('walking')
   document.body.classList.remove('walking')
   cfg = runConfig = {...conf}
   sim = new Sim(cfg)
@@ -226,7 +227,7 @@ function start(conf, camera = cams[0]) {
   refreshModel()
   gauges.reset(sim)
   applyReadouts()
-  if (!!conf.low !== view.low) {
+  if (!!conf.low !== view.low || (touch && wasWalking)) {
     view.low = !!conf.low
     view.resize()
   }
@@ -311,6 +312,7 @@ function changeCab(){
     toast(unit.id+' · '+sim.spec.name+' · '+Math.round(sim.pack.charge)+'% charge · '+sim.pack.health+'% health')
   }
   bank=previous=0
+  if (touch) view.resize()
   view.dirty=true
   lastVisual=''
 }
@@ -466,7 +468,7 @@ function controls() {
   const requestTilt = manualLevel ? levelTilt(sim) : tilt
   if (!requestTilt) manualLevel = false
   return steeringKeys.sample({
-    ...travelInput(sim,k('KeyW') - k('KeyS'),travel,h),
+    ...travelInput(sim,k('KeyW') - k('KeyS'),touchControls?.lever.on ? touchControls.lever : travel,h),
     usb:!!h,
     mouse: travel.on,
     steer: h?.steer,
@@ -655,7 +657,7 @@ function draw() {
     $('forecast').classList.toggle('computing', pending)
   const warning = assess(sim, preview)
   alertRed = warning.level === 'red' && $('warnings').checked
-  hud(sim, history, preview, warning, trailStart, gauges)
+  hud(sim, history, preview, warning, trailStart, gauges, !touch || $('touchMenu').open)
   const blades = view.mode === 'Blades'
   if (blades) {
     const inspected = sim.load || sim.focusBox
@@ -704,7 +706,7 @@ function error(e) {
     (window.self !== window.top ? 'Download the HTML and open it directly in Chrome or Edge. ' : '') +
     (graphics
       ? 'This simulator needs WebGL 2. Check graphics acceleration and restart the browser.'
-      : 'If this repeats, share this message with the simulator version (2.9.9).')
+      : 'If this repeats, share this message with the simulator version (3.0.0).')
   $('error').hidden = false
 }
 function frame(now) {
@@ -817,6 +819,22 @@ function benchmarkAPI(){
     },
   }
 }
+function pickerAction(action, caseId){
+  if(!sim?.picker||walker||modal())return
+  if(['rack','opposite','console'].includes(action)){
+    if(view.mode!=='Cab')chooseCam('Cab')
+    view.pickerGlance(action)
+    return
+  }
+  if(paused)return toast('Press P to resume first')
+  if(action==='collect'||action==='gate')reachButtons.pulse(sim,action==='collect'?1:-1)
+  const result=action==='wire'?toggleGuidance(sim):action==='collect'?collectCase(sim, caseId):pickerSwitch(sim,action)
+  if(action==='gate' || action==='tether')touchControls?.cancelTravel()
+  if(action==='gate' && sim.gateOpen)view.cabTurn.throughGate(view)
+  if(result)toast(result)
+  view.dirty=true
+  resetForecast()
+}
 function wire() {
   icons()
   wireWalking()
@@ -907,7 +925,7 @@ function wire() {
     },
   )
   disc = wireDisc(
-    () => !walker && !modal() && !paused && view.mode === 'Cab',
+    () => !walker && !modal() && !paused && (touch || view.mode === 'Cab'),
     () => {
       if (scripted) {
         scripted = false
@@ -919,6 +937,7 @@ function wire() {
     takeover:()=>{scripted=false},horn:on=>audio.usbHorn(on)})
   comparison=wireComparison(benchmarkAPI())
   $('discToggle').onclick = () => {
+    if (touchControls) return touchControls.toggleLayout()
     disc.cancel()
     $('disc').hidden = !$('disc').hidden
     $('discToggle').classList.toggle('on', !$('disc').hidden)
@@ -1004,6 +1023,7 @@ function wire() {
     $('map').hidden = enabled
     $('readingsTable').hidden = !enabled
     $('balance').classList.toggle('tableMode', enabled)
+    if (touch && $('touchMenu').open) hud(sim,history,preview,assess(sim,preview),trailStart,gauges)
     $('numbers').title = enabled ? 'Show wheel diagram (I)' : 'Detailed measurements (I)'
   }
   $('download').onclick = $('downloadEnd').onclick = () => save(history, cfg)
@@ -1044,21 +1064,6 @@ function wire() {
   document.addEventListener('click', (e) => {
     if (e.target.closest('button') && !modal()) document.activeElement?.blur()
   })
-  function pickerAction(action){
-    if(!sim?.picker||walker||modal())return
-    if(['rack','opposite','console'].includes(action)){
-      if(view.mode!=='Cab')chooseCam('Cab')
-      view.pickerGlance(action)
-      return
-    }
-    if(paused)return toast('Press P to resume first')
-    if(action==='collect'||action==='gate')reachButtons.pulse(sim,action==='collect'?1:-1)
-    const result=action==='wire'?toggleGuidance(sim):action==='collect'?collectCase(sim):pickerSwitch(sim,action)
-    if(action==='gate' && sim.gateOpen)view.cabTurn.throughGate(view)
-    if(result)toast(result)
-    view.dirty=true
-    resetForecast()
-  }
   for(const el of document.querySelectorAll('[data-picker]:not([data-picker=release])'))el.onclick=()=>pickerAction(el.dataset.picker)
   const pedal = $('pickLock').closest('button')
   pedal.style.touchAction = 'none'
@@ -1159,6 +1164,7 @@ function wire() {
     }
     if (k === 'Space') {
       // A brief tap can arrive entirely between two rendered frames.
+      touchControls?.cancelTravel()
       brakePending = !paused
       travel.tare(travel.y)
       travel.draw(sim)
@@ -1270,6 +1276,12 @@ setTimeout(() => {
     if (touch) touchControls = wireTouch({
       view, inspector, gauges:()=>gauges, icon:ico, release:releaseControls,
       pedal:down=>holdPedal('touch',down),
+      pick:id=>pickerAction('collect',id),
+      showGraphs:()=>hud(sim,history,preview,assess(sim,preview),trailStart,gauges),
+      cancelWheel:()=>disc.cancel(),
+      takeTravel:()=>{ if (scripted) { scripted=false; toast('Manual control') } },
+      canDrive:()=>!walker && !sim.tip && !usb.input && !travel.on && !keys.has('Space') &&
+        !(sim.picker && (sim.gateOpen || sim.gateFraction || !sim.tethered)),
       blocked:()=>paused || modal() || comparison.active,
       state:()=>({sim, walker, paused})
     })

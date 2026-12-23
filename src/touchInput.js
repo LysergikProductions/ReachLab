@@ -48,3 +48,29 @@ export class TouchHolds {
     for (const id of this.pointers.keys()) this.release(id)
   }
 }
+
+// One contact owns the spring-return travel axis. Neutral stays at the
+// initial touch even when a thumb runs past full travel or leaves the pad.
+export class TouchLever {
+  constructor() { this.clear() }
+  clear() {
+    this.id = null
+    this.pos = this.command = 0
+  }
+  get on() { return this.id !== null }
+  grab(id, y, shortSide) {
+    if (this.on) return
+    this.id = id
+    this.neutral = y
+    this.range = Math.max(52, Math.min(92, shortSide * .17))
+  }
+  move(id, y) {
+    if (id !== this.id) return
+    const dy = this.neutral - y
+    const amount = Math.min(1, Math.max(0, (Math.abs(dy) - 6) / this.range))
+    this.command = this.pos = Math.sign(dy) * amount || 0
+  }
+  release(id) {
+    if (this.id === id) this.clear()
+  }
+}

@@ -14,6 +14,63 @@ import { floorTexture, steelwork, racking } from './warehouseArt.js'
 import { wireInlays } from './guideArt.js'
 import { ground, drain, warehouse } from './spec.js'
 const gray=0x82909a
+// The low mobile view uses a second, single-draw representation of distant
+// stock. Each body keeps its live orientation and full collision envelope.
+// Order decks stay on the normal path so individual cartons remain visible
+// and selectable, including when the operator zooms in from another aisle.
+const envelope = new T.BoxGeometry()
+// Texture the sides while keeping the upper surface plain. Even at
+// working zoom a truck at the far end of the apron should still see the
+// courses of salt sacks and the pockets in individual blue pallets.
+const {uv, normal} = envelope.attributes
+for (let i = 0; i < uv.count; i++)
+  uv.setY(i, Math.abs(normal.getY(i)) > .5 ? .94 : uv.getY(i) * .875)
+const patterns = new Map()
+function freightPattern(kind) {
+  const key = kind === 'chep' || kind === 'salt' ? kind : 'mixed'
+  if (!patterns.has(key)) patterns.set(key, texture(128, 128, ctx => {
+    const fill = (colour,x,y,w,h) => {
+      ctx.fillStyle = colour
+      ctx.fillRect(x,y,w,h)
+    }
+    fill('#ffffff',0,0,128,128)
+    if (key === 'chep') {
+      for (const x of [17,73]) fill('#444444',x,44,38,68)
+      fill('#a5a5a5',0,120,128,8)
+    } else if (key === 'salt') {
+      for (let i = 0; i < 12; i++) {
+        const y = 16 + i * 8
+        fill('#a8b8c2',0,y+6,128,2)
+        for (let x = 3 + i%2*16; x < 128; x+=44) fill('#2776b0',x,y,7,6)
+      }
+      fill('#174d91',0,112,128,16)
+    } else {
+      for (const y of [48,80]) fill('#c4c4c4',0,y,128,2)
+      for (const x of [22,102]) fill('#717171',x,16,4,96)
+      fill('#a5a5a5',0,112,128,16)
+    }
+  }))
+  return patterns.get(key)
+}
+const envelopeSize = new T.Vector3()
+const freightColours = {chep:0x12529a, salt:0xe3e6e4, drums:0x266892, ibc:0xbcc4ca, crate:0xb58853}
+function distantStock(parent, items) {
+  if (items.some(item => item.node.cases || item.kind === 'drum')) return
+  const material = new T.MeshLambertMaterial({map: freightPattern(items[0].kind)})
+  const mesh = new T.InstancedMesh(envelope, material, items.length)
+  mesh.name = 'Distant freight'
+  mesh.boundingSphere = new T.Sphere()
+  mesh.visible = false
+  const colour = new T.Color()
+  for (const [i, item] of items.entries()) {
+    item.slot = i
+    item.version = -1
+    const kraft = [0xc39969, 0xd6ad7a, 0xb98f66, 0xdaaf87][item.id % 4]
+    mesh.setColorAt(i, colour.setHex(freightColours[item.kind] ?? kraft))
+  }
+  parent.add(mesh)
+  return mesh
+}
 const { west, east, north, south }=warehouse
 let barcode, shade
 function stickers() {
@@ -79,8 +136,9 @@ function stockShade(matrix, b, s) {
   )
 }
 export class Depot {
-  constructor(scene, low = false) {
+  constructor(scene, low = false, touch = false) {
     this.low = low
+    this.touch = touch
     this.scene = scene
     this.stockRoot = group(scene)
     this.stockRoot.name = 'stock'
@@ -126,6 +184,13 @@ export class Depot {
       box(this.grate, gray, i * 0.045, 0.014, 0, 0.025, 0.009, 2 * Math.sqrt(0.316 ** 2 - (i * 0.045) ** 2))
     batch(this.grate)
     this.updateLighting()
+    if (touch) {
+      // These frames never move. Their visibility still follows the camera.
+      for (const root of [this.wall, this.racks, this.pushFrame]) {
+        root.updateMatrixWorld(true)
+        root.traverse(part => { part.matrixAutoUpdate = part.matrixWorldAutoUpdate = false })
+      }
+    }
   }
   buildStock(s) {
     this.sim = s
@@ -189,6 +254,13 @@ export class Depot {
       // Each material in this group shares its live, conservatively padded bounds.
       batch.boundingSphere ??= new T.Sphere()
     })
+    if (this.touch) for (const section of this.sections) {
+      section.far = distantStock(this.stockRoot, section.items)
+      // Keep a local matrix for movement, but skip hundreds of empty
+      // transform nodes after their decals and boards have been batched.
+      for (const { node } of section.items)
+        if (!node.children.length && !node.cases) node.removeFromParent()
+    }
   }
   setGraphics(low) {
     if (this.low === low) return
@@ -218,7 +290,9 @@ export class Depot {
     })
   }
   visibility(cam) {
-    this.pushArt.visibility(cam)
+    const compact = this.touch && this.low
+    this.pushArt.visibility(cam, compact)
+    this.docks.visibility(cam, compact)
     // Restore all sections for the independent cab monitor pass. On the
     // main pass, also retain nearby casters outside the viewing cone for
     // the local directional shadow map centred at the eye or truck.
@@ -232,8 +306,11 @@ export class Depot {
       root.visible=this.racks.visible && relevant(bounds)
       detail.visible=!eye || bounds.distanceToPoint(eye)<(this.low ? 13 : 25)
     }
-    for(const {bounds,root} of this.sections)
-      root.visible=!bounds.isEmpty() && relevant(bounds)
+    for (const {bounds,root,far} of this.sections) {
+      const visible = !bounds.isEmpty() && relevant(bounds)
+      if (far) far.visible = !!(visible && compact && cam && bounds.distanceToPoint(eye) > 12)
+      root.visible = visible && !far?.visible
+    }
   }
   rebindStock(s) {
     // Rack IDs repeat. Keep existing bodies by identity, then match only
@@ -311,6 +388,13 @@ export class Depot {
           node.quaternion.copy(b.q)
         } else node.position.set(0, -1000, 0)
         node.updateMatrix()
+        const far = item.section.far
+        if (far) {
+          const matrix = visible ? this.transfer.compose(b.o, b.q, envelopeSize.fromArray(b.l).multiplyScalar(2))
+            : this.transfer.makeTranslation(0, -1000, 0)
+          far.setMatrixAt(item.slot, matrix)
+          far.instanceMatrix.needsUpdate = true
+        }
         const last = item === this.items.at(-1)
         for (const part of parts) {
           // The last pallet occupies a suffix of each material batch, so
@@ -334,6 +418,7 @@ export class Depot {
         const bounds=section.bounds.makeEmpty()
         for(const item of section.items) if(item.b && item.node.visible)bounds.expandByPoint(item.b.o)
         if(!bounds.isEmpty()) bounds.expandByScalar(2.5)
+        if (section.far) bounds.getBoundingSphere(section.far.boundingSphere)
         for (const child of section.root.children)
           if (child.isInstancedMesh) bounds.getBoundingSphere(child.boundingSphere)
       }

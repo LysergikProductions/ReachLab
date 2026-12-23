@@ -283,3 +283,31 @@ test('4250 • the display uses actual rail motion at handoff, not the lower fre
     assert.equal(ren.passes,5)
   },
 ))
+
+test('Mobile preview skips duplicate passes and refreshes immediately when enlarged', () => screenTest(
+  ({view, monitor:m, ren}) => {
+    const s = new Sim({truck:'7500', mass:0, height:.17})
+    view.touch = view.low = true
+    let culls = 0
+    view.depot = {visibility(camera) {culls++; assert.equal(camera, m.cam)}}
+    m.draw(s)
+    assert.equal(m.mode,'preview')
+    assert.equal(m.target.width,224)
+    assert.equal(ren.passes,1)
+    view.dirty = false
+    m.lastFeed = Infinity
+    m.draw(s)
+    assert.equal(ren.passes,1)
+    assert.ok(view.dirty)
+    m.lastFeed = -Infinity
+    m.draw(s)
+    assert.equal(ren.passes,2)
+    m.lastFeed = Infinity
+    m.cycle(true)
+    m.draw(s)
+    assert.equal(m.mode,'full')
+    assert.equal(m.target.width,352)
+    assert.equal(ren.passes,3)
+    assert.equal(culls,3)
+  },
+))

@@ -1,4 +1,5 @@
-import { TouchHolds } from './touchInput.js'
+import { rackCaseAt } from './caseTap.js'
+import { TouchLever, TouchHolds } from './touchInput.js'
 import skin from './mobile.css'
 import dialogs from './mobileDialogs.css'
 import markup from './mobile.html'
@@ -7,7 +8,10 @@ const el = id => document.getElementById(id)
 const text = (id, value) => {
   if (el(id).textContent !== value) el(id).textContent = value
 }
-const pressed = (id, on) => el(id).setAttribute('aria-pressed', String(!!on))
+function pressed(id,on) {
+  const b=el(id), value=String(!!on)
+  if (b.getAttribute('aria-pressed')!==value) b.setAttribute('aria-pressed',value)
+}
 const send = (code, down) => window.dispatchEvent(new KeyboardEvent(
   down ? 'keydown' : 'keyup', { code, key: code, bubbles:true, cancelable:true }
 ))
@@ -26,70 +30,128 @@ export function mountTouch() {
   style.textContent = dialogs + '\n' + skin
   document.head.append(style)
   document.body.insertAdjacentHTML('beforeend', markup)
+  el('wheelMount').append(el('disc'))
+  el('disc').title='Turn in circles to steer'
   el('touchTruck').prepend(document.querySelector('.brand svg').cloneNode(true))
   el('controls').insertAdjacentHTML('afterbegin', `
     <section id="touchHelp">
       <h3>Touch controls</h3>
-      <p>Use your left thumb to steer and your right to drive. Hold a travel button to move. Release to coast, or hold Brake to stop. Tap the angle to centre the wheels. Fine slows travel, steering and lift. Turn it on while driving to coast down to the lower speed. Press the opposite direction for a light plug with Fine on or a full plug with Fine off. Keep holding to reverse.</p>
-      <p>Drag the scene to look around. Pinch to zoom. Drag two fingers together to lean in the cab. Use the camera button for views and the truck number for Setup. Tap the speed or lift reading for instruments.</p>
-      <p class="pickerHelp">Tap Wire in Order run to follow the aisle. Tap again for manual steering. Hold Raise until the prompt asks for the gates. Stop and open the gates to face the shelf. Tap Pick once per carton, twice per stop, then close the gates. Truck travels power unit first. Forks takes you to the next bay.</p>
-      <p class="pickerHelp">If a light pallet slides away, hold the pedal with your left thumb and drive Forks with your right. Lift your thumb to grip the runner. To leave a pallet behind, set it down and hold the pedal while driving Truck until the runner clears.</p>
-      <p class="tiltHelp">Forks drives towards the load. Truck moves the power unit first. Hold Shift or Tilt on the tool strip to position your forks. The 7500 also has Reach. Use Menu for levelling or drum controls.</p>
+      <p>Turn the wheel on the left with your thumb. Tap Centre to straighten. Drag up or down on the right side of the scene or on the travel control. The first touch is neutral. Drag farther to go faster. Lift your thumb to coast. Pull past neutral to plug, and keep holding to reverse. Hold Brake to stop.</p>
+      <p>Fine reduces travel and lift speeds. Menu → Use buttons switches to steering arrows and travel buttons. Drag in the centre of the scene to look around. Pinch to zoom. Drag two fingers together to lean in the cab. Tap the camera for views, the truck number for Setup or the speed for instruments.</p>
+      <p class="pickerHelp">Tap Wire to follow the aisle. Tap again for manual steering. Hold Raise until the prompt asks for the gates. Stop and open the gates to face the shelf. Tap two cartons at the requested location, then close the gates. Up leads with the truck. Drag down to go forks first towards the next bay.</p>
+      <p class="pickerHelp">If a light pallet slides away, hold the pedal with your left thumb and drag towards Forks with your right. Lift your thumb to grip the runner. To leave a pallet behind, set it down and hold the pedal while driving towards Truck until the runner clears.</p>
+      <p class="tiltHelp">Drag up to go forks first, down to go truck first. Hold Shift or Tilt on the tool strip to position your forks. The 7500 also has Reach. Use Menu for levelling or drum controls.</p>
       <p>Stop and choose Menu → Exit cab to walk. Drag to look, hold Move or Back to walk, and use the side arrows to sidestep. Tap Board truck at a cab step. The keyboard guide follows below.</p>
     </section>`)
-  el('bootHelp').textContent = 'Open the downloaded file in a WebGL 2 browser. Some file preview apps cannot run the simulator.'
+  el('bootHelp').textContent = 'Use a browser with WebGL 2. Some in-app previews cannot run the simulator.'
 }
 
-// Own touch contacts on the canvas only. A second thumb on a travel button
-// is never mistaken for a pinch. Positions for ray casts are canvas-local.
-function wireGestures(view, blocked) {
-  const canvas = view.el, points = new Map()
-  let moved = false
+// A tap never drives. Each contact keeps its original job until release.
+// A two-finger camera gesture may straddle the travel boundary. Once the
+// lever has moved, another thumb can look around without stealing it.
+function wireGestures(view, blocked, canDrive, takeTravel, pick) {
+  const canvas = view.el, rail = el('travelRail')
+  const points = new Map(), lever = new TouchLever()
+  const buttons = () => document.body.classList.contains('rlButtons')
+  function paint() {
+    rail.classList.toggle('driving', lever.on)
+    rail.style.setProperty('--lever', String(lever.pos))
+    text('leverThumb', lever.on ? Math.round(Math.abs(lever.command) * 100) + '%' : 'Drag')
+  }
+  function cancelTravel() {
+    if (lever.on) {
+      lever.clear()
+      paint()
+    }
+    for (const p of points.values()) p.drive = false
+  }
+  function clear() {
+    points.clear()
+    cancelTravel()
+  }
   function distance() {
     const [a,b] = points.values()
     return Math.max(10, Math.hypot(a.x-b.x, a.y-b.y))
   }
   function listen(name, fn) {
-    canvas.addEventListener(name, e => {
-      if (e.pointerType === 'mouse') return
+    for (const surface of [canvas,rail]) surface.addEventListener(name, e => {
+      if (e.pointerType==='mouse' && e.button>0) return
       e.stopImmediatePropagation()
       if (e.cancelable) e.preventDefault()
-      fn(e)
+      fn(e, surface===rail)
     }, {capture:true, passive:false})
   }
-  listen('pointerdown', e => {
-    if (blocked() || points.size >= 2) return
-    canvas.setPointerCapture(e.pointerId)
-    moved = points.size > 0
-    points.set(e.pointerId,{x:e.clientX,y:e.clientY,ox:e.clientX,oy:e.clientY})
+  listen('pointerdown', (e, onRail) => {
+    if (blocked() || points.size>=2) return
+    const drive = !buttons() && !lever.on && !points.size && canDrive() &&
+      (onRail || (view.detail<0 && e.clientX>=innerWidth*.60))
+    if (onRail && !drive) return
+    e.currentTarget.setPointerCapture(e.pointerId)
+    for (const p of points.values()) {
+      p.drive=false
+      p.moved=true
+    }
+    points.set(e.pointerId, {x:e.clientX,y:e.clientY,ox:e.clientX,oy:e.clientY,
+      drive, onRail, moved:points.size>0})
   })
   listen('pointermove', e => {
-    const point = points.get(e.pointerId)
-    if (!point || blocked()) return
-    if (!moved && Math.hypot(e.clientX-point.ox, e.clientY-point.oy) < 4) return
-    moved = true
-    const dx = e.clientX-point.x, dy = e.clientY-point.y
-    const before = points.size === 2 ? distance() : 0
-    point.x = e.clientX
-    point.y = e.clientY
+    const id=e.pointerId
+    if (blocked()) return clear()
+    if (lever.id===id) {
+      if (!canDrive()) return cancelTravel()
+      lever.move(id,e.clientY)
+      paint()
+      return
+    }
+    const p=points.get(id)
+    if (!p) return
+    const dx=e.clientX-p.x, dy=e.clientY-p.y
+    if (!p.moved) {
+      if (Math.hypot(dx,dy)<8) return
+      p.moved=true
+      if (p.drive && canDrive() && (p.onRail || Math.abs(dy)>=Math.abs(dx))) {
+        points.delete(id)
+        takeTravel()
+        lever.grab(id,p.oy,Math.min(innerWidth,innerHeight))
+        lever.move(id,e.clientY)
+        paint()
+        return
+      }
+    }
+    if (p.onRail) return
+    const before=points.size===2 ? distance() : 0
+    p.x=e.clientX
+    p.y=e.clientY
     if (view.walker) view.walker.look(dx,dy)
     else if (before) {
       view.cabTurn.cancel()
-      view.zoom = Math.max(.28, Math.min(3.4, view.zoom*before/distance()))
-      if (view.mode === 'Cab' || view.detail >= 0) view.dragBy(dx/2,dy/2,true)
+      view.zoom=Math.max(.28, Math.min(3.4, view.zoom*before/distance()))
+      if (view.mode==='Cab' || view.detail>=0) view.dragBy(dx/2,dy/2,true)
     } else view.dragBy(dx,dy)
-    view.dirty = true
+    view.dirty=true
   })
-  listen('pointerup', e => {
-    if (!points.delete(e.pointerId) || moved || blocked() || view.walker) return
-    const rect = canvas.getBoundingClientRect(), x=e.clientX-rect.left, y=e.clientY-rect.top
-    if (view.monitor.hit(x,y)) view.monitor.cycle(true)
-    else if (view.showCargoCog && view.detail<0 && ['Orbit','Overhead'].includes(view.mode))
+  function finish(e) {
+    const p=points.get(e.pointerId)
+    points.delete(e.pointerId)
+    if (lever.id===e.pointerId) {
+      lever.release(e.pointerId)
+      paint()
+    }
+    if (!p || p.moved || p.onRail || e.type!=='pointerup' || blocked() || view.walker ||
+        Math.hypot(e.clientX-p.ox,e.clientY-p.oy)>=8) return
+    const rect=canvas.getBoundingClientRect(), x=p.ox-rect.left, y=p.oy-rect.top
+    if (view.monitor.hit(x,y)) return view.monitor.cycle(true)
+    if (view.current?.picker && view.current.cfg.spawn==='order') {
+      const id=rackCaseAt(view,p.ox,p.oy)
+      if (id!=null) return pick(id)
+    }
+    if (view.showCargoCog && view.detail<0 && ['Orbit','Overhead'].includes(view.mode))
       view.loadMarker.pick(view,x,y)
-  })
-  for (const name of ['pointercancel','lostpointercapture'])
-    listen(name, e=>points.delete(e.pointerId))
-  return () => points.clear()
+  }
+  for (const name of ['pointerup','pointercancel','lostpointercapture']) listen(name,finish)
+  // Touch double taps are two possible picks. Reset view lives in Camera.
+  canvas.addEventListener('dblclick',e=>e.stopImmediatePropagation(),true)
+  return {lever, clear, cancelTravel}
 }
 
 const cues = [
@@ -98,8 +160,8 @@ const cues = [
   [/^S\s*·\s*Forks first/, 'Forks'], [/^W\s*·\s*Truck first/, 'Truck'],
   [/^↑\s+Raise/, 'Raise'], [/^↓\s+Lower/, 'Lower'], [/^Lift or L\s*·\s*/, 'Lift or '],
   [/^Tab\s*·\s*Step off/, 'Menu → Exit cab'], [/^[QEX]\s*·\s*/, ''],
-  [/Raise gates/, 'Open gates'], [/Collect .*×2/, 'Tap Pick twice'], [/Collect .+/, 'Tap Pick'],
-  [/W to withdraw/, 'Hold Truck to withdraw'], [/F to centre/, 'Tap Centre'],
+  [/Raise gates/, 'Open gates'], [/Collect .*×2/, 'Tap 2 boxes'], [/Collect .+/, 'Tap 1 box'],
+  [/W to withdraw/, 'Drive truck first to withdraw'], [/F to centre/, 'Tap Centre'],
   [/Release Space to lower/, 'Release Brake to lower'], [/Hold Space/, 'Hold Brake'],
   [/↓ to lower/, 'Hold Lower'], [/F8 to recover/, 'Menu / Recover'],
   [/with F8/, 'from the menu'], [/Click a load/, 'Tap a load'],
@@ -110,11 +172,19 @@ function touchCue(source) {
   return cues.reduce((s,[pattern,word])=>s.replace(pattern,word),source)
 }
 
-export function wireTouch({view, inspector, gauges, state, blocked, release, pedal, icon}) {
+export function wireTouch({view, inspector, gauges, state, blocked, release, pedal, icon, pick, showGraphs, cancelWheel, canDrive, takeTravel}) {
   const menu=el('touchMenu'), hud=el('touchHud')
   // Keep an external keyboard's L independent of the thumb on the pedal.
   const holds=new TouchHolds((code,down)=>code==='KeyL'?pedal(down):send(code,down))
-  const clearGestures=wireGestures(view, blocked)
+  const gestures=wireGestures(view, blocked, canDrive, takeTravel, pick)
+  function toggleLayout() {
+    clear()
+    const buttons=document.body.classList.toggle('rlButtons')
+    el('disc').hidden=buttons
+    text('touchLayout',buttons?'Use wheel':'Use buttons')
+    view.resize()
+    view.dirty=true
+  }
   let fine=false, truck=null, walking=false
   function precision(on) {
     if (fine === on) return
@@ -125,7 +195,8 @@ export function wireTouch({view, inspector, gauges, state, blocked, release, ped
   function clear() {
     holds.clear()
     precision(false)
-    clearGestures()
+    gestures.clear()
+    cancelWheel()
   }
   for (const evt of ['blur','pagehide','orientationchange','resize'])
     window.addEventListener(evt,clear)
@@ -183,10 +254,14 @@ export function wireTouch({view, inspector, gauges, state, blocked, release, ped
     if (walker && section==='instruments') return el('planToggle').click()
     for (const panel of menu.querySelectorAll('[data-section]'))
       panel.hidden=panel.dataset.section!==section
+    if (section==='instruments') showGraphs()
     if (section==='cargo') {
       if (el('dispatchPanel').hidden) el('dispatchButton').click()
       dispatchHint()
     }
+    if (section==='menu') text('touchTip',walker?'Hold Move or Back to walk. Drag the scene to look around.':
+      document.body.classList.contains('rlButtons')?'Hold an arrow and a travel button together.':
+      'Turn the wheel on the left. Drag up or down anywhere on the right side of the scene to drive. Lift your thumb to coast.')
     text('touchTitle',headings[section])
     text('touchExit',walker?'Board truck':'Exit cab')
     text('touchClock',el('clockButton').textContent)
@@ -271,6 +346,8 @@ export function wireTouch({view, inspector, gauges, state, blocked, release, ped
       text('touchModel',walker?'Walk':s.cfg.truck)
       text('touchForward',walker?'Move':s.picker?'Truck':'Forks')
       text('touchReverse',walker?'Back':s.picker?'Forks':'Truck')
+      text('driveUp',s.picker?'Truck':'Forks')
+      text('driveDown',s.picker?'Forks':'Truck')
       text('touchFine',walker?'Jog':'Fine')
       el('touchCamera').hidden=walking
       el('touchCentre').disabled=walking
@@ -279,6 +356,10 @@ export function wireTouch({view, inspector, gauges, state, blocked, release, ped
       for (const b of hud.querySelectorAll('[data-hold="KeyA"],[data-hold="KeyD"]'))
         b.setAttribute('aria-label',(walking?'Step ':'Steer ')+(b.dataset.hold==='KeyA'?'left':'right'))
     }
+    const locked = !walking && (paused || !canDrive())
+    if (gestures.lever.on && locked) gestures.cancelTravel()
+    el('travelRail').classList.toggle('blocked',locked)
+    if (!gestures.lever.on) text('leverThumb',locked?'Locked':'Drag')
     const pause=el('touchPause')
     if (pause.dataset.state!==String(paused)) {
       pause.dataset.state=String(paused)
@@ -320,5 +401,5 @@ export function wireTouch({view, inspector, gauges, state, blocked, release, ped
     if (msg) text('touchWarning',touchCue(msg))
     if (walking) text('touchBoard',el('boardPrompt').hidden?'Board truck':'Board '+el('boardId').textContent.split(' ')[0])
   }
-  return {clear,update}
+  return {clear,update,toggleLayout,lever:gestures.lever,cancelTravel:gestures.cancelTravel}
 }

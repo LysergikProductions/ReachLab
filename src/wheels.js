@@ -2,7 +2,7 @@
 // Length in m, force in N, rotational inertia in kg m². See MODEL.md
 // for specimen data and assumptions behind the elastic and spin models.
 import { cornersFor, clamp, DT, G } from './spec.js'
-import { coastLimit, fineSpeed, returnRate, stoppedSpeed, retainingHold } from './coast.js'
+import { coastLimit, fineSpeed, returnRate, stoppedSpeed, retainingHold, travelDemand } from './coast.js'
 export const drive = 3
 export const driveIndex = s => s.dock ? 0 : drive
 export function buildWheels(cfg) {
@@ -131,10 +131,11 @@ export function setDriveBrake(s, w, u) {
     const scale = u.fine && s.limit > fineSpeed ? fineSpeed / s.limit : 1
     const amount = Math.min(1, Math.abs(u.drive) * scale)
     w.maxP = (base + amount * (fullPlugForce - base)) * DT
-  } else if ((u.fine || Math.abs(u.drive) < 1) && speed > stoppedSpeed &&
-      speed > Math.abs(w.target) && s.groundSpeed <= s.limit + overspeedMargin) {
+  } else if (speed > stoppedSpeed && speed > Math.abs(w.target) &&
+      s.groundSpeed <= s.limit + overspeedMargin &&
+      (s.dock ? Math.abs(travelDemand(s, u.drive, u.fine)) < s.limit : u.fine || Math.abs(u.drive) < 1)) {
     // Keep the new target in the implicit motor solve so it can catch
-    // the roll. Automatic overspeed control retains its own authority.
+    // the roll. A partial 4250 input still at the cap is not an ease-off.
     w.coastHandle = returning
     w.brakeMode = 'coast'
     w.maxP = coastLimit(s, w, returning) * DT

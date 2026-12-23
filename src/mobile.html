@@ -43,6 +43,7 @@
       </div>
     </div>
     <div class="touchPad" id="touchLeft">
+      <div id="wheelMount"></div>
       <div class="steerGroup">
         <button data-hold="KeyA" aria-label="Steer left" class="steerPad"><svg viewBox="0 0 24 24"><path d="M15 5 8 12l7 7"/></svg></button>
         <button data-tap="KeyF" id="touchCentre" aria-label="Centre steering"><strong id="touchAngle">0°</strong><small>Centre</small></button>
@@ -54,6 +55,15 @@
       </div>
     </div>
     <div class="touchPad" id="touchRight">
+      <div id="travelRail" role="group" aria-label="Drag up or down for travel, release to coast">
+        <span id="driveUp"></span>
+        <div class="railSlot">
+          <svg viewBox="0 0 24 24"><path d="m5 10 7-6 7 6m-14 9 7-6 7 6"/></svg>
+          <b id="leverThumb">Drag</b>
+          <svg viewBox="0 0 24 24"><path d="m5 5 7 6 7-6M5 14l7 6 7-6"/></svg>
+        </div>
+        <span id="driveDown"></span>
+      </div>
       <button data-hold="KeyW" class="travelPad" aria-label="Drive forward"><svg viewBox="0 0 24 24"><path d="M5 15l7-7 7 7"/></svg><span id="touchForward">Truck</span></button>
       <button data-hold="ArrowUp" class="liftPad" aria-label="Raise forks"><svg viewBox="0 0 24 24"><path d="M6 10 12 4l6 6M12 4v12M4 20h16"/></svg>Raise</button>
       <button data-hold="KeyS" class="travelPad" aria-label="Drive in reverse"><svg viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></svg><span id="touchReverse">Forks</span></button>
@@ -73,6 +83,7 @@
         <button data-sheet="instruments" class="inCab" data-ico="gauge">Instruments</button>
         <button data-sheet="cargo">Trailers</button>
         <button data-click="mute" id="touchSound"></button>
+        <button data-click="discToggle" class="inCab" id="touchLayout">Use buttons</button>
         <button data-click="steerMode" class="inCab" id="touchAssist"></button>
         <button data-click="clockButton" id="touchClock"></button>
         <button data-click="rate" id="touchRate"></button>
@@ -91,7 +102,7 @@
           <button data-tap="F4">Pushback rack</button>
         </div>
       </div>
-      <p id="touchTip">Hold two controls together to steer and drive. Drag to look around. Pinch to zoom.</p>
+      <p id="touchTip"></p>
     </div>
     <div data-section="camera" hidden>
       <div class="touchChoices" id="touchViews">

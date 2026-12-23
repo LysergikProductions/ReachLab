@@ -50,12 +50,13 @@ function bake(make) {
 
 // The nearest stop plates are stationary. Their webs rise above the
 // tracks to catch the front pallet when the cart is at the rear stop.
-function tracks(g) {
+function tracks(g, compact = false) {
   for(const s of [-1,1]) {
     const z=s*h
     const tail=-PB.length, nose=-.018
     const oxide=.00016
     box(g,orange,(tail+nose)/2,(rail-oxide)/2,z,nose-tail,rail-oxide,rail)
+    if (compact) continue
     box(g,steel,(tail+nose)/2,rail-oxide/2,z,nose-tail,oxide,.024)
     box(g,foot,-.012,.0075,z,.012,.015,.132)
     box(g,orange,-.012,.03911,z,.012,.04822,.132)
@@ -103,11 +104,12 @@ function anchorDetail(g) {
 
 // The welded side angles have an open underside beside the running
 // surface. The flanges roll in the recess, never through a solid beam.
-function cartFrame(g) {
+function cartFrame(g, compact = false) {
   const inner=gauge/2-.046
   for(const s of [-1,1]) {
     const z=s*(inner+halfW)/2
-    box(g,orange,0,-.003175,z,2*half,.00635,halfW-inner)
+    box(g,orange,0,compact ? -.019 : -.003175,z,2*half,compact ? .038 : .00635,halfW-inner)
+    if (compact) continue
     for(const side of [inner+web/2,halfW-web/2])
       box(g,foot,0,-.022175,s*side,2*half,.03165,web)
     // The two toes meet the front rubber buffers under the load plane.
@@ -120,10 +122,12 @@ function cartFrame(g) {
     }
   }
   for(const [x,w] of [[half-.036,.072],[0,.064],[-half+.036,.072]]){
-    box(g,orange,x,-.003175,0,w,.00635,inner*2)
+    box(g,orange,x,compact ? -.019 : -.003175,0,w,compact ? .038 : .00635,inner*2)
+    if (compact) continue
     for(const s of [-1,1])
       box(g,x>0?orange:foot,x+s*(w-web)/2,-.022175,0,web,.03165,inner*2)
   }
+  if (compact) return
   // The single moving stop stands higher than both stationary stops.
   box(g,foot,half+PB.lip/4,-.019,0,PB.lip/2,.038,PB.plate)
   box(g,edge,half,(PB.stop-.0002)/2,0,PB.lip,PB.stop-.0002,PB.plate)
@@ -228,8 +232,10 @@ export class PushArt {
     this.bounds=new T.Sphere()
     const paint=new T.MeshStandardMaterial(cast), metal=new T.MeshStandardMaterial(machined)
     const count=lanes.length
-    const rails=instances(root,'Rail beds',bake(tracks),paint,count,true)
+    const rails=this.rails=instances(root,'Rail beds',bake(tracks),paint,count,true)
     this.carts=instances(root,'Welded carts',bake(cartFrame),paint,count,true)
+    this.fullRails = rails.geometry
+    this.fullCarts = this.carts.geometry
     this.anchors=instances(root,'Track fasteners',bake(anchorDetail),metal,count)
     this.trim=instances(root,'Cart axles and welds',bake(cartDetail),metal,count)
     this.rollers=instances(root,'Flanged wheel pairs',bake(wheelPair),metal,count*2)
@@ -267,6 +273,7 @@ export class PushArt {
     }
     if(!moved)return
     this.carts.count=this.state.length
+    this.carts.geometry=this.fullCarts
     changed(this.carts)
     for(const pair of this.tabs)for(const tab of pair)tab.count=0
     for(const slot of this.state){
@@ -277,7 +284,7 @@ export class PushArt {
     }
     for(const pair of this.tabs)for(const tab of pair)changed(tab)
   }
-  visibility(cam){
+  visibility(cam, compact = false){
     // Submit sub-centimetre fasteners only where they can resolve. The
     // truck monitor and main camera can be at quite different distances.
     // Falling carts are culled from their own pose, never the original bay.
@@ -289,7 +296,9 @@ export class PushArt {
     const near=(p,r)=>eye.distanceToSquared(p)<81 &&
       (!frustum || frustum.intersectsSphere(this.bounds.set(p,r)))
     let rows=0,carts=0,changedRows=false,changedCarts=false
+    let far = compact
     for(const slot of this.state){
+      if (far && (eye.distanceToSquared(slot.mid)<144 || eye.distanceToSquared(slot.p)<144)) far=false
       const railSlot=near(slot.mid,1.37)?rows++:-1
       const cartSlot=near(slot.p,.79)?carts++:-1
       if(railSlot!==slot.trackSlot){
@@ -308,6 +317,11 @@ export class PushArt {
       }
       slot.dirty=false
     }
+    // Reuse the same live instance matrices, even for derailed carts.
+    // The detailed meshes enclose both silhouettes, so the conservative
+    // batch bounds stay valid when returning to the working distance.
+    this.rails.geometry = far ? (this.farRails ??= bake(g=>tracks(g,true))) : this.fullRails
+    this.carts.geometry = far ? (this.farCarts ??= bake(g=>cartFrame(g,true))) : this.fullCarts
     if(changedRows){
       anchors.count=rows
       changed(anchors)

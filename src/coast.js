@@ -6,6 +6,15 @@ export const returnRate = 4.3
 export const fineSpeed = 0.55 // m/s
 export const validCoast = (value) => Object.hasOwn(coastForces, value)
 
+// Signed lever setpoint in m/s, before launch slew or tyre feedback.
+// On the 4250 the lever always spans the straight-line speed range.
+// Steering and height can limit that request without rescaling the lever.
+export function travelDemand(s, drive, fine) {
+  const range = s.dock ? s.spec.travelMax : s.limit
+  const speed = Math.abs(drive) * (fine ? Math.min(fineSpeed, range) : range)
+  return Math.sign(drive) * Math.min(speed, s.limit)
+}
+
 // The old Medium feel is the reference for 7500 Short. Medium is fitted
 // to 5.6–6.1 s from 6 km/h on empty forks. Long adds only about a tenth
 // of the empty truck’s default rolling resistance as motor drag.

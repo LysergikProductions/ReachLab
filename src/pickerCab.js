@@ -741,6 +741,9 @@ export class PickerCab {
     this.clamp=this.grippers.map(hand=>hand.pivot)
     this.release=releasePedal(frame)
     this.tether=lanyard(frame)
+    // Keep the articulated side gates and outer cab intact at every range.
+    // A distant parked picker's recessed fittings occupy only a few pixels.
+    this.fittings = frame.children.filter(child => child !== fixed && !this.gates.includes(child))
     this.hornButton=document.getElementById?.('horn')
   }
   update(s,gauges=s){

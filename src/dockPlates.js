@@ -24,6 +24,7 @@ export function dockTiles(tile) {
 
 function pits(scene) {
   const g = group(scene), mid = (van.mouth + cut) / 2, length = cut - van.mouth
+  const fittings = group(scene)
   // Concrete apron face, recessed at each open bay. Rubber bumpers are
   // bolted to this wall, so they never pitch with the trailer.
   box(g, 0x646e75, van.mouth + 0.15, -1.16, (warehouse.north + warehouse.south) / 2, 0.30, 0.94, warehouse.south - warehouse.north)
@@ -52,8 +53,8 @@ function pits(scene) {
     box(g, 0x121a21, hinge, -0.076, z, 0.08, 0.07, edge * 2)
     for (let i = -5; i <= 5; i++) {
       const zz = z + i * 0.229
-      cyl(g, 0x303b42, hinge, -0.025, zz, 0.016, 0.198, 'z')
-      cyl(g, 0x3a4853, cut + frame / 2, 0.0004, zz, 0.012, 0.003)
+      cyl(fittings, 0x303b42, hinge, -0.025, zz, 0.016, 0.198, 'z')
+      cyl(fittings, 0x3a4853, cut + frame / 2, 0.0004, zz, 0.012, 0.003)
     }
     for (const side of [-1, 1]) {
       const rail = z + side * (edge + frame / 2)
@@ -61,10 +62,11 @@ function pits(scene) {
       box(g, 0x667680, mid + frame / 2, -0.009, rail, length + frame, 0.019, frame)
       box(g, 0x9eabb2, mid, -0.003, rail - side * 0.025, length, 0.008, 0.009)
       for (let x = cut - 0.12; x > van.mouth; x -= 0.44)
-        cyl(g, 0x36434b, x, 0.0004, rail, 0.012, 0.003)
+        cyl(fittings, 0x36434b, x, 0.0004, rail, 0.012, 0.003)
     }
   }
   batch(g, false)
+  return batch(fittings, false)
 }
 
 // Share one baked checker deck. The first strip is the short hinged lip.
@@ -325,7 +327,7 @@ function lipJoint(scene, centre) {
 
 export class DockPlates {
   constructor(scene) {
-    pits(scene)
+    this.fittings = pits(scene)
     this.steel = texture(896, 560, steelDeck)
     this.mat = new T.MeshStandardMaterial({
       map: this.steel, metalness: 0.26, roughness: 0.72,
@@ -349,6 +351,11 @@ export class DockPlates {
   }
   get fading() {
     return this.marks.mesh.visible
+  }
+  visibility(cam, compact) {
+    // Beyond the apron the hinge knuckles and flush bolt heads project
+    // below a pixel. Never suppress the plate, its lip, gaps or curbs.
+    this.fittings.visible = !compact || !cam || cam.position.x < hinge + 10
   }
   panel(a, b, ya, yb, z, width) {
     const dx = b - a, dy = yb - ya

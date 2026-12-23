@@ -70,6 +70,18 @@ with sync_playwright() as pw:
     for _ in range(6):tick(.42)
     print('4250 tight turn cap',text('limit'),flush=True)
     assert float(text('limit'))==5
+    # 68% of mouse travel is 50% throttle after the progressive curve.
+    # With the 4250 at lock, that still requests the whole 5 km/h cap.
+    page.mouse.move(640,400)
+    page.keyboard.press('j')
+    for direction,sign in [('F',1),('R',-1)]:
+        page.mouse.move(640,400-sign*136)
+        tick(.08)
+        assert text('request')==direction+' 50%' and text('setSpeed')=='5.00'
+        page.mouse.move(640,400-sign*91)
+        tick(.08)
+        assert text('request')==direction+' 25%' and 3.1<float(text('setSpeed'))<3.3
+    page.keyboard.press('j')
     for key in ['w','s']:
         setup('7500')
         click('#coast [data-coast="medium"]')

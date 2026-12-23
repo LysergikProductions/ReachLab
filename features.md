@@ -8,14 +8,16 @@ The truck number opens Setup. Tap the speed or lift height to see stability, wei
 
 | Action | Touch control |
 | --- | --- |
-| Travel and turn | Hold **Truck** or **Forks** and a steering arrow together. The top travel button corresponds to W, which leads truck first on the 5500 and forks first on the 7500 and 4250. |
-| Centre and stop | Tap the steering angle to centre the wheels. Hold **Brake** until stopped. Press travel again to move. |
+| Steer | Rotate the wheel on the left. The yellow mark follows the axle. Tap **Centre** to straighten. |
+| Drive | Drag up or down on the rightmost 40% of the scene or on the travel control. The first touch sets neutral. Up leads with the truck on the 5500 and the forks on the 7500 and 4250. |
+| Slow down | Ease back or release to coast. Drag past neutral to plug. Keep holding to reverse. **Brake** stops the truck and clears the travel input. Start a new drag to move again. |
+| Button layout | Choose **Menu → Use buttons** for steering arrows, travel buttons and the optional **Pick** button. **Menu → Use wheel** restores the default. |
 | Lift | Hold **Raise** or **Lower**. Tap **Fine** for smaller movements. |
 | Reach truck and Dockstocker | Hold **Shift L**, **Shift R** or a **Tilt** control. The 7500 adds **Reach +** and **Reach −**. Find **Level forks** and compatible clamp actions under **Menu**. |
-| Order picker | **Wire** switches automatic steering on and off. **Rack** faces the shelf. **Console** faces the controls. Use the gate and pick buttons at the requested height. Keep **Hold pedal** down with one finger while using **Forks** to enter a light pallet or **Truck** to withdraw. Releasing the pedal lets the grippers close. |
-| Camera | Drag with one finger to look, pinch to zoom and slide two fingers together to lean in the cab. The camera icon opens views, reset, field of view and automatic turning. |
+| Order picker | **Wire** switches automatic steering on and off. **Rack** faces the shelf. **Console** faces the controls. At the requested height, stop, open the gates and tap two visible cartons at the requested bin. Each tap picks the carton you touched. Keep **Hold pedal** down with one finger while using **Forks** to enter a light pallet or **Truck** to withdraw. Releasing the pedal lets the grippers close. |
+| Camera | Drag in the middle or on the left of the scene to look, pinch to zoom and slide two fingers together to lean in the cab. The camera icon opens views, reset, field of view and automatic turning. |
 | Move between trucks | Stop, lower the platform and choose **Menu → Exit cab**. Use **Move**, **Back** and the side arrows. **Jog** toggles running. Tap **Board** at a cab step. |
-| Charging | Hold **Truck** to enter the bay. Hold **Brake** to stop and choose **Menu → Exit cab**. After boarding, use **Forks** to pull clear. |
+| Charging | Drive towards **Truck** to enter the bay. Hold **Brake** to stop and choose **Menu → Exit cab**. After boarding, use **Forks** to pull clear. |
 | Find freight | **Menu → Trailers** shows each trailer. Tap a mixed pallet for its weight or a CHEP stack for its layers. The map shows the fleet and bays. |
 
 Turning the phone, pausing or leaving the app releases held controls. Changing orientation keeps the current truck and camera. The keyboard shortcuts below still work when a keyboard is connected.
@@ -219,6 +221,8 @@ Press **O** to open Setup. The scene sets the initial position, load and task. R
 | E and Q operate the reach mechanism. | E and Q depress the two red switches on the shared handle. The carriage stays in place. |
 
 **Count the turns.** In Cab, hold **Shift + A** past **LOCK**. On the 5500 and 7500 the disc keeps spinning while the yellow axle marker stays put. Reverse to **Shift + D** and the marker moves immediately. Count the spinner passes to the opposite lock. The defaults are three turns for the 5500 and six for the 7500. The 4250 crank stops at both limits. Each truck saves its own steering ratio.
+
+**4250 turn limits.** On low forks, 50% throttle requests 6.44 km/h. In the 8 km/h band it still requests 6.44 km/h. In the 5 km/h band the truck targets 5.00 km/h. Pull back to 25% for about 3.22 km/h in either band.
 
 **Ease off the throttle.** In any truck on the open floor, hold **W** until Ground reaches 6 km/h. Keep holding W and add **Shift**. Watch **Coasting** change to **Driving** as the truck settles near 2 km/h. You can do the same with **Fine** on touchscreens or by easing back a mouse or USB lever.
 

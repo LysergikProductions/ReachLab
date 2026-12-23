@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {touchDevice,TouchHolds} from '../src/touchInput.js'
+import {touchDevice,TouchHolds,TouchLever} from '../src/touchInput.js'
 
 const phone = {width:390,height:844}
 const tablet = {width:1366,height:1024}
@@ -85,4 +85,30 @@ test('5500 pedal is held independently of travel, braking and a second thumb',()
   holds.clear()
   assert.equal(active.size,0)
   assert.deepEqual(log,['+KeyL','+KeyW','-KeyW','+Space','-Space','+KeyS','-KeyL','+KeyL','-KeyS','-KeyL'])
+})
+
+test('drag lever uses the contact origin, with a dead band and proportional plugging', () => {
+  const lever = new TouchLever()
+  lever.grab(5, 200, 400)
+  for (const [y, expected] of [[200,0],[194,0],[160,.5],[40,1],[160,.5],[200,0],[223,-.25],[400,-1]]) {
+    lever.move(5,y)
+    assert.equal(lever.command, expected)
+    assert.equal(lever.pos, expected)
+  }
+  lever.release(5)
+  assert.equal(lever.command, 0)
+  assert.equal(lever.on, false)
+})
+test('a second contact cannot steal or release the lever, and clearing ignores stale moves', () => {
+  const lever = new TouchLever()
+  lever.grab(1, 170, 400)
+  lever.grab(2, 130, 400)
+  lever.move(1, 130)
+  lever.move(2, 220)
+  lever.release(2)
+  assert.equal(lever.command, .5)
+  lever.clear()
+  lever.move(1, 50)
+  assert.equal(lever.command, 0)
+  assert.equal(lever.on, false)
 })

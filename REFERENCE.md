@@ -1,4 +1,4 @@
-# ReachLab 2.9.9 technical reference
+# ReachLab 3.0.0 technical reference
 
 Open **ReachLab.html** in a WebGL 2 browser with JavaScript enabled. The first run starts on the 5500 in aisle A. The [feature guide](features.md) covers all three models and the loading dock. The older 4250 and 7500 static export notes below apply to those vehicles only.
 
@@ -8,7 +8,11 @@ Version 2.9.3 introduced the touch layout. The launcher selects a layout once be
 
 The desktop path keeps the original viewport, HUD, texture resolution, graphics selection and physics rate. Only the touch path mounts `src/mobile.html`, `src/mobile.css` and `src/mobileDialogs.css`. It sizes the renderer against the visible canvas, starts in Low graphics and halves each dimension of the three charger atlases. The 60 TPS launcher keeps 60 TPS. The other launchers initially use 120 TPS on mobile. The comparison menu can restart a run at any available rate. See the [2.9.3 verification notes](verification/touch-2.9.3.md) for test scope and results.
 
-`src/mobile.js` routes held contacts to the existing key handlers. Each pointer owns its command until release, loss of capture or cancellation. Multiple fingers holding one command share a single press. Braking cancels travel contacts. The camera tracks only contacts that began on the scene. Menus, pause, app changes and rotation clear touch input.
+The default touch wheel uses the cab encoder in all camera views. A vertical drag beginning on the rightmost 40% of the scene or the travel rail owns one analogue axis. A 6 CSS pixel neutral band reduces jitter. The remaining stroke is linear over 17% of the shorter viewport dimension, bounded to 52–92 CSS pixels. The shared travel adapter applies the truck’s direction convention. Releasing, losing capture, braking, pausing, opening a menu or rotating clears the command.
+
+A tap on a carton uses the last rendered camera and a ray through the canvas in CSS pixels. The nearest visible source carton must be unobstructed and on the requested pallet. The normal stopped, height, gate, tether and pallet checks still apply. The packing solver places the selected carton. A drag or pinch cannot also pick. Keyboard and button picking still choose a front carton automatically.
+
+In Low graphics on touch devices, distant stock and pushback hardware use simpler meshes. Rack cartons stay individually selectable. The small cab monitor preview refreshes at up to 20 Hz. Enlarged monitor views keep the normal update rate. The simulator draws the stability graphs when Instruments opens. See the [3.0 measurements](verification/release-3.0.0.md).
 
 Run the following with Python Playwright and Chromium installed. The final command reproduces the desktop comparison for the 2.9.3 touch release using archived builds. The 2.9.4 cab and warehouse changes affect both layouts. Set `CHROMIUM` for a custom browser executable and `PREVIEWS` to retain image captures in the tests that support them.
 
@@ -16,6 +20,7 @@ Run the following with Python Playwright and Chromium installed. The final comma
 python qa/touch-drive.py
 python qa/touch-camera.py
 python qa/touch-dialogs.py
+python qa/mobile-geometry.py
 python qa/desktop-parity.py /path/to/ReachLab-2.9.2.html /path/to/ReachLab-2.9.3.html
 ```
 
@@ -287,6 +292,8 @@ The 4250 reads the actual rear wheel angle and the **Ground** value at the far l
 | Below 11° | 12.9 km/h |
 | From 11° to below 37.5° | 8.0 km/h |
 | 37.5° and above | 5.0 km/h |
+
+The 4250 first converts the normalised throttle magnitude to a speed using the straight-line maximum of 12.874752 km/h. The target is the lowest of that request, the current steering cap and the height cap. Fine mode uses a 1.98 km/h range. At half throttle the normal request is 6.437376 km/h. The two reduced bands therefore give 6.437376 and 5.0 km/h. The mouse readout reports the throttle percentage after the response curve. Plugging strength follows the opposite input even when the speed request is capped.
 
 The two angles and reduced speeds are simulator estimates. Change them in **Setup → Steering speed limits**. Each crossing starts a 1.5-second eased transition from the current limit, including when straightening or reversing a turn before the last transition ends. The lower of the height and steering limits applies in both travel directions. The drive and tyre model still determines actual acceleration and braking, so brief overshoot and small speed differences can occur. Turning off **Travel limits by height and steering** disables both limits for experiments. The 7500 retains its own travel controls.
 

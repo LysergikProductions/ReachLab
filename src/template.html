@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Reach Lab 2.9.9 • ReachWorks 5500, 7500 &amp; 4250</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Reach Lab 3.0.0 • ReachWorks 5500, 7500 &amp; 4250</title>
 <style>/*CSS*/</style></head>
 <body>
 <section id="boot" role="status" aria-live="polite">
- <div><b>REACH<span>LAB</span> <small>2.9.9</small></b>
+ <div><b>REACH<span>LAB</span> <small>3.0.0</small></b>
  <h1 id="bootStep">Opening the simulator…</h1>
  <p id="bootHelp">If this screen stays here, download the HTML file and open it in desktop Chrome or Edge.</p>
  <noscript>JavaScript is disabled in this window.</noscript>
@@ -726,7 +726,7 @@
  <p>Press <b>V</b> to see how drive-wheel rpm changes the A/D rate. The teal curve shows how fast you can turn further after holding a key for 550 ms. The amber curve shows the 30% higher rate when steering back toward centre. Both slow down as the drive wheels spin faster. Full lock stays at ±87.1°. Hold Shift for 35% of either rate.</p>
  <p>The speed input is the average of the last second of absolute drive-wheel rpm. At 240 TPS this uses 240 samples. The 4250 averages its two drive wheels. For average speed <i>r</i> in rpm, the normal rate is <b>1.6 × (0.25 + 0.75 / (1 + (r / 100)²))</b> rad/s. Mouse steering, USB steering and auto-centring keep their existing response.</p>
  <h3>Precision travel</h3>
- <p>With <b>Travel limits by height and steering</b> enabled, the 4250 limits ground speed according to the angle of its rear wheels. The estimated defaults are <b>8 km/h from 11°</b> and <b>5 km/h from 37.5°</b> in either direction. Crossing a threshold while turning or straightening starts a 1.5-second transition from the current cap. Tune these values in <b>Setup → Steering speed limits</b>. Compare <b>Speed cap</b> with the <b>Ground</b> reading at the far left. Grip and inertia affect how quickly the truck responds.</p>
+ <p>With <b>Travel limits by height and steering</b> enabled, the 4250 limits ground speed according to the angle of its rear wheels. The estimated defaults are <b>8 km/h from 11°</b> and <b>5 km/h from 37.5°</b> in either direction. Crossing a threshold while turning or straightening starts a 1.5-second transition from the current cap. Tune these values in <b>Setup → Steering speed limits</b>. At half throttle with the forks low, the 4250 requests 6.44 km/h. An 8 km/h cap leaves it there. The 5 km/h cap reduces that request to 5 km/h. Compare <b>Speed cap</b> with the <b>Ground</b> reading at the far left. Grip and inertia affect how quickly the truck responds.</p>
  <p>With travel limits enabled, raising the forks or extending the reach slows acceleration as well as top speed. Tap W or S for short corrections. Hold Shift for finer control. Mouse Y uses the same speed limits.</p>
  <p>On the 4250, the front wheels drive and the rear pair steers. As the rear pair unloads, the difference between the front motor targets fades. If both rear tyres lift, they can still swivel while the two front motors receive the same speed target. Momentum and uneven grip can still turn the truck.</p>
  <h3>Coasting, plugging and braking</h3>

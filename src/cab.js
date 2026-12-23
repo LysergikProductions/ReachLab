@@ -602,17 +602,30 @@ export class CabMonitor {
       .multiply(glass.matrixWorld)
     this.screenFrustum.setFromProjectionMatrix(this.screenClip)
     if (!this.screenFrustum.intersectsBox(this.screenBounds)) return
+    const compact = low && this.view.touch
+    if (compact) {
+      // The miniature LCD is a second full warehouse render. Refresh its
+      // preview at 20 Hz, without slowing the main camera or the solver.
+      // A final redraw is due even if motion comes to rest during a skip.
+      const now = performance.now()
+      if (this.mode === 'preview' && this.feedTruck === s.cfg.truck && now - this.lastFeed < 50) {
+        this.view.dirty = true
+        return
+      }
+      this.lastFeed = now
+    }
     // Keep the vertical lens calibration fixed. The wider integrated glass
     // reveals more of the aisle horizontally without stretching the blades.
     const wide = embedded && this.mode !== 'preview'
     const aspect = wide ? glass.parent.scale.x / glass.parent.scale.y : 16 / 9
-    const w = low ? 352 : 640, h = Math.round(w / aspect)
+    const w = compact && this.mode === 'preview' ? 224 : low ? 352 : 640, h = Math.round(w / aspect)
     if (this.target.width !== w || this.target.height !== h) this.target.setSize(w, h)
     if (this.cam.aspect !== aspect) {
       this.cam.aspect = aspect
       this.cam.updateProjectionMatrix()
     }
     monitorCamera(s, this.cam, this.view.followForkTilt)
+    if (compact) this.view.depot.visibility(this.cam)
     // Calibrate to the installed, unloaded blade length once at a change
     // of tool. Pitch, bending and load motion never drive the guides.
     if (this.guideLength !== s.flex.length) {
