@@ -28,7 +28,10 @@ h1{font-size:clamp(80px,8.2vw,156px);line-height:1.04;letter-spacing:-.072em;mar
 .copy p{max-width:22em;font-size:clamp(19px,1.54vw,29px);font-weight:400;line-height:1.45;letter-spacing:-.02em;color:#eef1f2;text-wrap:pretty}
 .launch{gap:28px;justify-content:space-between;width:fit-content;margin:32px 0 15px;padding:17px 23px;background:var(--gold);border-radius:8px;color:#16120c;font-size:clamp(17px,1.25vw,24px);font-weight:700;letter-spacing:-.02em;transition:background .16s}
 .launch:hover{background:#ffc584}
-.controls{font-size:clamp(13px,1vw,17px);color:#c9d1d6}
+.launch{margin-bottom:4px}
+.controls{display:inline-flex;align-items:center;gap:9px;min-height:46px;font-size:clamp(15px,1.1vw,19px);font-weight:600;color:#eff4f7}
+.controls svg,.controls:hover{color:var(--gold)}
+.controls:hover{text-decoration:underline;text-underline-offset:4px}
 .gallery{padding-block:34px 40px}
 .titlebar{justify-content:space-between;gap:18px;margin-bottom:19px}
 h2{font-weight:650;letter-spacing:-.038em;font-size:clamp(23px,1.85vw,34px)}
@@ -77,7 +80,7 @@ body:has(dialog[open]){overflow:hidden}
 @media(max-width:520px){
  .brand{font-size:15px;gap:6px}.brand img{width:28px;height:28px}.language{gap:12px;font-size:13px}
  .models{gap:8px;justify-content:space-between}.model{font-size:13px;gap:6px}
- .launch{width:100%}.controls{text-align:center}.strip{grid-template-columns:1fr;gap:26px}
+ .launch{width:100%}.controls{display:flex;justify-content:center;border:1px solid #565b61;border-radius:8px;margin-top:10px}.strip{grid-template-columns:1fr;gap:26px}
  footer{font-size:13px}dialog .tools{padding:7px 8px;gap:4px}
 }
 @media(max-width:380px){
