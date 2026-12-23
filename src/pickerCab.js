@@ -8,7 +8,8 @@ import { bakeTrim } from './trim.js'
 import { pickerHandle } from './pickerHandle.js'
 import { pickerKnob } from './tiller.js'
 import { logo } from './coachwork.js'
-import {camAngle,stud,depth,arm,tooth,rest,open} from './pickerClamp.js'
+import {rest,open} from './pickerJaw.js'
+import {wideClamp} from './pickerGripper.js'
 import {runnerWidth} from './palletDims.js'
 import { DEG, pickerTruck } from './spec.js'
 const mm = .001
@@ -96,7 +97,7 @@ function finish(g){
   prune(g)
   return g
 }
-const releaseHinge=[0,132,310], releaseRaised=58*DEG
+const releaseHinge=[106,132,175], releaseRaised=-19*DEG
 function footwell(g){
   // The top surface stands 114 mm above the forks. The two arm sockets
   // and the centre clamp shoes sit below the bolted nosing.
@@ -118,32 +119,59 @@ function footwell(g){
     }
   }
   block(g,skin,0,106,715,988,8,18,2)
-  block(g,boot,0,107.5,414,942,11,581,4)
+  // Cut the rubber and its stud pattern around the rolled steel surround.
+  const [centre]=releaseHinge
+  const matEdge=outline([[-469,126],[centre-92,126],[centre-92,249],
+    [centre-92,272,centre-68,272],[centre+68,272],[centre+92,272,centre+92,249],
+    [centre+92,126],[469,126],[469,701],[-469,701]])
+  casting(g,boot,matEdge,11,113,2,0,0,true)
   const mat=decalMat(256,256,(c,w,h)=>{
     c.fillStyle='#272b2f';c.fillRect(0,0,w,h)
-    for(let j=0;j<16;j++)for(let i=0;i<16;i++){
-      const x=i*16+4+j%2*7,y=j*16+8
-      for(const [col,dy,r] of [['#101418',2,5.5],['#52585d',-1,5],['#34393d',1,4.7]]){
+    for(let j=0;j<16;j++)for(let i=-1;i<16;i++){
+      const x=i*16+8+j%2*8,y=j*16+8
+      for(const [col,dy,r] of [['#111416',1,6],['#383c40',-.4,5.5],
+        ['#51575c',-1,5],['#656b70',-1.6,4.2],['#484d51',0,4],['#3c4146',.7,3.4]]){
         c.fillStyle=col;c.beginPath();c.arc(x,y+dy,r,0,2*pi);c.fill()
       }
     }
   })
   mat.map.wrapS=mat.map.wrapT=T.RepeatWrapping
-  mat.map.repeat.set(5,3)
-  decal(g,mat,0,.114,.414,.932,.575,0,-pi/2)
-  // A transverse hinge sits at the operator end of the release pedal.
-  // Leave the space under the console lip clear for the folding tread.
-  block(g,edge,0,172,99,910,159,123,3).rotation.x=-.44
-  const bracket=part(g,'Release pedal mounting',...releaseHinge)
-  block(bracket,dark,0,-16,-58,114,5,139,2)
-  round(bracket,powder,0,0,0,6,114,'x')
-  for(const side of [-1,1]){
-    block(bracket,graphite,side*47,-7,-2,12,19,27,3)
-    round(bracket,dark,side*47,0,0,11,12,'x')
-    round(bracket,pin,side*54,0,0,8,3,'x')
-    hex(bracket,powder,side*57,0,0,5,4)
-    for(const z of [-111,-25])round(bracket,powder,side*47,-13,z,4,2,'y')
+  mat.map.repeat.set(4/932,2.5/575)
+  const rubber=new T.Shape(matEdge.getPoints(8).map(v=>new T.Vector2(v.x,-v.y)))
+  const textureFace=new T.ShapeGeometry(rubber).rotateX(-pi/2).scale(mm,mm,mm)
+  mesh(g,textureFace,mat,0,.114,0)
+  // The tall black rectangle is the opening in the raked kick plate.
+  for(const [a,b] of [[-455,centre-72],[centre+72,455]]){
+    block(g,edge,(a+b)/2,172,135,b-a,159,123,3).rotation.x=-.44
   }
+  const bracket=part(g,'Recessed release pedal bracket',...releaseHinge)
+  block(bracket,seam,0,44,-28,145,137,24)
+  block(bracket,graphite,0,34,-12,139,106,10,1)
+  for(const y of [22,49])screw(bracket,-12,y,-7,2.3)
+  // The folded flange sits in the mat, with a well for the linkage.
+  const rim=outline([[-87,-32],[-87,72],[-87,94,-65,94],[65,94],
+    [87,94,87,72],[87,-32],[66,-32],[66,67],[66,74,59,74],
+    [-59,74],[-66,74,-66,67],[-66,-32]])
+  casting(bracket,powder,rim,13,-14,4,0,0,true)
+  const trim=material(0x676b6c,.4,.37)
+  tube(bracket,trim,[[-84,-15,31],[-84,-15,69],[-82,-15,82],[-75,-15,89],
+    [-61,-15,91],[61,-15,91],[75,-15,89],[82,-15,82],[84,-15,69],[84,-15,31]],2,48)
+  block(bracket,knob,0,-28,17,139,2,110)
+  block(bracket,guard,0,-19,77,130,17,14,3)
+  // Each cheek turns into the well, tapering towards the console lip.
+  const returnFlange=outline([[-6,-11],[-6,91],[4,91],[48,-11]])
+  for(const side of [-1,1]){
+    const panel=casting(bracket,powder,returnFlange,5,5,1.5)
+    panel.rotation.y=-pi/2+side*.12
+    panel.position.set((side*65.5+2.5)*mm,0,0)
+    block(bracket,pin,side*62,-13,8,5,27,46,2)
+    round(bracket,pin,side*62,0,0,10,5,'x')
+    round(bracket,powder,side*59,0,0,6,2,'x')
+  }
+  round(bracket,powder,0,0,0,5,129,'x')
+  tube(bracket,powder,[[65,-8,1],[65,6,1],[65,9,0],[65,6,-1],[65,-5,-1],[65,-8,-4]],.85,16)
+  block(bracket,graphite,-62,-16,52,6,23,14,2)
+  round(bracket,pin,-58,-6,52,3,13,'x')
   round(g,seam,-97,115,411,87,5,'y')
   round(g,powder,-97,117,411,81,4,'y')
 }
@@ -153,68 +181,57 @@ function deadman(g) {
   for(let i=-6;i<=6;i++)block(p,guard,0,6.5,10*i,2*Math.sqrt(70**2-100*i*i),1.6,5)
   return finish(p)
 }
-function clampShoes(g){
-  // The release linkage and spring sit inside each shoe. Leave a slot
-  // through the inner wall for the full sweep of the gripper.
-  const lip=open/mm, steel=material(0x424548,.4,.37)
-  const profile=[[lip+2,-3],[182,-3],[182,263],[182,277,169,277],
-    [133,277],[126,277,121,272],[lip+4,230],[lip+2,228,lip+2,223]]
-  const plate=outline(profile)
-  const cheek=outline([...profile,[lip+2,189],[172,189],[172,22],[lip+2,22]])
-  for(const sign of [-1,1]){
-    const fixed=part(g,'Clamp shoe',0,0,724)
-    fixed.scale.x=sign
-    casting(fixed,steel,plate,7,0,2,0,0,true)
-    casting(fixed,edge,cheek,26,-6,1,0,0,true)
-    casting(fixed,steel,plate,7,-31,2,0,0,true)
-    block(fixed,edge,127,7,1,104,19,10,4)
-    block(fixed,powder,127,2,6,102,6,7,2)
-  }
-}
-
-function knurl(){
-  // Stagger the diamond peaks around the circumference. The peaks, not
-  // the recessed steel between them, touch the stringer at radius tooth.
-  const vertices=[], pitch=2*pi/64
-  const point=(a,y,r)=>[r*Math.cos(a),y*mm,r*Math.sin(a)]
-  for(let row=-1;row<=1;row++)for(let i=0;i<64;i++){
-    const a=(i+row/2)*pitch, y=4*row, valley=tooth-.002
-    const tip=point(a,y,tooth)
-    const ring=[point(a-pitch/2,y,valley),point(a,y+4,valley),
-      point(a+pitch/2,y,valley),point(a,y-4,valley)]
-    for(let j=0;j<4;j++)vertices.push(...tip,...ring[j],...ring[(j+1)%4])
-  }
-  const geo=new T.BufferGeometry()
-  geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
-  geo.computeVertexNormals()
-  return geo
-}
-function jaws(g){
-  const grip=knurl(), steel=material(0x51453f,.4,.37), r=tooth/mm-2
-  return [-1,1].map(sign=>{
-    const pivot=part(g,'Spring gripper • '+(sign<0?'left':'right'),sign*stud/mm,-19,724+depth/mm)
-    const pad=part(pivot,'Rounded gripper',-sign*arm/mm)
-    spindle(pad,steel,0,0,0,[[0,-10],[r-1.5,-10],[r,-8.5],
-      [r,8.5],[r-1.5,10],[0,10]],64).rotation.x=0
-    mesh(pad,grip,nickel,0,0,0)
-    return finish(pivot)
-  })
-}
-
 function releasePedal(frame){
+  // A short formed steel pedal projects from the mast-side pivot. The
+  // dark anti-slip strip stops just short of the exposed rolled nose.
   const p=part(frame,'Clamp release pedal',...releaseHinge)
-  // The toe points towards the console. Its top face turns upwards as
-  // the operator presses the tread down to the deck with the right foot.
-  round(p,dark,0,0,0,10,80,'x')
+  round(p,pin,0,0,0,6,114,'x')
+  const tread=outline([[-55,6],[55,6],[55,82],[55,90,47,90],
+    [-47,90],[-55,90,-55,82]])
+  casting(p,material(0x737473,.4,.37),tread,4.5,3,1,0,0,true)
+  block(p,knob,0,3.1,39,111,1.2,67,.5)
+  const cheek=outline([[-4,1],[25,-1],[71,-1],[68,-10],[52,-11],
+    [43,-11],[38,-10,36,-6],[29,-5],[5,-5],[-4,-4]])
+  // Two pierced tabs hang below the fold, straddling a central cutout.
+  const skirt=outline([[-54,-2],[54,-2],[54,-8],[52,-11,38,-11],
+    [35,-11,35,-16],[35,-23,29,-23],[24,-23],[18,-23,18,-16],
+    [18,-11,14,-11],[-14,-11],[-18,-11,-18,-16],[-18,-23,-24,-23],
+    [-29,-23],[-35,-23,-35,-16],[-35,-11,-38,-11],[-54,-11,-54,-8]])
   for(const side of [-1,1]){
-    block(p,graphite,side*29,-4,-25,12,11,50,2)
-    block(p,edge,side*29,-7,-40,13,7,26,2).rotation.x=.21
+    const ear=casting(p,pin,cheek,5,5,.65)
+    ear.rotation.y=-pi/2
+    ear.position.set((side*52+2.5)*mm,0,0)
+    const hole=new T.Path()
+    hole.absarc(side*27,-16,3.4,0,2*pi)
+    skirt.holes.push(hole)
   }
-  block(p,pin,0,-3.5,-73,99,6,78,3)
-  block(p,boot,0,2,-73,96,8,75,3)
-  for(let j=-3;j<=3;j++)block(p,graphite,0,6.4,-73+9*j,85,2.5,3)
-  p.rotation.x=releaseRaised
-  return finish(p)
+  casting(p,well,skirt,6,65,.65)
+  round(p,powder,-29,-22,45,3,14,'x')
+  block(p,edge,-29,-13,46,5,24,15,1)
+  finish(p)
+  // A short extension spring underneath the tread stretches as the
+  // pedal goes down. Both eyes remain attached throughout the stroke.
+  const turns=11, wire=[[0,0,0],[0,6,0]]
+  for(let i=0;i<=turns*8;i++){
+    const a=i*pi/4
+    wire.push([3.8*Math.cos(a),8+i*43/(turns*8),3.8*Math.sin(a)])
+  }
+  wire.push([0,53,0],[0,60,0])
+  const spring=tube(frame,edge,wire,.89,turns*9)
+  spring.name='Clamp pedal return spring'
+  const fixed=new T.Vector3(-.058,-.006,.052),delta=new T.Vector3(),axis=new T.Vector3(0,1,0)
+  p.userData.setTravel=travel=>{
+    const angle=releaseRaised*(1-T.MathUtils.clamp(travel,0,1))
+    if(angle===p.rotation.x)return
+    p.rotation.x=angle
+    delta.set(-.035,-.022,.045).applyQuaternion(p.quaternion)
+    spring.position.addVectors(p.position,delta)
+    delta.subVectors(fixed,delta)
+    spring.scale.y=delta.length()/.060
+    spring.quaternion.setFromUnitVectors(axis,delta.normalize())
+  }
+  p.userData.setTravel(0)
+  return p
 }
 function gate(g,sign) {
   // Single bar, rubber end cap and bolted trunnion. Both arms
@@ -645,7 +662,6 @@ export class PickerCab {
     frame.rotation.y=pi
     const fixed=part(frame,'Moving platform, cowl and overhead guard')
     footwell(fixed)
-    clampShoes(fixed)
     consoleBody(fixed)
     canopy(fixed)
     lightKit(fixed)
@@ -659,7 +675,8 @@ export class PickerCab {
     this.control=pickerHandle(frame)
     this.gates=[gate(frame,-1),gate(frame,1)]
     this.pedal=deadman(frame)
-    this.clamp=jaws(frame)
+    this.grippers=wideClamp(frame)
+    this.clamp=this.grippers.map(hand=>hand.pivot)
     this.release=releasePedal(frame)
     this.tether=lanyard(frame)
     this.hornButton=document.getElementById?.('horn')
@@ -681,12 +698,12 @@ export class PickerCab {
     const fraction=T.MathUtils.clamp(s.gateFraction??+!!s.gateOpen,0,1)
     for(const p of this.gates)p.rotation.x=-fraction*pi/2
     const half=runnerWidth(s.load)/2
-    for(const [i,cam] of this.clamp.entries()){
+    for(const [i,hand] of this.grippers.entries()){
       const gap=i===0?s.jawLeft:s.jawRight
       const fallback=s.palletGripped?half+(i===0?1:-1)*(s.load?.dx||0):rest
-      cam.rotation.y=(i===0?1:-1)*camAngle(gap??T.MathUtils.clamp(fallback,rest,open))
+      hand.update(gap??T.MathUtils.clamp(fallback,rest,open))
     }
-    this.release.rotation.x=releaseRaised*(1-T.MathUtils.clamp(s.releaseTravel||0,0,1))
+    this.release.userData.setTravel(s.releaseTravel||0)
     this.tether.tape.scale.y=s.tethered===false?1.05:4.5
     this.tether.end.position.y=-.167-.1*this.tether.tape.scale.y
     this.display(s,gauges)

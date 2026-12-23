@@ -429,7 +429,7 @@ export function truckBoxes(s) {
       // The two cheeks enter separate pockets flanking the stringer.
       // Leave the deck reactions to the two flexible blades when a
       // seated pallet rocks between contact steps. Preserve the sides.
-      cab(side*.127,-.022,-.1395,.114,.032,.279)
+      cab(side*.1335,-.022,-.1395,.127,.032,.279)
       out.at(-1).pocketPart='clamp'
     }
   } else if (dock)

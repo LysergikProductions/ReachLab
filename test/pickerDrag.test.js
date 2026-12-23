@@ -22,11 +22,11 @@ function seated(hz){
 for(const hz of [60,120,240]){
   test('Excess floor resistance pulls the timber out without a release at '+hz+' TPS',()=>{
     const s=seated(hz)
-    const start=s.o.z, p=s.near.p, wood=p.z, capacity=s.gripN
+    const start=s.o.z, p=s.near.p, wood=p.z, capacity=s.gripN, seatedZ=s.clampZ
     s.cfg.palletMu=.8
     run(s,.5,{drive:-1})
     assert.ok(s.dragN>.95*capacity && s.dragN<=capacity+1)
-    assert.ok(s.clampZ>.04 && s.releaseTravel===0)
+    assert.ok(s.clampZ>seatedZ+.005 && s.releaseTravel===0)
     run(s,2.5,{drive:-1})
     assert.ok(s.o.z-start>1 && Math.abs(p.z-wood)<.015)
     assert.ok(!s.palletGripped && !s.releaseActive)

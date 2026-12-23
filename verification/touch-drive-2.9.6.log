@@ -1,0 +1,12 @@
+pick 5500 N 0.0 0° 0.88 m Tap Pick
+release 5500 F 2.1 0° 0.08 m Pedal down  ·  Grippers open
+Order workflow passed
+drive-5500 5500 F 3.4 63° 0.83 m Lower to step off
+portrait-5500 5500 R 2.3 -5° 0.83 m Lower to step off
+drive-7500 7500 F 4.0 60° 1.13 m
+hydraulics 7500 ['0 mm', '0.0°', '0 mm'] ['84 mm', '3.1°', '209 mm']
+portrait-7500 7500 R 1.8 -5° 1.13 m
+drive-4250 4250 F 4.7 64° 0.97 m
+hydraulics 4250 ['0 mm', '0.0°', '0 mm'] ['84 mm', '3.1°', '0 mm']
+portrait-4250 4250 R 1.9 -5° 0.97 m
+Touch driving, order picking, cancellation, rotation and hydraulics passed offline.

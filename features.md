@@ -37,7 +37,7 @@ Press **Right Arrow** to face the rack and **Left Arrow** to look across the ais
 
 The prompt measures travel along the aisle and lift relative to the next carton. **W** leads with the power unit. **S** leads with the forks. This mapping stays the same in every view. Release the lift control and stop before opening the gates with **Q**. **E** transfers one carton when the panel turns green. Close the gates to regain travel and lift. **X** toggles the tether when stopped near the floor. ReachLab automatically connects it when boarding. The gates and tether are simplified simulation controls.
 
-The 5500 handle pivots from the right side of the moulded pocket. It uses the same thumb lift control as the 7500 and 4250. Push it towards the mast for forward travel, or pull it towards the platform for reverse. The lift roller faces inwards. Open **6 → Handle → Isolate** to see the two red finger buttons move with **E** and **Q**.
+The 5500 handle pivots from the right side of the moulded pocket. The thumb rests in a shallow cup that rocks with the lift input. Push it towards the mast for forward travel, or pull it towards the platform for reverse. Use **↑ / ↓** to move the thumb lever. Open **6 → Handle → Isolate** to see the two red finger buttons move with **E** and **Q**.
 
 Open **6 → Display** and steer. The five lights below deck height track the drive tyre. The centre light is green below 5°. The adjacent yellow light covers 5° through 30° in either direction. The outer red light comes on beyond 30°. Check this before moving. The lights show wheel angle only and cannot detect shelf clearance. Switch to **Platform** and press **Q** at rest to see how the rubber gate ends swing clear of the deck.
 
@@ -47,15 +47,15 @@ In **6 → Beacon**, the amber lens flashes twice per cycle on the fixed cover e
 
 ### Gripping and releasing a pallet
 
-Choose **O → Pickup** and hold **Shift + S** to approach a floor pallet. In **6 → Clamp**, the cutaway shows the centre runner opening two knurled pads. The readout gives the timber width, actual gap and force along the forks during contact. Compare narrow and wide runners with **Setup → Centre runner width**.
+Choose **O → Pickup** and hold **Shift + S** to approach a floor pallet. In **6 → Clamp**, the cutaway shows the centre runner spreading two curved, toothed jaws. Choose **Under covers** to watch the springs stretch and the pull bars move. Select it again to replace the covers. The readout gives the timber width, actual gap and force along the forks during contact. Compare narrow and wide runners with **Setup → Centre runner width**.
 
-An empty pallet can move before the springs yield. Choose **Cartons → Bare 29 kg** to try this. Hold **L** or hold down the on-screen pedal control to retract the pads. Enter with **Shift + S**, then let go of **L** when seated. The right-foot pedal rises immediately and the springs close the pads against the runner. Watch this motion under **6 → Pedal**.
+An empty pallet can move before the springs yield. Choose **Cartons → Bare 29 kg** to try this. Hold **L** or hold down the on-screen pedal control to retract the jaws. Enter with **Shift + S**, then let go of **L** when seated. The right-foot pedal rises immediately and the springs close the jaws against the runner. Watch this motion under **6 → Pedal**.
 
 Try **W** with the pallet still on the floor. The pallet may slide, the drive tyre may spin, or the timber may slip out. Vary the pallet mass, tyre grip and pallet / floor friction to compare. To withdraw cleanly, lower the blades clear of the deck and keep **L** down while travelling truck first. Lifting off too soon can grip the runner again.
 
 The 5500 has fixed forks. Reach, side shift, tilt, extensions and the separate drum attachment are unavailable. Use **O → Open floor** to try the full mast travel. See the [illustrated 5500 guide](ReachLab-2.9.1-Reference.html) for the dimensions and assumptions.
 
-**6** opens eleven live inspection views. Drag to orbit, right-drag to pan and scroll to zoom. The labels follow steering, roller speed, mast stage travel, deck height and battery readings. **R** shows the left and right fork stress estimates and colours the blades. Hover to compare the two at the same distance from the heel.
+**6** opens thirteen live inspection views. Drag to orbit, right-drag to pan and scroll to zoom. The labels follow steering, roller speed, mast stage travel, deck height and battery readings. **R** shows the left and right fork stress estimates and colours the blades. Hover to compare the two at the same distance from the heel.
 
 ## Work across the warehouse
 
@@ -208,7 +208,7 @@ Press **O** to open Setup. The scene sets the initial position, load and task. R
 
 **Count the turns.** In Cab, hold **Shift + A** past **LOCK**. On the 5500 and 7500 the disc keeps spinning while the yellow axle marker stays put. Reverse to **Shift + D** and the marker moves immediately. Count the spinner passes to the opposite lock. The defaults are three turns for the 5500 and six for the 7500. The 4250 crank stops at both limits. Each truck saves its own steering ratio.
 
-**Try a tight turn.** Watch **Ground** at the far left of the driving panel. With travel limits enabled, the 4250 changes the cap to 8 km/h from 18° and 4 km/h from 50°, in either direction. Each change takes 1.5 simulated seconds. These are adjustable estimates in **Setup → Steering speed limits**. The height limit can reduce speed further.
+**Try a tight turn.** Watch **Ground** at the far left of the driving panel. With travel limits enabled, the 4250 changes the cap to 8 km/h from 15° and 4 km/h from 45°, in either direction. Each change takes 1.5 simulated seconds. These are adjustable estimates in **Setup → Steering speed limits**. The height limit can reduce speed further.
 
 ![4250 steering motor, sprocket, chain and rear tyres in inspection mode](screenshots/dockstocker-steering.jpg)
 

@@ -1,16 +1,22 @@
-# ReachLab 2.9.5
+# ReachLab 2.9.6
 
 Pick six cases from a warehouse rack with the ReachWorks 5500. Unload trailers with the 4250 Dockstocker or put freight away with the 7500 single reach. All three trucks share one warehouse, and the physics, instruments, audio and 3D models run offline.
 
 [Open ReachLab](ReachLab.html) · [5500 reference drawings and photographs](ReachLab-2.9.1-Reference.html) · [Feature guide](features.md) · [Technical reference](REFERENCE.md)
 
-## New in 2.9.5
+## New in 2.9.6
 
-Try **5500 → Setup → Pickup → Cartons → Bare 29 kg**. Hold **Shift + S** and watch the empty pallet slide ahead of the [spring-loaded grippers](screenshots/5500-grippers.jpg). Hold **L** while driving in to [retract the pads](screenshots/5500-release.jpg). Let go of **L** and the [foot pedal](screenshots/5500-pedal.jpg) returns immediately. Each spring presses its pad against the runner. With heavier freight the runner can spread the pads on its own.
+The 5500 has [curved steel jaws](screenshots/5500-grippers.jpg) with smooth heels and three staggered rows of teeth. Open **6 → Clamp → Under covers** to see the [return springs and pull bars](screenshots/5500-under-covers.jpg). Watch a stringer spread the jaws one at a time or hold **L** to pull both clear. The contact model uses the same curved edge you see on screen.
+
+**6 → Pedal** shows the [recessed release](screenshots/5500-pedal.jpg) at the bottom of the console. **6 → Handle** shows the [concave thumb lever](screenshots/5500-grip.jpg) moving with **↑ / ↓**. The 4250 and 7500 keep their original paddles.
+
+The Dockstocker’s steering speed cap now eases towards 8 km/h at 15° and 4 km/h at 45° in either direction. Each transition takes 1.5 s. See the [build checks](verification/release-2.9.6.md) and [modelling notes](PICKER-CHASSIS.md#pallet-clamp).
+
+## Trying the grippers
+
+Try **5500 → Setup → Pickup → Cartons → Bare 29 kg**. Hold **Shift + S** and watch the empty pallet slide ahead of the [spring-loaded grippers](screenshots/5500-grippers.jpg). Hold **L** while driving in to [retract the jaws](screenshots/5500-release.jpg). Let go of **L** and the [foot pedal](screenshots/5500-pedal.jpg) returns immediately. Each spring presses its jaw against the runner. With heavier freight the runner can spread the jaws on its own.
 
 With the pallet resting on the floor, **W** can [drag the pallet](screenshots/5500-clamp.jpg). If the tyres run out of traction the drive wheel spins. If the timber slips through the grippers the truck pulls free. To leave the pallet behind, hold **L** throughout withdrawal with **Shift + W**. On a touch screen, keep **Hold pedal** pressed with one finger while moving with another.
-
-Press **6** and choose **Pedal**, **Clamp** or **Handle**. The [5500 handle](screenshots/5500-grip.jpg) pivots from inside the moulded right-hand recess and retains the lift roller. The drive tyre angle shows green below 5°, yellow from 5° through 30° and red above 30°, even at rest. The [amber beacon](screenshots/5500-beacon.jpg) now flashes twice per cycle. See the [checks](verification/release-2.9.5.md) and [modelling assumptions](PICKER-CHASSIS.md).
 
 ## Play on a phone or tablet
 

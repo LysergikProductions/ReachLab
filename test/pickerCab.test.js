@@ -56,7 +56,7 @@ test('5500 • deck, shoes, mesh and overhead guard follow the fork top',()=>sta
   near(cab.disc.getWorldPosition(new V()).y,disc.y+pickerTruck.lift)
 }))
 
-test('5500 • picker moulding retains the 01 roller and plungers at each level of detail',()=>station(({cab})=>{
+test('5500 • picker moulding retains the 01 lift joint and plungers at each level of detail',()=>station(({cab})=>{
   const dock=dockHandle(new Group()),grip=cab.control
   const lod=g=>g.root.getObjectByName('Travel pin assembly').levels
   assert.equal(grip.levels.length,3)
@@ -74,7 +74,10 @@ test('5500 • picker moulding retains the 01 roller and plungers at each level 
       near(joint.parent.position.distanceTo(grip.levels[0][j].parent.position),0)
       near(joint.parent.quaternion.angleTo(grip.levels[0][j].parent.quaternion),0)
       const a=joint.children[0],b=original.children[0]
-      assert.ok(a.geometry===b.geometry&&a.material===b.material)
+      if(j===2){
+        assert.equal(a.name,'5500 • recessed thumb lever')
+        assert.notEqual(a.geometry,b.geometry)
+      }else assert.ok(a.geometry===b.geometry&&a.material===b.material)
     }
   }
 }))
@@ -196,7 +199,7 @@ test('5500 • gate arc, retracting tether, clamp gap and display state',()=>sta
   assert.equal(cab.root.visible,false)
 }))
 
-test('5500 • rounded grippers track both runner edges and retract under the covers',()=>station(({head,cab,s,draw})=>{
+test('5500 • welded jaws follow both runner edges and retract inside open-sided guides',()=>station(({head,cab,s,draw})=>{
   const [left,right]=cab.clamp
   const ray=(x,z)=>new Raycaster(new V(x,.05,z),new V(0,-1,0)).intersectObject(head)[0]
   for(const sign of [-1,1]){
@@ -204,6 +207,14 @@ test('5500 • rounded grippers track both runner edges and retract under the co
     near(ray(sign*.05,-.13).point.y,-.009)
     for(const z of [-.035,-.08,-.139,-.175])near(ray(sign*.12,z).point.y,0)
   }
+  // There is a short rounded heel, a much longer toothed lead-in
+  // and clear space between the upper and lower skins at the rear.
+  near(ray(.018,-.095).point.y,-.009)
+  assert.equal(ray(.018,-.135),undefined)
+  assert.equal(ray(.045,-.060),undefined)
+  near(ray(.045,-.14).point.y,-.009)
+  const coils=cab.grippers.map(hand=>hand.pivot.parent.getObjectByName('Jaw return spring'))
+  const initial=coils[0].scale.z
   // The runner forces the jaws apart before the pallet is fully seated.
   for(const mm of [32,38,51,89,94,110,127]){
     const half=mm/2000
@@ -215,14 +226,19 @@ test('5500 • rounded grippers track both runner edges and retract under the co
     near(bounds(right).max.x,-half+dx,.00015)
     for(const pad of [left,right]){
       const b=bounds(pad)
-      near(b.max.z-b.min.z,.093,.00015)
-      near(b.max.x-b.min.x,.093,.00015)
-      assert.ok(b.min.z>-.189 && b.max.z<-.022)
+      // A long asymmetric leaf, rotating around a stationary outer stud.
+      const pin=pad.getWorldPosition(new V())
+      near(Math.abs(pin.x),.152)
+      near(pin.z,-.160)
+      assert.ok(b.max.z-b.min.z>.110 && b.max.x-b.min.x>.10)
+      assert.ok(b.min.z>-.19 && b.max.z<0)
+      assert.ok(b.min.y>-.032 && b.max.y<-.006)
     }
   }
   s.releaseTravel=1
   s.jawLeft=s.jawRight=.070
   draw()
+  assert.ok(coils.every(s=>s.scale.z>1.3*initial))
   near(bounds(left).min.x,.070,.00015)
   near(bounds(right).max.x,-.070,.00015)
   for(const sign of [-1,1]){
@@ -235,27 +251,41 @@ test('5500 • rounded grippers track both runner edges and retract under the co
   draw()
   near(bounds(left).min.x,.012,.00015)
   near(bounds(right).max.x,-.012,.00015)
-  assert.ok(cab.release.rotation.x>.9)
+  near(coils[0].scale.z,initial)
+  assert.ok(cab.release.rotation.x<0)
 }))
 
 test('5500 • the right-foot release folds down and returns independently of the presence pedal',()=>station(({head,cab,s,draw})=>{
   const pedal=cab.release, hinge=pedal.getWorldPosition(new V())
   const presence=cab.pedal.getWorldPosition(new V())
-  assert.ok(hinge.x<presence.x && hinge.z>presence.z)
+  assert.ok(hinge.x<-.09 && hinge.x<presence.x && hinge.z>presence.z)
+  // The pivot is recessed between the two cheeks of the kick plate.
+  const wall=x=>new Raycaster(new V(x,.182,.30),new V(0,0,1)).intersectObject(head)[0].point.z
+  assert.ok(wall(-.15)>hinge.z)
+  assert.ok(wall(-.03)<hinge.z && wall(-.185)<hinge.z)
+  const spring=head.getObjectByName('Clamp pedal return spring')
+  let length=0
   const up=bounds(pedal).max.y
-  assert.ok(up>.22 && up<.23)
+  assert.ok(up>.155 && up<.17)
   let y=Infinity
   for(const travel of [0,.25,.5,.75,1]){
     s.releaseTravel=travel
     draw()
     const b=bounds(pedal)
-    assert.ok(b.min.y>.114 && b.max.y<y)
+    // Only the underside tabs and spring enter the well below mat level.
+    assert.ok(b.min.y>.104 && b.max.y<y)
+    const coil=bounds(spring)
+    assert.ok(coil.min.y>.104 && coil.max.y<.134)
+    near(spring.localToWorld(new V(0,.060,0)).distanceTo(new V(-.048,.126,.497)),0)
     y=b.max.y
+    assert.ok(spring.scale.y>length)
+    length=spring.scale.y
+    assert.ok(b.min.z>.45 && b.min.z<.47)
     near(pedal.getWorldPosition(new V()).distanceTo(hinge),0)
     near(cab.pedal.getWorldPosition(new V()).distanceTo(presence),0)
-    // The ribbed face remains visible throughout the stroke.
-    const eye=new V(.256,.545,-.025)
-    const aim=pedal.localToWorld(new V(0,.00765,-.073))
+    // The flat anti-slip strip remains in view throughout the stroke.
+    const eye=new V(.11,.36,.21)
+    const aim=pedal.localToWorld(new V(0,.0037,.058))
     const hit=new Raycaster(eye,aim.clone().sub(eye).normalize()).intersectObject(head)[0]
     near(hit.point.distanceTo(aim),0)
   }
@@ -263,4 +293,5 @@ test('5500 • the right-foot release folds down and returns independently of th
   s.releaseTravel=0
   draw()
   near(bounds(pedal).max.y,up)
+  assert.ok(spring.scale.y<length)
 }))

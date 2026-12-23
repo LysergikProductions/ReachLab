@@ -18,7 +18,7 @@ test('4250 • two symmetric thresholds, 1.5 seconds per cap transition at all t
     for(const hz of [60,120,240]) for (const side of [-1,1]) {
       setPhysicsRate(hz)
       const s=dock()
-      for(const [a,target] of [[17.99,max],[18,8],[19.99,8],[20,8],[49.99,8],[50,4],[87,4],[49.99,8],[18,8],[17.99,max]]) {
+      for(const [a,target] of [[14.99,max],[15,8],[15.01,8],[44.99,8],[45,4],[45.01,4],[87,4],[44.99,8],[15,8],[14.99,max]]) {
         const from = s.turnCap*3.6
         s.steer=side*a*DEG
         for(let i=1;i<=hz*rampSeconds;++i) {
@@ -34,21 +34,24 @@ test('4250 • two symmetric thresholds, 1.5 seconds per cap transition at all t
   } finally {setPhysicsRate(initial)}
 })
 
-test('4250 • applying throttle at exactly 18° begins the eased 8 km/h cap on either side',()=>{
+test('4250 • forward and reverse travel cross both 15° and 45° thresholds on either side',()=>{
   for(const drive of [-1,1]) for(const side of [-1,1]){
-    const s=dock()
-    s.steer=side*17.99*DEG
-    run(s,3,{drive})
-    near(s.limit*3.6,max)
-    s.steer=side*18*DEG
-    run(s,TPS*rampSeconds/2,{drive})
-    near(s.turnTarget*3.6,8)
-    near(s.limit*3.6,(max+8)/2)
-    run(s,TPS*rampSeconds/2,{drive})
-    near(s.limit*3.6,8)
-    s.steer=side*17.99*DEG
-    run(s,TPS*rampSeconds,{drive})
-    near(s.limit*3.6,max)
+    for(const [angle,before,after] of [[15,max,8],[45,8,4]]){
+      const s=dock()
+      s.steer=side*(angle-.01)*DEG
+      run(s,TPS*rampSeconds)
+      near(s.limit*3.6,before)
+      s.steer=side*angle*DEG
+      run(s,TPS*rampSeconds/2,{drive})
+      near(s.turnTarget*3.6,after)
+      near(s.limit*3.6,(before+after)/2)
+      run(s,TPS*rampSeconds/2,{drive})
+      near(s.limit*3.6,after)
+      assert.equal(Math.sign(s.speed),drive)
+      s.steer=side*(angle-.01)*DEG
+      run(s,TPS*rampSeconds,{drive})
+      near(s.limit*3.6,before)
+    }
   }
 })
 
@@ -116,7 +119,7 @@ test('4250 • full throttle follows the ground-speed cap even when the inside f
     s.steer=angle*DEG
     run(s,TPS*rampSeconds+30)
     run(s,TPS*3,{drive})
-    const expected=Math.abs(angle)>50?4:8
+    const expected=Math.abs(angle)>=45?4:8
     near(s.limit*3.6,expected)
     near(s.groundSpeed*3.6,expected,.13)
     assert.equal(Math.sign(s.speed),drive)
@@ -128,8 +131,8 @@ test('4250 • full throttle follows the ground-speed cap even when the inside f
 })
 
 test('4250 • configured caps combine with lift limits, fine control and the ungoverned test mode',()=>{
-  for (const [height,angle,target] of [[.2,10,max],[.2,15,6.3],[.2,45,3.4],[1,20,5.6],[1,56,3.4],[3,54,2.9]]) {
-    const s=dock({height,turnAngle1:15,turnSpeed1:6.3,turnAngle2:45,turnSpeed2:3.4})
+  for (const [height,angle,target] of [[.2,15,max],[.2,20,6.3],[.2,45,6.3],[.2,55,3.4],[1,20,5.6],[1,56,3.4],[3,56,2.9]]) {
+    const s=dock({height,turnAngle1:20,turnSpeed1:6.3,turnAngle2:55,turnSpeed2:3.4})
     s.steer=angle*DEG
     run(s,TPS*rampSeconds+12)
     near(s.limit*3.6,target)

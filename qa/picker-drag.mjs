@@ -25,7 +25,7 @@ for(const rate of [60,120,240]){
   const pushed=p.z
   s.releaseHeld=true
   run(.23)
-  run(.45,{drive:1,fine:true})
+  run(.43,{drive:1,fine:true})
   run(.8,{brake:true})
   show('entered')
   assert.ok(Math.abs(p.z-pushed)<.001 && s.clampZ<.025 && !s.palletGripped)

@@ -25,7 +25,7 @@ const pickerViews=[
   ['Display',[0,1.335,.555],Math.PI,.433,.369,32],
   ['Battery',[-.598,.765,-.294],-1.82,.312,.812,39],
   ['Beacon',[0,1.229,strobeZ/1000],.53,.44,.56,34],
-  ['Pedal',[.050,.149,.370],2.66,.727,.596,43]
+  ['Pedal',[-.106,.144,.501],2.50,.546,.422,40]
 ]
 const presets = [
   // look-at point (truck metres), yaw, elevation, distance, vertical field
@@ -113,16 +113,18 @@ export function setDetail(v,id,enabled=true) {
   panels.onclick=()=>{v.panelsOff=!v.panelsOff;updatePanels();v.dirty=true}
   updatePanels()
   const service=dock && id===7, operator=!v.inspectPicker && isConsole(dock,id)
+  const clamp=v.inspectPicker && id===5
   const grip=v.inspectPicker ? id===6 : isHandle(dock,id)
   const plate=!v.inspectPicker && !dock && id===6
-  solo.hidden = v.inspectPicker ? !grip : id<0 || (dock ? id===0 || id>8 : id>2 && !operator && !plate)
-  solo.textContent=operator?'Operator view':service?'Internals':plate?'Data plate':'Isolate'
+  solo.hidden = v.inspectPicker ? !grip && !clamp : id<0 || (dock ? id===0 || id>8 : id>2 && !operator && !plate)
+  solo.textContent=clamp?'Under covers':operator?'Operator view':service?'Internals':plate?'Data plate':'Isolate'
   document.body.classList.toggle('dockInspection',!!dock && id>=0)
   button('detailMeasure').hidden=v.inspectPicker?id<0:!dock || id<1 || id>5
   document.body.classList.toggle('pickerInspection',!!v.inspectPicker && id>=0)
   const refreshSolo=()=>{
     solo.setAttribute('aria-pressed',String(!!v.soloPart))
-    solo.title=v.soloPart?(operator?'Return to the console':plate?'Return to the footwell':'Show the rest of the truck'):
+    solo.title=clamp?(v.soloPart?'Refit the steel guides':'Watch the jaw pivots, return springs and pull bars · hold L'):
+      v.soloPart?(operator?'Return to the console':plate?'Return to the footwell':'Show the rest of the truck'):
       operator?'Look down from the normal cab eye position':plate?'Read the simulator data plate':
       grip?'See the red finger switches · Q / E':service?'Inspect the traction battery, controllers, pump and valve bank':'Hide the rest of the truck'
   }
@@ -329,7 +331,9 @@ export function drawDetail(v,s) {
   }
   mask(truck.load)
   const runner=s.picker && v.detail===5 && showStringer(truck,s)
-  if(s.picker && v.soloPart && v.detail===6){
+  if(s.picker && v.soloPart && v.detail===5){
+    for(const hand of truck.pickerCab.grippers)mask(hand.cover)
+  }else if(s.picker && v.soloPart && v.detail===6){
     const handle=truck.pickerCab.control.root
     for(let node=handle; node && node!==truck.g; node=node.parent)
       for(const sibling of node.parent.children) if(sibling!==node)mask(sibling)

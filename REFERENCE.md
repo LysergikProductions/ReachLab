@@ -1,4 +1,4 @@
-# ReachLab 2.9.5 technical reference
+# ReachLab 2.9.6 technical reference
 
 Open **ReachLab.html** in a WebGL 2 browser with JavaScript enabled. The first run starts on the 5500 in aisle A. The [feature guide](features.md) covers all three models and the loading dock. The older 4250 and 7500 static export notes below apply to those vehicles only.
 
@@ -38,7 +38,7 @@ The [reference guide](ReachLab-2.9.1-Reference.html) cross-references Raymond pr
 | Height governor | The selected service-manual option reduces the travel request from 10.4 km/h at 1.524 m to 1.609 km/h at 6.096 m. The truck can coast or slide faster than the requested speed. The model does not include automatic aisle guidance. |
 | Source stock and cases | Six extra rack pallets carry individually labelled cases. The current target follows a fixed manifest. Source and destination centres and principal inertias use mass-weighted positions and the parallel axis theorem. Stock keeps one conservative box above each deck. The transfer is instantaneous. Individual cartons have no independent sliding or hand animation. |
 | Gates and tether | The simulation allows gate changes at rest. A 0.32 s stroke and an open gate inhibit motion. Tether changes and stepping off require low forks, at most 0.19 m. The two sides operate together. Tether and pedal behaviour represent model choices. There is no fall dynamics model. |
-| Pallet clamp | [Two rounded grippers](src/pickerClamp.js) bear on the timber independently. A finite forward reaction can push a light pallet ahead during entry. Once both pads contact the runner, spring pressure and texture set the available axial grip. A free pallet and the truck exchange equal and opposite impulses at the pads. A carried pallet uses the same force budget when checking static equilibrium. |
+| Pallet clamp | Both [welded jaws](src/pickerGripper.js) follow the [same profile](src/pickerJaw.js) used by the [contact solver](src/pickerClamp.js). It finds the first corner and the side contact on each jaw separately, including skew. A finite forward reaction can push a light pallet ahead during entry. Once both jaws contact the runner, spring pressure and texture set the available axial grip. A free pallet and the truck exchange equal and opposite impulses at the pads. A carried pallet uses the same force budget when checking static equilibrium. |
 | Mechanical release | Hold L, the desktop pedal button or the touch pedal throughout withdrawal or entry. Lifting off removes cable tension on the next physics step, even if the runner has not moved. In the 5500 CSV, `stringer_gripped` replaces `stringer_locked`. New columns report the estimated axial capacity, signed runner force (positive when pulling), entry resistance limit and pedal fraction. The force sample is from the last independent-body solve. A pallet condensed into the truck inertia has no separate impulse row. |
 | Tractor beacon | A [switched amber strobe](src/pickerBeacon.js) on the stationary cover follows simulation time. Each 725 ms cycle contains a 135 ms flash, a 65 ms gap, a 220 ms flash and 305 ms of darkness. The [chassis notes](PICKER-CHASSIS.md) describe the reference and assumptions. |
 | Fork readout | Each blade has a 33-station nominal bending profile. The load resultant and pressure centre feed a tapered cantilever with 128 integration intervals, steel density 7,850 kg/m³ and E of 210 GPa. Integrating M/EI gives the elastic slope. The stress display uses the rectangular section modulus and includes exposed steel weight. It omits local cam contact, weld stresses, permanent set and shocks. The independent damage solver remains active. |
@@ -256,9 +256,9 @@ The 4250 reads the actual rear wheel angle and the **Ground** value at the far l
 
 | Wheel angle either way | Default ground speed cap |
 | --- | ---: |
-| Below 18° | 12.9 km/h |
-| From 18° to below 50° | 8.0 km/h |
-| 50° and above | 4.0 km/h |
+| Below 15° | 12.9 km/h |
+| From 15° to below 45° | 8.0 km/h |
+| 45° and above | 4.0 km/h |
 
 The two angles and reduced speeds are simulator estimates. Change them in **Setup → Steering speed limits**. Each crossing starts a 1.5-second eased transition from the current limit, including when straightening or reversing a turn before the last transition ends. The lower of the height and steering limits applies in both travel directions. The drive and tyre model still determines actual acceleration and braking, so brief overshoot and small speed differences can occur. Turning off **Travel limits by height and steering** disables both limits for experiments. The 7500 retains its own travel controls.
 
@@ -398,7 +398,7 @@ The two display checks drive each truck in both directions through the cutoff, l
 
 The [ascent](verification/sight-motion.log) and [round trip](verification/sight-cycle.log) checks use the live hydraulic model, both truck meshes and the local sight solver. They sample an open aisle at 60 frames per second, 1280 × 800, 77° and normal zoom, with bare forks and a 1,100 kg pallet. The highest measured eye acceleration across the four ascents fell from 34.12 m/s² in the [2.6.3 baseline](verification/sight-baseline-2.6.3.log) to 0.84 m/s². The entire display glass projected inside the camera frame during all four ascents. Projection alone cannot detect occlusion. Separate ray checks count visible targets, and browser checks exercise the rendered cab with the HUD.
 
-See the [ground-speed measurements](verification/4250-ground-speed.log) for 60 runs at three physics rates. Each holds a fixed angle for 1.6 seconds before 3.6 seconds of drive. The verification folder includes the [2.6.5 suite](verification/tests-2.6.5.log) and [browser steering checks](verification/steering-browser.log) along with the 2.6.4 display checks and 4250 export reports. Earlier geometry and browser checks remain as references. The optional browser comparison uses an older F6 reference file. To run that comparison, install playwright-core with `npm install --no-save --package-lock=false playwright-core`, set CHROMIUM to a local browser executable and run `node qa/check.mjs`. The baseline directory holds inherited physics notes.
+See the [ground-speed measurements](verification/4250-ground-speed.log) for 72 runs in forward and reverse at three physics rates. Each holds a fixed angle for 1.6 seconds before 3.6 seconds of drive. The verification folder includes the [2.6.5 suite](verification/tests-2.6.5.log) and [browser steering checks](verification/steering-browser.log) along with the 2.6.4 display checks and 4250 export reports. Earlier geometry and browser checks remain as references. The optional browser comparison uses an older F6 reference file. To run that comparison, install playwright-core with `npm install --no-save --package-lock=false playwright-core`, set CHROMIUM to a local browser executable and run `node qa/check.mjs`. The baseline directory holds inherited physics notes.
 
 ## 7500 source map
 

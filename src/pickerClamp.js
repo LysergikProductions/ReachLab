@@ -7,26 +7,9 @@ import {inPocket} from './geometry.js'
 import {Vector3 as V} from 'three'
 import {face,forkRot,carriageVelocity} from './inertia.js'
 import {patch,wake} from './stock.js'
+import {rest,open,cableGap,contactJaw} from './pickerJaw.js'
+export {rest,open} from './pickerJaw.js'
 
-export const stud=.120, arm=.062, tooth=.0465, rest=.012, open=.070
-export const camAngle=gap=>Math.acos(clamp((stud-tooth-gap)/arm,-1,1))
-export const depth=.139
-// As the runner advances, its leading corners roll the serrated cams
-// apart. A unilateral contact pushes each jaw out but never pulls it back.
-function contactGap(edge,dz){
-  if(edge<=rest || dz>depth+tooth)return rest
-  const gap=Math.min(open,edge)
-  if(dz<=depth-arm*Math.sin(camAngle(gap)))return gap
-  let lo=rest,hi=gap
-  for(let i=0;i<12;i++){
-    const mid=(lo+hi)/2
-    const d=Math.max(0,dz-depth+arm*Math.sin(camAngle(mid)))
-    const x=Math.max(0,mid+tooth-edge)
-    if(d*d+x*x<tooth*tooth)lo=mid
-    else hi=mid
-  }
-  return lo
-}
 function spring(s,key,vKey,floor,initial){
   if(initial || s[key]==null){
     s[key]=floor
@@ -52,26 +35,26 @@ export function updateGrippers(s,initial=false){
   const dz=r?.dz||0
   const align=Math.abs(Math.sin(az))<.04
   const valid=!!r && align && (s.load||r.ok) && dz>=-.045 && dz<.32
-  // Resolve the centre line at the cam, independently of cargo CoG.
-  const xAt=at=>(r.dx||0)+(halfDepth(p)+dz-at)*Math.tan(az)
-  const centre=gap=>depth-arm*Math.sin(camAngle(gap))
-  const dx=valid?xAt(centre(width/2)):0
-  const half=width/(2*Math.max(.95,Math.abs(Math.cos(az))))
+  const present=valid && Math.abs(r.dx||0)<.078
   const id=p?.uid??p?.id
-  const fits=valid && width>=.03175 && width<=.127+1e-9 &&
-    half-Math.abs(dx)>=rest && half+Math.abs(dx)<=open
+  // Project each side of the timber and the advancing end into its own
+  // frame. Even a slight approach angle changes which tooth touches first.
+  const yaw=Math.atan(Math.tan(az)),cos=Math.cos(yaw),sin=Math.sin(yaw)
+  const length=halfDepth(p), x=r?.dx||0
+  const shift=x*cos+(length+dz)*sin
+  const front=(length+dz)*cos-x*sin-length
+  const a=present?contactJaw(width/2+shift,front,yaw):null
+  const b=present?contactJaw(width/2-shift,front,-yaw):null
+  const fits=present && width>=.03175 && width<=.127+1e-9 && a.fits && b.fits
   // A mechanical pedal sets a minimum pad opening. The cable can
   // go slack against a wider runner. No stored release or latched grip.
   // Cable tension vanishes as soon as the foot lifts. The pedal returns
   // on its own spring, independently of any wood holding the pads apart.
   s.releaseTravel=move(s.releaseTravel||0,+!!s.releaseHeld,DT/(s.releaseHeld?.16:.085))
   const u=s.releaseTravel
-  const cable=s.releaseHeld?rest+(open-rest)*u*u*(3-2*u):rest
+  const cable=s.releaseHeld?cableGap(u):rest
   s.releaseActive=!!s.releaseHeld && u>0
-  const a=half+dx,b=half-dx
-  const present=valid && Math.abs(dx)<.078
-  const left=present?contactGap(a,dz):rest
-  const right=present?contactGap(b,dz):rest
+  const left=a?.gap??rest,right=b?.gap??rest
   spring(s,'jawLeft','jawLeftV',Math.max(left,cable),initial)
   spring(s,'jawRight','jawRightV',Math.max(right,cable),initial)
   s.clampWidth=present?width:0
@@ -82,27 +65,30 @@ export function updateGrippers(s,initial=false){
   s.clampFloor=s.load?(s.flex?.origin?.y||0)-palletPocket:-(r?.top??palletPocket)
   // Both rounded faces must bear on the timber. Pressure depends solely
   // on the independent return springs, never on drive force or history.
-  const at=present?Math.min(centre(a),centre(b)):0
-  const contact=fits && cable<Math.min(a,b) && dz<=at &&
-    Math.abs(s.jawLeft-a)<.0004 && Math.abs(s.jawRight-b)<.0004
-  // Ease in the contact patch over the last 12 mm past the rounded
-  // edge. On slip the available area diminishes as the runner exits.
-  const area=clamp((at-dz)/.012,0,1)
+  const penetration=present?Math.min(a.overlap,b.overlap):0
+  const contact=fits && cable<Math.min(left,right) && penetration>0 &&
+    Math.abs(s.jawLeft-left)<.0004 && Math.abs(s.jawRight-right)<.0004
+  // A short contact patch builds as the runner passes the tangent.
+  const area=clamp(penetration/.012,0,1)
   const padForce=gap=>2480+springRate*(gap-rest)
-  s.gripN=contact?area*texture*(padForce(a)+padForce(b)):0
-  // On entry the leading corners push against the curved grippers.
-  // Differentiate the cam/runner contact to get the opening per metre
-  // of axial travel. A rolling face and its linkage reduce that effort.
-  // The truck must overcome the springs or push the whole pallet away.
-  const entry=(gap,edge,jaw)=>{
-    if(!present || gap<=rest || gap<=cable || jaw>gap+.0004 || dz<=centre(gap))return 0
-    const x=Math.max(0,gap+tooth-edge)
-    const rise=dz-centre(gap)
-    const leverage=1/(1/Math.tan(camAngle(gap))+x/rise)
-    return .26*padForce(gap)*Math.min(1,leverage)
+  s.gripN=contact?area*texture*(padForce(left)+padForce(right)):0
+  // Entry force acts only where a leading corner is driving a jaw.
+  // Estimate the transmission efficiency, with leverage from the profile.
+  function entry(p,jaw){
+    if(!p || p.gap<=cable || jaw>p.gap+.0004 || !p.leverage)return 0
+    return .26*padForce(p.gap)*Math.min(1,p.leverage)
   }
-  s.entryN=entry(left,a,s.jawLeft)+entry(right,b,s.jawRight)
-  s.gripDepth=s.entryN?dz:at
+  const l=entry(a,s.jawLeft),rr=entry(b,s.jawRight)
+  s.entryN=l+rr
+  // Keep the yaw moment of a one-sided push. Until the second jaw
+  // meets the timber the resultant passes through the leading corner.
+  if(s.entryN){
+    s.gripDepth=(l*a.reach+rr*b.reach)/s.entryN
+    s.gripX=(shift*cos-front*sin)+width*.5*cos*(l-rr)/s.entryN
+  }else{
+    s.gripDepth=contact?(a.reach+b.reach)*.5:0
+    s.gripX=contact?(shift-s.gripDepth*sin)/cos:0
+  }
   if(contact&&!s.palletGripped)s.note('Gripping centre runner')
   s.palletGripped=!!contact
   s.gripUID=contact?id:null
@@ -118,7 +104,7 @@ export function runnerContact(s,contacts,rel,hinge){
   if(!(s.gripN||s.entryN) || s.load || s.tip || !box || s.runnerUID!==(box.p.uid??box.p.id))return
   const q=s.q.clone().multiply(forkRot(s))
   const offset=(s.jawLeft-s.jawRight)/2
-  const armWorld=new V(offset,-.019,-s.gripDepth).applyQuaternion(q)
+  const armWorld=new V(s.gripX,-.019,-s.gripDepth).applyQuaternion(q)
   const point=s.world(face(s)).add(armWorld)
   const dv=rel.clone().add(carriageVelocity(s).applyQuaternion(s.q))
   if(hinge)dv.add(new V().crossVectors(hinge,armWorld))
