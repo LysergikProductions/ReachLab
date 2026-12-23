@@ -1,0 +1,270 @@
+/* This stylesheet exists only in the touch layout. Reserve real canvas
+   space for the two thumb pads in portrait. In landscape the operator can
+   still see the aisle and the fork tips between the pads. */
+body.rlTouch {
+  --sat: env(safe-area-inset-top,0px);
+  --sal: env(safe-area-inset-left,0px);
+  --sar: env(safe-area-inset-right,0px);
+  --sab: env(safe-area-inset-bottom,0px);
+  --bar: calc(52px + var(--sat));
+  --gap: 6px;
+  --pad: 9px;
+  --rlRow: clamp(51px,7.8vh,69px);
+  --rlTools: 44px;
+  --rlBottom: calc(var(--sab) + 9px);
+  --foot: calc(var(--rlBottom) + 2 * var(--rlRow) + var(--rlTools) + 44px);
+  --surface: #10181ff5;
+  --rlStroke: #a8c7d22c;
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+  -webkit-user-select: none;
+}
+body.rlTouch :is(header,footer,#disc,#drive,#cameras,#runNotice,#hint,#pickPanel,#walkKeys,#footGuide,#boardPrompt,#headPosition),
+body.rlTouch.walking:not(.clean) :is(#walkKeys,#footGuide,#boardPrompt),
+body.rlTouch #fleetMap:not(.fullPlan) { display: none !important }
+body.rlTouch :is(#scene,#marks) {
+  inset: var(--bar) 0 auto;
+  height: calc(100% - var(--bar) - var(--foot));
+  width: 100%;
+  -webkit-touch-callout:none;
+}
+#touchHud { -webkit-touch-callout:none; pointer-events:none }
+#touchHud button, #touchMenu button { touch-action:manipulation; pointer-events:auto }
+#touchTop, #touchDeck { position:fixed; inset-inline:0; z-index:3 }
+#touchTop {
+  top:0; height:var(--bar); display:flex; align-items:center; gap:2px;
+  padding:var(--sat) calc(5px + var(--sar)) 0 calc(6px + var(--sal));
+  background:#10171e; border-bottom:1px solid var(--rlStroke);
+}
+#touchTop button {
+  min-width:44px; width:auto; height:44px; padding:0 8px; gap:6px;
+  border-radius:9px; color:#edf4f7;
+}
+#touchHud button svg { stroke:currentColor; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; fill:none; width:21px; height:21px }
+#touchTop #touchTruck { padding-inline:4px 8px; font-size:15px; font-weight:650 }
+#touchTop #touchTruck svg { width:25px; height:25px; stroke:none; fill:currentColor }
+#touchTruck .drop { width:6px;height:6px;border:solid #a5bac9;border-width:0 1.6px 1.6px 0;transform:rotate(45deg) translateY(-2px) }
+#touchTop #touchMeters { flex:1; gap:10px; padding:0 3px; justify-content:center; font-variant-numeric:tabular-nums }
+#touchMeters b { display:grid;place-items:center; border:1px solid #5fd4bd55; color:var(--teal); background:#5fd4bd12; border-radius:6px; width:23px; height:27px }
+#touchMeters span { display:flex; flex-direction:column; gap:1px; text-align:left }
+#touchMeters strong { font-size:14px;letter-spacing:-.25px;line-height:17px; font-weight:640 }
+#touchMeters small { font:10px/1 Inter; color:#afc0ce }
+#touchMeters .touchHeight { border-left:1px solid var(--line);padding-left:10px }
+#touchTop #touchMore { background:#23303b; height:40px }
+body.paused #touchPause { background:var(--teal);color:#0c2423 }
+#touchPause svg { fill:currentColor !important }
+#touchBanner {
+  position:fixed; top:calc(var(--bar) + 8px); left:calc(var(--sal) + 8px);
+  right:calc(var(--sar) + 8px); z-index:2;
+  display:grid;gap:5px;justify-items:center; line-height:1.32; font-size:12px;
+}
+#touchOrder, #touchWarning {
+  padding:8px 10px; border:1px solid var(--rlStroke);
+  border-radius:9px; background:var(--surface); box-shadow:0 2px 10px #04090d26;
+}
+#touchOrder { display:flex; gap:10px; justify-content:space-between; align-items:center; min-width:min(340px,100%); max-width:100% }
+#touchOrderInfo { font-weight:600; color:#f3f7f9; white-space:pre-wrap }
+#touchCue { color:#7df2dc; font-weight:600; text-align:right }
+#touchWarning { text-align:center; color:#ffcf85; max-width:440px }
+#touchDeck {
+  bottom:0; height:var(--foot); background:linear-gradient(#17212a,#0c1319);
+  padding:7px calc(var(--sar) + 9px) var(--rlBottom) calc(var(--sal) + 9px);
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr));
+  grid-template-areas:"tools tools" "left right";
+  gap:7px 10px; border-top:1px solid var(--rlStroke);
+}
+#touchWork { grid-area:tools; min-width:0; display:flex; flex-direction:column; justify-content:space-between; gap:4px }
+#touchLeft { grid-area:left }
+#touchRight { grid-area:right; grid-template-columns:1fr 1fr }
+.touchPad, .steerGroup,.brakeGroup,.workGroup {
+  display:grid;gap:var(--gap); min-width:0
+}
+.touchPad { grid-template-rows:var(--rlRow) var(--rlRow) }
+.steerGroup {grid-template-columns:1fr 1.12fr 1fr}
+.brakeGroup {grid-template-columns:1fr 1.7fr}
+#touchDeck button {
+  width:100%; min-width:0; height:100%; padding:0 2px; font-size:13px;
+  gap:4px; border:1px solid var(--rlStroke); border-radius:11px; color:#edf3f7;
+  background:#26333ef7; box-shadow:inset 0 1px #ffffff09,0 2px 3px #0002; touch-action:none;
+}
+#touchDeck button[data-hold] { transition:none }
+#touchDeck button:disabled { opacity:.54 }
+#touchDeck .travelPad,#touchDeck .liftPad,#touchCentre { flex-direction:column }
+#touchDeck .travelPad { background:#113c3cfa; border-color:#6af0d96b; color:#89f7df }
+#touchDeck .liftPad { background:#1b3046fa; border-color:#94c2ff4d; color:#baddff }
+#touchDeck .steerPad svg { width:27px; height:27px }
+#touchDeck #touchCentre { gap:2px;background:#17232d; }
+#touchCentre strong { font:500 13px var(--mono) }
+#touchCentre small { font:10px Inter; color:#bacad6 }
+#touchDeck #touchBrake { color:#ffccc4; background:#4b2227fa; border-color:#ff78694f; gap:6px; font-weight:660 }
+.brakeIcon { display:grid;place-items:center; width:17px;height:17px;border:1.6px solid;border-radius:50%;line-height:1; font-size:12px }
+#touchDeck button:is(.pressed,:not([data-hold]):active):not(:disabled),#touchDeck #touchFine[aria-pressed=true] {
+  background:#8cefdc!important;color:#092721!important; border-color:transparent;
+  box-shadow:0 0 0 2px #59c3b530; transform:translateY(1px)
+}
+#touchDeck #touchBrake.pressed { background:#ff8679!important; color:#440909!important }
+#touchDeck .workGroup { grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); height:var(--rlTools) }
+#touchDeck .workGroup button { border-radius:8px;font-size:12px; font-weight:570; background:#202e39fa; white-space:normal }
+#touchDeck #touchPick:enabled {opacity:1;transition:none; background:#72ead2; color:#0a2c26 }
+#touchDeck #touchBoard {color:var(--teal)}
+.touchStatus {display:flex;justify-content:space-between;align-items:center;color:#bdcdda;font:11px/18px var(--mono);padding:0 4px; min-height:18px}
+#touchState { color:var(--teal);font:600 11px Inter }
+#touchState.bad {color:#ff8b82}
+#touchState.warn {color:#ffd18d}
+#touchBattery:not(:empty)::before {
+  content:""; display:inline-block; width:12px; height:7px;
+  border-radius:2px; margin:0 6px 0 0; border:1px solid currentColor;
+  box-shadow:4px 0 0 -2px;
+}
+body.rlTouch:not(.walking) .onFoot,
+body.rlTouch.walking :is(.inCab,.op,.liftTruck,#touchBrake,.liftPad,#touchCentre,.touchHeight),
+body.rlTouch:not(.pickerActive) .op,body.rlTouch.pickerActive .liftTruck,
+body.rlTouch.rlDock .reachOnly,body.rlTouch:not(.rlDock) .dockOnly {display:none!important}
+body.rlTouch.walking .steerGroup {grid-template-columns:1fr 1fr}
+body.rlTouch.walking :is(.brakeGroup,#touchRight) {grid-template-columns:1fr}
+body.rlTouch.walking .touchStatus {justify-content:center}
+#touchMenu {
+  width:min(480px, 100vw - var(--sal) - var(--sar) - 18px);
+  max-height:calc(100% - var(--sat) - var(--sab) - 18px);
+  inset:var(--sat) var(--sar) var(--sab) var(--sal);
+  max-width:none; margin:auto
+}
+#touchMenu > .dtitle { padding:12px 16px;flex-shrink:0 }
+#touchMenu .body {padding:14px; overscroll-behavior:contain}
+#touchMenu h3 {margin:16px 0 10px}
+#touchTip { margin:14px 0 0 }
+#touchMenu button {min-height:44px}
+#touchMenu .exit {width:44px}
+.touchChoices { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px }
+#touchMenu .touchChoices button {width:100%; min-width:0; height:auto; gap:5px; background:#24313b; border-color:var(--rlStroke); font-size:13px;white-space:normal; line-height:1.25; padding:5px 8px}
+#touchMenu .touchChoices button[aria-pressed=true] {color:var(--teal);border-color:#64edcf92;background:#153734}
+#touchFov {width:100%}
+.touchToggle {display:flex;align-items:center; gap:10px;font-weight:550;margin-top:14px}
+#touchFovValue {margin-left:auto; font:13px var(--mono);color:var(--teal)}
+#touchHelp {padding:12px 15px; margin-top:16px; background:#1b2b32;border-radius:10px}
+#touchHelp h3,#touchHelp p {margin:6px 0}
+#touchReadings #telemetry,#touchInspector #inspector {
+  position:static; max-height:none; width:100%; display:flex; flex-direction:column;
+  pointer-events:auto; transform:none; gap:8px; overflow:visible; margin-bottom:10px
+}
+#touchReadings #diagram { max-width:300px; margin:auto }
+#touchReadings #telemetry section {padding:12px}
+#touchInspector {margin-top:10px; overflow:auto}
+#touchInspector #inspector { min-width:0; padding:10px }
+#touchInspector .inspectBody { max-height:60vh }
+#touchMenu [data-section="instruments"] .touchChoices {grid-template-columns:repeat(3,1fr)}
+#touchDeck :is(.travelPad,.liftPad) svg {width:21px;height:21px}
+body.rlTouch #fleetMap.fullPlan {
+  z-index:6; --room:calc(100% - var(--bar) - var(--sab) - 16px);
+  top:calc(var(--bar) + 6px);right:calc(var(--sar) + 8px);
+  width:min(410px,100vw - var(--sal) - var(--sar) - 16px); overflow:auto; max-height:var(--room)
+}
+body.rlTouch #fleetMap.fullPlan #floorPlan {width:min(100%,330px)}
+body.rlTouch #fleetMap button {height:40px; min-width:42px}
+body.rlTouch #fleetMap #planSize small {display:none}
+body.rlTouch :is(#toast,#restart) {max-width:calc(100vw - var(--sal) - var(--sar) - 16px); white-space:normal;z-index:7}
+body.rlTouch #toast {position:fixed;top:calc(var(--bar) + 55px);bottom:auto;left:50%; transform:translateX(-50%); text-align:center;font-size:12px; width:max-content; pointer-events:none}
+body.rlTouch #restart {max-height:80vh; overflow:auto; width:350px}
+body.rlTouch #modelDetail,body.rlTouch #bladeTools {
+  top:calc(var(--bar) + 4px);left:calc(var(--sal) + 6px); max-width:calc(100vw - var(--sar) - var(--sal) - 12px);
+  overflow-x:auto; flex-wrap:nowrap; transform:none; z-index:3; display:flex; height:48px; touch-action:pan-x
+}
+body.rlTouch #modelDetail button {flex-shrink:0;min-height:40px}
+body.rlTouch #detailMeasure {top:calc(var(--bar) + 56px);left:calc(var(--sal) + 8px);max-width:calc(100vw - var(--sal) - var(--sar) - 16px);white-space:normal}
+body.rlTouch :is(.parkNotice,#parkCue,#parkContact) {left:calc(var(--sal) + 8px); bottom:calc(var(--foot) + 8px);max-width:calc(100vw - var(--sar) - var(--sal) - 16px);font-size:11px}
+body.rlTouch #strainPanel {max-width:calc(100vw - var(--sal) - var(--sar) - 16px);max-height:42vh;overflow:auto;top:calc(var(--bar) + 56px);left:calc(var(--sal) + 8px)}
+@media(max-width:375px) {
+  #touchTop #touchTruck {font-size:13px;padding-inline:2px}
+  #touchTruck svg {display:none}
+  #touchTop #touchMeters {gap:6px}
+  #touchMeters .touchHeight {padding-left:6px}
+  #touchDeck .workGroup button {font-size:11px}
+  #touchDeck button {font-size:12px}
+  #touchDeck {--gap:4px; column-gap:6px}
+}
+@media (orientation:portrait) and (min-width:640px) {
+  body.rlTouch {--rlRow:76px;--rlTools:52px;--bar:calc(60px + var(--sat))}
+  #touchDeck {padding-inline:4vw;column-gap:24px}
+  #touchDeck .workGroup button,#touchDeck button {font-size:15px}
+  #touchTop {gap:10px;padding-inline:18px}
+  #touchTop #touchMeters {gap:20px}
+  #touchMeters strong {font-size:18px}
+}
+@media (orientation:landscape) and (min-width:560px) {
+  body.rlTouch {
+    --bar:calc(46px + var(--sat));--foot:var(--sab);
+    --rlRow:clamp(46px,14vh,70px); --rlSide:clamp(143px,22vw,215px);
+    --rlTools:44px; --gap:5px
+  }
+  #touchDeck {
+    border:0; background:none; height:auto;
+    padding:0 calc(8px + var(--sar)) calc(7px + var(--sab)) calc(8px + var(--sal));
+    grid-template-areas:"left tools right"; grid-template-columns:var(--rlSide) minmax(0,1fr) var(--rlSide);
+    align-items:end; column-gap:8px;
+  }
+  #touchTop {gap:8px}
+  #touchTop #touchMeters {flex:0 1 auto; gap:14px; margin-right:auto; padding:0 10px}
+  #touchMeters span {flex-direction:row; align-items:baseline; gap:5px}
+  #touchTop #touchMore {height:38px}
+  #touchWork {align-self:end; margin:auto auto 0; width:min(100%,490px)}
+  #touchDeck button {box-shadow:0 1px 5px #03070838;backdrop-filter:blur(4px)}
+  #touchDeck .workGroup button {font-size:12px}
+  .touchStatus {
+    position:fixed;top:var(--sat);height:46px;right:calc(var(--sar) + 169px);
+    gap:15px; color:#ccd9e2; font-size:11px
+  }
+  #touchOrder {gap:22px}
+  #touchBanner {top:calc(var(--bar) + 5px); font-size:11px}
+  #touchOrder,#touchWarning {padding:5px 9px}
+  body.rlTouch :is(.parkNotice,#parkCue,#parkContact) {bottom:calc(var(--sab) + 2 * var(--rlRow) + 20px)}
+  body.rlTouch.walking #touchRight .travelPad {grid-column:1}
+}
+@media (orientation:landscape) and (min-width:560px) and (max-width:790px) {
+  .touchStatus {display:none}
+  #touchDeck .workGroup button {font-size:11px}
+  #touchDeck .liftTruck.workGroup {grid-template-columns:repeat(3,1fr);grid-auto-flow:row;grid-template-rows:repeat(2,1fr);height:calc(2 * var(--rlTools) + 5px)}
+  body.rlTouch.rlDock #touchDeck .liftTruck.workGroup {grid-template-columns:repeat(3,1fr)}
+  #touchDeck .op.workGroup {grid-template-columns:repeat(3,1fr);grid-auto-flow:row;grid-template-rows:repeat(2,1fr);height:calc(2 * var(--rlTools) + 5px)}
+}
+@media (orientation:landscape) and (min-width:1024px) {
+  body.rlTouch {--bar:calc(54px + var(--sat));--rlRow:74px;--rlTools:54px}
+  #touchDeck {column-gap:16px; padding-inline:max(24px,var(--sal)) max(24px,var(--sar)); padding-bottom:max(16px,var(--sab))}
+  #touchDeck .workGroup button,#touchDeck button {font-size:15px}
+  .touchStatus {height:54px}
+}
+
+#touchCargo #dispatch {display:block; margin:0}
+#touchCargo #dispatchButton {display:none}
+#touchCargo #dispatchPanel {
+  position:static; width:100%; max-height:none; overflow:visible;
+  box-shadow:none; border:0; background:transparent; padding:0
+}
+#touchCargo #dispatchDocks button {white-space:normal;line-height:1.1; height:auto}
+#touchCargo #dispatchMap {
+  grid-template:repeat(2,44px) / repeat(12,minmax(34px,1fr));
+  overflow-x:auto; overscroll-behavior-x:contain
+}
+#touchCargo #dispatchPanel .bedMonitor {max-width:100%}
+#touchCargo #dispatchUnit {text-align:right}
+#touchCargo #dispatchMap [title],#touchCargo #chepLevels [title] {cursor:pointer}
+body.rlTouch #pushReadout kbd {display:none}
+@media (orientation:landscape) and (min-width:560px) {
+  body.rlTouch #pushReadout { bottom:calc(var(--sab) + 2 * var(--rlRow) + 17px) }
+}
+
+/* Keep the selector visible while the measurement tables pan sideways. */
+#touchInspector #inspector > .head {display:none}
+#touchInspector .inspectBody {min-width:0; overscroll-behavior-x:contain}
+#touchInspector #packHeader, #touchInspector #driveEnergy {flex-wrap:wrap}
+#touchInspector #packHeader :is(b,strong) {font-size:15px}
+#touchInspector #packMetrics {grid-template-columns:repeat(2,minmax(0,1fr))}
+#touchInspector #packMetrics div:nth-child(odd) {border:0}
+#touchInspector #liveCoastRow {flex-wrap:wrap; margin-top:0; border:0; padding:0}
+#touchInspector #liveCoast {width:100%;display:flex;flex-direction:row}
+#touchInspector #liveCoast button {padding-inline:3px}
+#touchInspector #massRows button {min-height:36px}
+#touchInspector #steeringResponse {grid-template-columns:1fr}
+#touchInspector #steeringRatePlot {max-width:256px; justify-self:center}
+body.rlTouch.bladeView #touchBanner {top:calc(var(--bar) + 56px)}
+body.rlTouch.bladeView #toast {top:calc(var(--bar) + 98px)}

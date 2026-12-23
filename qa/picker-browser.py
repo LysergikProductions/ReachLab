@@ -94,15 +94,20 @@ with sync_playwright() as pw:
     press('6')
     assert page.locator('#modelDetail').is_visible()
     capture('overview')
-    for i in range(1,11):
+    for i in range(1,12):
         press('6')
         assert page.locator('#detailMeasure').is_visible()
-        if i in (1,3,4,6,9,10):capture('detail-'+str(i))
+        assert page.locator(f'[data-detail="{i}"][aria-pressed="true"]').is_visible()
+        if i==5:assert '94 mm runner' in txt('detailMeasure') and 'Locked' in txt('detailMeasure')
+        if i==11:assert 'Amber strobe' in txt('detailMeasure')
+        if i in (1,3,4,5,6,9,10,11):capture('detail-'+str(i))
         if i==6:
             assert page.locator('#soloPart').is_visible()
             click('#soloPart')
             capture('buttons')
             click('#soloPart')
+    press('6')
+    assert page.locator('[data-detail="0"][aria-pressed="true"]').is_visible()
     press('5')
     press('r')
     assert 'Fork bending' in txt('strainPanel')
@@ -121,7 +126,11 @@ with sync_playwright() as pw:
         press('o')
         click('[data-truck="'+truck+'"]')
         assert page.locator('#autoLook').is_checked()==(truck=='5500')
-        if truck=='5500':click('[data-loc="order"]')
+        if truck=='5500':
+            click('[data-loc="order"]')
+            page.locator('#slide-runnerWidth').evaluate("e=>{e.value=38;e.dispatchEvent(new Event('input'))}")
+            assert page.locator('#num-runnerWidth').input_value()=='38'
+        else:assert page.locator('#runnerInputs').is_hidden()
         click('#apply')
         tick(.15)
         assert truck in txt('modelTitle')
@@ -136,6 +145,10 @@ with sync_playwright() as pw:
             assert page.locator('[data-cam="Forks"].active').count()==1
             press('1')
     assert txt('pickCount')=='0 / 6'
+    press('6')
+    click('[data-detail="5"]')
+    assert '38 mm runner' in txt('detailMeasure') and '38 mm gap' in txt('detailMeasure')
+    press('1')
     def drive(k,name,direction):
         page.keyboard.down(k)
         for i in range(5):tick(.4)

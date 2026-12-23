@@ -1,3 +1,5 @@
+import { Quaternion } from 'three'
+import { bayYaw } from './bayLayout.js'
 import { fragmentRows,advanceFragments } from './fragment.js'
 import { separateBlades } from './separation.js'
 // One live freight inventory, five suspended trailers and a separate powertrain,
@@ -33,6 +35,8 @@ function spare(first, i, ratio) {
   })
   if(s.picker){s.gateOpen=true;s.gateFraction=1;s.tethered=false}
   s.o.set(x,s.o.y,z)
+  // Preserve the loaded tyre deflections and floor-resting fork pitch.
+  s.q.premultiply(new Quaternion().setFromAxisAngle(up,bayYaw))
   s.com=s.world(s.mass.c)
   s.trail.length=0
   s.trailTime=-1
@@ -108,7 +112,7 @@ export class Fleet {
       // cable's reach. Never use the lead as a physical restraint.
       if(s.chargingBay!=null){
         const bay=bays[s.chargingBay]
-        if(Math.hypot(s.o.x-bay.x,s.o.z-bay.z)>1.18||b.angle>6||Math.abs(s.yaw())>Math.PI/6){
+        if(Math.hypot(s.o.x-bay.x,s.o.z-bay.z)>1.18||b.angle>6||Math.cos(s.yaw()-bayYaw)<Math.cos(Math.PI/6)){
           unplug(this.chargers[s.chargingBay])
           this.chargeRevision++
         }
@@ -117,6 +121,7 @@ export class Fleet {
   }
   canBoard(unit){
     const b=unit?.body
+    if(b?.picker&&(b.initialH+b.slide>.19||Math.abs(b.speed)>.02))return false
     return !!b && !b.lifted && b.angle<8 && b.v.lengthSq()<.055**2 && b.omega.lengthSq()<.08**2
   }
   candidate(){

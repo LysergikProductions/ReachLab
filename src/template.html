@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Reach Lab 2.9.2 • ReachWorks 5500, 7500 &amp; 4250</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Reach Lab 2.9.4 • ReachWorks 5500, 7500 &amp; 4250</title>
 <style>/*CSS*/</style></head>
 <body>
 <section id="boot" role="status" aria-live="polite">
- <div><b>REACH<span>LAB</span> <small>2.9.2</small></b>
+ <div><b>REACH<span>LAB</span> <small>2.9.4</small></b>
  <h1 id="bootStep">Opening the simulator…</h1>
  <p id="bootHelp">If this screen stays here, download the HTML file and open it in desktop Chrome or Edge.</p>
  <noscript>JavaScript is disabled in this window.</noscript>
@@ -112,6 +112,7 @@
  <button data-detail="8" hidden>Console</button>
  <button data-detail="9" hidden>Display</button>
  <button data-detail="10" title="36 V traction leads, quick-disconnect and parking clip">Battery</button>
+ <button data-detail="11" hidden>Beacon</button>
  <button id="removePanels" title="Show equipment behind the panels" hidden aria-pressed="false">Covers off</button>
  <button id="soloPart" title="Hide the rest of the truck" aria-pressed="false">Isolate</button>
  <button data-detail="-1" aria-label="Return to warehouse" title="Return to warehouse (Esc)">×</button>
@@ -499,6 +500,7 @@
    </div>
    <div id="deadmanInputs" class="form"><small>While holding Space you can steer for 3 seconds. Set how long tilt and lowering stay active. The horn always works.</small></div>
  </div>
+ <div class="form" id="runnerInputs" hidden><small>5500 automatic clamp · Choose the timber width for the order or test pallet. Press 6 → Clamp to watch the jaws.</small></div>
  <div class="coastRow" id="setupRatioRow">
    <div id="ratioInputs" class="form"><small id="ratioHint"></small></div>
  </div>
@@ -655,13 +657,13 @@
  <h3>5500 · Order run</h3>
  <p><b>Setup → Order run</b> starts the 5500 in aisle A with a 29 kg pallet. Press <b>→</b> to face the rack, <b>←</b> to look across the aisle or <b>Z</b> to face the console. Press <b>End</b> to switch between the console and the pallet.</p>
  <p>Use <b>↑ / ↓</b> to line up with the indicated shelf. Stop, press <b>Q</b> to raise both gates and <b>E</b> to collect one case. Close the gates with <b>Q</b>. When prompted, use <b>S</b> to reach the next bay or <b>W</b> to backtrack. Travel requires closed gates and a connected tether. <b>X</b> toggles the tether near floor level. Lower the platform before stepping off with <b>Tab</b>.</p>
- <p>The clamp locks onto the centre stringer of a fully seated timber pallet. Set it down, lower the blades clear of the deck and press <b>L</b> to release it. Hold <b>Shift + W</b> to withdraw. Block pallets and totes stay unclamped. Choose <b>Setup → Open floor</b> to practise with an empty or loaded picker.</p>
+ <p>The clamp locks onto the centre stringer of a fully seated timber pallet. Set it down, lower the blades clear of the deck and press <b>L</b> to release it. Hold <b>Shift + W</b> to withdraw. The sprung teeth open around the runner and grip against withdrawal. Choose a centre runner width from 32 to 127 mm in Setup. Totes and side-entry blocks stay unclamped. Choose <b>Setup → Open floor</b> to practise with an empty or loaded picker.</p>
  <h3>Walking and changing trucks</h3>
  <p>Stop with <b>Space</b>. Press <b>Tab</b> to step off. Use <b>W A S D</b> to walk, hold <b>Shift</b> for a quicker pace and move the mouse to look around. <b>Esc</b> releases the pointer. You can also drag or use the arrow keys. Stand beside a 5500 sidegate or the rear cab step on the other trucks and press <b>Tab</b> again to board.</p>
  <p><b>F2</b> shows your position, the five trucks, charge and battery health. The four spares start plugged in near Dock 03, with the forks lowered. The 5500 has fixed, level bar forks. Each truck retains its position, battery and load. Set loose loads down before leaving. Setup and restart replace the whole run.</p>
  <p><b>Setup → End lift</b> puts the 7500 beside D-05. Press <b>5</b> and hold <b>Shift + ↑</b> for about a second. Watch the force, wheel count and highest wheel gap. Use <b>Shift + ↓</b> to set it down. Hydraulic relief means the hoist has reached its estimated pressure limit.</p>
  <p>For a rear lift, select <b>End lift</b> and then <b>Dockstocker</b>. Step off D-01, walk around to R-02 in bay 01 and board. Press <b>L</b> to level the blades. Use <b>Shift + W</b> to ease the tips under the rear sill of D-01. Stop with <b>Space</b> and try lifting. A moving or raised truck cannot be boarded.</p>
- <p><b>Setup → Charging</b> lines you up with empty bay 05. Enter power unit first with <b>Shift + W</b> on the 5500 or <b>Shift + S</b> on the 7500 and 4250. Stop with <b>Space</b> at the parking prompt and press <b>Tab</b>. The cable connects automatically when you step off. The charger reads <b>CHARGING</b>, then <b>FULL</b> at 100%. Boarding reconnects the truck and returns the charger to <b>STANDBY</b>.</p>
+ <p>The five bays run parallel to the dock wall. <b>Setup → Charging</b> lines you up with empty bay 05. Enter power unit first with <b>Shift + W</b> on the 5500 or <b>Shift + S</b> on the 7500 and 4250. Stop with <b>Space</b> at the parking prompt and press <b>Tab</b>. The cable connects automatically when you step off. The charger reads <b>CHARGING</b>, then <b>FULL</b> at 100%. Boarding reconnects the truck and returns the charger to <b>STANDBY</b>.</p>
  <p>Press <b>6</b> and select <b>Battery</b> to inspect the red and black leads. On foot, look at the side of a connected truck. The charger takes the place of the truck plug, which rests in its clip.</p>
  <p>Use <b>F2</b> to follow charging while on foot or driving another truck. The simulation models a 24 V (5500) or 36 V (4250 and 7500) flooded battery. A charge from 20% to full takes just under eight simulated hours. Current tapers after 80%. Pausing the simulation pauses charging.</p>
  <p>Find all five trailers and the compactor on <b>F2</b> in any run. Unload with the 4250 and set a pallet down clear of the plate. Take a 7500 to move it into aisles A–O. The highest beams are 6.88 m above the slab. The lowered 7500 mast is too tall for all five trailers.</p>
@@ -701,7 +703,7 @@
  <p><b>Setup → Tip test → Fracture test</b> starts with a 1.8 mm crack at the right heel. Hold <b>Shift + ↑</b> and watch the crack indicator in Blades view. The broken section can fall and collide with other objects. F8 keeps the damage. A new run restores its starting condition.</p>
  <p><b>Setup → Tip test → Yield test</b> selects the 4250 with a 3,200 kg test pallet. Hold <b>Shift + ↑</b> for about 1.3 seconds, then lower with <b>Shift + ↓</b>. Check the right blade after the load comes off. For comparison, select both blades and centre the lateral CoG offset. A new run replaces the forks. Changing cabs or using F8 keeps the bend.</p>
  <h3>Battery and load display</h3>
- <p class="pickerHelp">The 5500 display shows platform height when stopped and ground speed when moving. Gate and tether messages take priority. Press <b>6</b> and select <b>Display</b> for a closer look. Press <b>Shift + V</b> for voltage and net load.</p>
+ <p class="pickerHelp">The 5500 display shows platform height when stopped and ground speed when moving. The steering lights show tyre angle. Green means under 10°, yellow starts at 10° and red starts at 50° on either side. Gate and tether messages take priority. Press <b>6</b> and select <b>Display</b> for a closer look. Select <b>Beacon</b> to inspect the amber strobe on the power unit. Press <b>Shift + V</b> for voltage and net load.</p>
  <section class="tiltHelp">
  <p>The white triangle fills from left to right in proportion to <b>Ground</b> speed in either direction. Full width corresponds to the truck’s straight-line maximum, 12.875 km/h on the 4250 and 12.9 km/h on the 7500. Both round to 12.9 km/h on the display. Lower speed caps leave that scale unchanged.</p>
  <p>The cab LCD shows remaining charge, terminal voltage and the same load in kg as the <b>Carriage load</b> panel. The panel also shows the vertical force in newtons, with the empty carriage and attachment tared. Divide that force by 9.80665 m/s² to get the kg reading. Accelerating a load upward can briefly raise the reading above its resting mass. The gold <b>Item CoG</b> label shows the individual item’s mass.</p>
@@ -712,7 +714,7 @@
  <h3>Steering wheel</h3>
  <p>The 5500 defaults to three turns from lock to lock. Press <b>6 → Steering</b> to see the disc and spinner, or select <b>Drive</b> to watch the centre tyre steer. With <b>W</b> held, <b>A</b> turns the truck left and <b>D</b> turns it right from the console view.</p>
  <p>The 7500 wheel makes <b>six full turns from lock to lock</b> by default. Both the steering overlay and the cab wheel turn three times from centre to either stop. Hold Shift with A or D to count them slowly. Press <b>6 → Console → Operator view</b> to watch the 3D wheel.</p>
- <p>Setup remembers <b>Lock-to-lock turns</b> on the 7500 separately from <b>Steering wheel ratio</b> on the 4250. These settings leave A/D steering speed unchanged. The yellow dot and number show the actual steering angle. At LOCK the 4250 crank stops against a physical limit. The 7500 disc can keep spinning. Both steer back as soon as you reverse.</p>
+ <p>The 5500 takes <b>three turns from lock to lock</b> by default. Press <b>6 → Steering</b> to watch it turn. Setup offers <b>Lock-to-lock turns</b> for the 7500 and 5500 and <b>Steering wheel ratio</b> for the 4250. These settings leave A/D steering speed unchanged. The yellow dot and number show the actual steering angle. At LOCK the 4250 crank stops against a physical limit. The 7500 and 5500 discs can keep spinning at lock. All three steer back as soon as you reverse.</p>
  <p>Press <b>V</b> to see how drive-wheel rpm changes the A/D rate. The teal curve shows how fast you can turn further after holding a key for 550 ms. The amber curve shows the 30% higher rate when steering back toward centre. Both slow down as the drive wheels spin faster. Full lock stays at ±87.1°. Hold Shift for 35% of either rate.</p>
  <p>The speed input is the average of the last second of absolute drive-wheel rpm. At 240 TPS this uses 240 samples. The 4250 averages its two drive wheels. For average speed <i>r</i> in rpm, the normal rate is <b>1.6 × (0.25 + 0.75 / (1 + (r / 100)²))</b> rad/s. Mouse steering, USB steering and auto-centring keep their existing response.</p>
  <h3>Precision travel</h3>
@@ -747,7 +749,7 @@
  </section>
  <p>Click FOV in the Cab toolbar or change Cab field of view in Setup. Your setting applies immediately, including while paused. Wheel zoom is temporary. Outside mouse mode, double-click the scene to return to your chosen field of view.</p>
  <p>In Cab with mouse travel off, left-drag to look up at a beam. Right-drag to shift your viewpoint through the guard gaps. Movement follows your view, so looking straight up lets you move sideways and fore or aft.</p>
- <p>Tap <b>A</b> or <b>D</b> for a small correction. Hold either key to ramp smoothly from 12% to the current steering rate in 550 ms. Releasing or changing direction resets the ramp. The first 100 ms feel the same in both directions. Steering toward centre then speeds up gradually. Hold the key through straight ahead to turn the other way at the normal rate. This works in forward and reverse. You can also drag the disc in circles. A soft beep marks full lock. The 4250 crank and 5500 disc stop there. Only the 7500 disc can keep turning. Reverse by any amount to steer back immediately. The fixed arc shows the steering angle independently of the knob. Hold Shift for finer keyboard steering. Steering starts in Hold (amber). Press <b>Y</b> or click the steering gauge to toggle Auto-centre (cyan). In Hold, release A or D to leave the steering at its current angle. Tap F to return to straight travel.</p>
+ <p>Tap <b>A</b> or <b>D</b> for a small correction. Hold either key to ramp smoothly from 12% to the current steering rate in 550 ms. Releasing or changing direction resets the ramp. The first 100 ms feel the same in both directions. Steering toward centre then speeds up gradually. Hold the key through straight ahead to turn the other way at the normal rate. This works in forward and reverse. You can also drag the disc in circles. A soft beep marks full lock. The 4250 crank stops there. The 7500 and 5500 discs keep turning. Reverse by any amount to steer back immediately. The fixed arc shows the steering angle independently of the knob. Hold Shift for finer keyboard steering. Steering starts in Hold (amber). Press <b>Y</b> or click the steering gauge to toggle Auto-centre (cyan). In Hold, release A or D to leave the steering at its current angle. Tap F to return to straight travel.</p>
  <p>While paused, drag to inspect the truck or hold a control while stepping. A new run replaces the current telemetry. Save it first if you want to compare runs.</p></div>
  <div class="page" id="handling" hidden>
  <h3>Pushback racking over the docks</h3>

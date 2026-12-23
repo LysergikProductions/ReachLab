@@ -21,6 +21,7 @@ const bundle = (
     target: ['chrome100', 'edge100'],
     minify: true,
     plugins: [compactPcm],
+    loader: {'.css':'text','.html':'text'},
     define: { __SIGHT_CODE__: JSON.stringify(sightCode), __FORECAST_CODE__: JSON.stringify(workerCode), __INITIAL_TPS__: 'RL_INITIAL_TPS' },
     legalComments: 'inline',
     write: false,
@@ -62,8 +63,8 @@ for(const hz of [60,120,240]) {
     '\n<!--\n' +
     credits.replaceAll('--', '—') +
     '\n-->'
- const content=game.replace('<title>Reach Lab 2.9.2','<title>Reach Lab 2.9.2 · '+hz+' TPS')
- write('ReachLab-2.9.2-'+hz+'TPS.html',content)
+ const content=game.replace('<title>Reach Lab 2.9.4','<title>Reach Lab 2.9.4 · '+hz+' TPS')
+ write('ReachLab-2.9.4-'+hz+'TPS.html',content)
  if(hz===240)write('ReachLab.html',content)
 }
 write('Third-party.txt', credits)

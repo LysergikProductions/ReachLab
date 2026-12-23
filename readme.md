@@ -1,8 +1,30 @@
-# ReachLab 2.9.2
+# ReachLab 2.9.4
 
 Pick six cases from a warehouse rack with the ReachWorks 5500. Unload trailers with the 4250 Dockstocker or put freight away with the 7500 single reach. All three trucks share one warehouse, and the physics, instruments, audio and 3D models run offline.
 
 [Open ReachLab](ReachLab.html) · [5500 reference drawings and photographs](ReachLab-2.9.1-Reference.html) · [Feature guide](features.md) · [Technical reference](REFERENCE.md)
+
+## New in 2.9.4
+
+The **5500** still takes three turns from lock to lock by default. Hold **A** or **D** at full lock and the cab wheel and overlay keep spinning. Reverse the input and the drive tyre responds immediately. Below the height display, the centre LED is green below 10°. The next LED on either side lights yellow at 10° and the outer one lights red at 50°.
+
+Open **6 → Clamp** to see the [spring-loaded jaws](screenshots/5500-clamp.jpg) spread around the runner. Pick a centre runner width from 32 to 127 mm in **Setup**. Once the load is supported, lower the blades and press **L** to [open the jaws](screenshots/5500-release.jpg). They reset as you withdraw.
+
+The [amber beacon](screenshots/5500-beacon.jpg) pulses on the fixed cover while the 5500 is powered. Press **6 → Beacon** for the close-up. When a second truck raises the parked picker, the [mast now rises with the platform](screenshots/5500-external-lift.jpg) after the carriage reaches its stops.
+
+Press **6 → Platform** to inspect the gate pivots, rubber end caps and deck edges. The [charging bays](screenshots/charging-row.jpg) now run parallel to the dock wall, leaving a clear lane on the rack side.
+
+## Play on a phone or tablet
+
+The touch layout introduced in **2.9.3** uses the same HTML as desktop. Open it in a browser with JavaScript and WebGL 2. A file preview may show only the opening screen. Landscape gives you a wider view of the warehouse. Portrait keeps the controls below the scene.
+
+Hold **Truck** or **Forks** to lead with that end of the truck. Use the left arrows to steer while travelling. Tap the steering angle to centre the wheels. **Fine** toggles slower inputs. Hold **Brake** to stop. Drag the scene to look around and pinch to zoom. Tap the truck number for Setup or the speed readout for Instruments.
+
+For your first pick, tap **Rack**, hold **Raise** until the prompt changes, then release. Once stopped, tap **Open gates**, **Pick** and **Close gates**. The next prompt gives you a direction and distance. [See all touch controls](features.md#touch-controls).
+
+[5500 order picking](screenshots/touch-5500-order.png) · [5500 forks-first view](screenshots/touch-5500-reverse.jpg) · [7500 controls](screenshots/touch-7500-drive.png) · [4250 controls](screenshots/touch-4250-drive.png)
+
+The layout is selected when the page opens. Desktop windows and touchscreen laptops keep the usual controls at any size. For unusual browser settings, append `#touch` or `#desktop` to the page address and reload.
 
 ## Your first order
 
@@ -50,9 +72,19 @@ Choose **O → End lift → Start run**. Press **5** to see the tips under D-05,
 
 Every parked truck can move, rock and tip. How much force a lift takes depends on the contact point and what still touches the floor. Both blades share one hydraulic limit. Try [the rear lift](features.md#lift-a-parked-truck) to compare the effect of raising or lowering the other truck’s forks. These are simulated physics experiments. The dimensions and pressure settings are estimates and cannot establish safe operating limits.
 
+When another truck [lifts the parked 5500’s forks](screenshots/5500-external-lift.jpg), the empty cab rises along its guides. At the carriage stops, the cab starts lifting the telescoping rails too. The [simulated contact force](REFERENCE.md#parked-trucks-and-hydraulic-relief) rises from about 5.7 to 9.6 kN in this test.
+
 ## Plug in a truck
 
-Choose **O → Charging → Start run** to line up with bay 05 by Dock 03. Approach truck first with **Shift + W** on the 5500 or **Shift + S** on the other trucks. When the prompt changes, hold **Space** to stop and press **Tab** to step off. Walk around the truck to see the charger cable plugged into the battery and the truck lead clipped to the body. Press **F2** for charge, current and time remaining. The pack keeps charging while you drive another truck. Boarding reconnects the drive lead. Press **6 → Battery** to inspect the connection.
+Choose **O → Charging → Start run** to line up with empty Bay 05 on the receiving floor. Park with the power unit nearest the charger and the forks pointing towards the dock doors.
+
+| Truck | Enter power unit first | Leave forks first |
+| --- | --- | --- |
+| 5500 | Shift + W | Shift + S |
+| 7500 and 4250 | Shift + S | Shift + W |
+| Touch controls | Truck | Forks |
+
+When the prompt changes, hold **Space** to stop and press **Tab** to step off. On touch, hold **Brake**, then choose **Menu → Exit cab**. The pack keeps charging while you drive another truck. Press **F2** or open **Map & fleet** for current and time remaining. Boarding reconnects the drive lead.
 
 Four spares start on charge. The 5500 rests with its forks level. The other trucks tilt their forks down. The starting truck keeps its scenario pose. The simulated 24 V and 36 V lead-acid packs take about 7 h 52 min to go from 20% to full.
 
@@ -69,7 +101,7 @@ All twelve doors have three levels of three lanes. The lowered 4250 fits under t
 ## From the trailer to the top beam
 
 1. In **O → Trailer → Start run**, take the 4250 into the trailer at Dock 02. Bring a pallet onto the receiving floor. Lower it fully and back the forks clear.
-2. Reverse into a free green battery bay by Dock 03. Hold **Space** until stopped and press **Tab** to step out.
+2. Reverse into a free green battery bay opposite Dock 04. Hold **Space** until stopped and press **Tab** to step out.
 3. Walk to the rear step of **R-02**. Press **Tab** when the boarding prompt appears. The truck opens in Cab view.
 4. Return to your pallet in the 7500 and choose an empty rack position. **F2** shows the 15 aisles, cross aisle and parked fleet.
 
@@ -131,11 +163,11 @@ npm test
 node qa/spinner-sweep.mjs
 ```
 
-The build produces **ReachLab.html** and separate 60, 120 and 240 TPS launchers. The main file uses 240 physics ticks per simulated second. [REFERENCE.md](REFERENCE.md) covers the model assumptions, source map, browser checks and static model exports.
+The build produces **ReachLab.html** and separate 60, 120 and 240 TPS launchers. The main file starts at 240 physics ticks per simulated second on desktop. Touch mode starts with Low graphics and 120 ticks per second. Tap the current rate in the menu to change it. [REFERENCE.md](REFERENCE.md) covers the model assumptions, source map, browser checks and static model exports.
 
 ## Optional support
 
-Press **H** and choose **Support development** to view or copy the PayPal link. The simulator only opens PayPal when you choose **Continue to PayPal**. You choose the amount there. All features stay free for everyone.
+Open **Help** from the menu or press **H**, then choose **Support development** to view or copy the PayPal link. The simulator only opens PayPal when you choose **Continue to PayPal**. You choose the amount there. All features stay free for everyone.
 
 ## Scope and licence
 

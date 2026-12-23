@@ -1,5 +1,5 @@
 // One freestanding bank with independent, metered 36 V leads.
-import { bays } from './spec.js'
+import { localBays as bays, bayWorld, bayLocal, bayYaw, bayPitch } from './bayLayout.js'
 import { chargerHalf } from './batteryLeads.js'
 import { polePitch } from './plugSpec.js'
 import { bakeTrim } from './trim.js'
@@ -12,7 +12,7 @@ const dark=0x1c2731, frame=0x445665, zinc=0x9ba8b2, cream=0xe3e7df,
       guard=0xffb414, teal=0x007c78, cable=0x191d21
 const navy='#102932', amber='#ffbe22', white='#f9ffff'
 const number=i=>String(i+1).padStart(2,'0')
-const pitch=2.5, width=bays.length*pitch, start=bays[0].x-pitch/2, middle=start+width/2
+const pitch=bayPitch, width=bays.length*pitch, start=bays[0].x-pitch/2, middle=start+width/2
 const post=i=>i===0?start+.11:i===bays.length?start+width-.11:start+i*pitch
 
 function bolt(ctx,x,y,s,c) {
@@ -24,11 +24,22 @@ function bolt(ctx,x,y,s,c) {
   ctx.fill()
 }
 
+// Keep UVs, logical dimensions and all bay positions identical. On touch
+// devices rasterise each atlas at half resolution on both axes. The 2D
+// context retains this transform for subsequent live meter updates.
+function chargerTexture(touch,w,h,draw) {
+  if(!touch)return texture(w,h,draw)
+  return texture(w/2,h/2,g=>{
+    g.scale(.5,.5)
+    draw(g,w,h)
+  })
+}
+
 // An opaque sign atlas keeps bilingual
 // wayfinding and the repeated small cabinet artwork in one draw call.
-function lettering(root) {
+function lettering(root,touch) {
   const quads=[]
-  const map=texture(2048,1024,g=>{
+  const map=chargerTexture(touch,2048,1024,g=>{
     function rect(x,y,w,h,c) {
       g.fillStyle=c
       g.fillRect(x,y,w,h)
@@ -98,8 +109,8 @@ function lettering(root) {
   }
 }
 
-function paint(root) {
-  const map=texture(512*bays.length,840,(g,w,h)=>{
+function paint(root,touch) {
+  const map=chargerTexture(touch,512*bays.length,840,(g,w,h)=>{
     const random=rng(189)
     g.fillStyle='#155d5880'
     g.fillRect(0,0,w,h)
@@ -262,9 +273,9 @@ function cabinet(g,x,wire,put) {
 
 // Share an emissive atlas between the cabinet panels, the fronts and
 // backs of the large status strips, and the round recessed pilot lamps.
-function displays(root){
+function displays(root,touch){
   const quads=[], stride=206, w=2048, h=stride*bays.length
-  const map=texture(w,h,()=>{})
+  const map=chargerTexture(touch,w,h,()=>{})
   const ctx=map.image.getContext('2d')
   function put(i,x,y,z,wide,tall,yaw,u,du,round=false){
     const geo=round ? new T.CircleGeometry(wide/2,16) : new T.PlaneGeometry(wide,tall)
@@ -330,12 +341,21 @@ function displays(root){
   }
 }
 
-export function chargerArt(parent) {
+// The hose is swept in cabinet coordinates. Carry the full parked pose
+// (including roll and pitch) back through the same transform as the reel.
+const inverseBank=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),-bayYaw)
+export function cabinetPose(s) {
+  if (!s) return null
+  const {x,z}=bayLocal(s.o.x,s.o.z)
+  const o=new T.Vector3(x,s.o.y,z), q=s.q.clone().premultiply(inverseBank)
+  return {o,q,dock:s.dock,picker:s.picker,world:v=>v.clone().applyQuaternion(q).add(o)}
+}
+export function chargerArt(parent,touch=false) {
   const root=group(parent), g=group(root)
   root.name='Battery bay'
-  const wire=supply(), labels=lettering(root), draw=displays(root)
+  const wire=supply(), labels=lettering(root,touch), draw=displays(root,touch)
   const jacket=new T.MeshStandardMaterial({vertexColors:true,roughness:.64})
-  paint(root)
+  paint(root,touch)
   signBox(g,labels.put)
   steel(g)
   const circuits=bays.map(({x},i)=>{
@@ -358,7 +378,7 @@ export function chargerArt(parent) {
       last=s
       parked.visible=!s
       lead.geometry.dispose()
-      lead.geometry=cordGeometry(x,s)
+      lead.geometry=cordGeometry(x,cabinetPose(s))
     }
   })
   root.update=fleet=>{
@@ -366,5 +386,8 @@ export function chargerArt(parent) {
   }
   batch(g)
   labels.finish()
+  const origin=bayWorld(0,0)
+  root.position.set(origin.x,0,origin.z)
+  root.rotation.y=bayYaw
   return root
 }

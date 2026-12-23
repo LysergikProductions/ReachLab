@@ -1,6 +1,23 @@
-# ReachLab 2.9.2 technical reference
+# ReachLab 2.9.4 technical reference
 
-Open **ReachLab.html** in a WebGL 2 desktop browser. The first run starts on the 5500 in aisle A. The [feature guide](features.md) covers all three models and the loading dock. The older 4250 and 7500 static export notes below apply to those vehicles only.
+Open **ReachLab.html** in a WebGL 2 browser with JavaScript enabled. The first run starts on the 5500 in aisle A. The [feature guide](features.md) covers all three models and the loading dock. The older 4250 and 7500 static export notes below apply to those vehicles only.
+
+## Touch layout and input
+
+Version 2.9.3 introduced the touch layout. The launcher selects a layout once before creating the renderer. `src/touchInput.js` recognises phone and tablet browser identifiers, including iPadOS with a desktop user agent. It also checks unrecognised small screens for touch input without a fine pointer. A desktop window resize never changes the layout. The optional `#touch` and `#desktop` fragments override detection on load.
+
+The desktop path keeps the original viewport, HUD, texture resolution, graphics selection and physics rate. Only the touch path mounts `src/mobile.html`, `src/mobile.css` and `src/mobileDialogs.css`. It sizes the renderer against the visible canvas, starts in Low graphics and halves each dimension of the three charger atlases. The 60 TPS launcher keeps 60 TPS. The other launchers initially use 120 TPS on mobile. The comparison menu can restart a run at any available rate. See the [2.9.3 verification notes](verification/touch-2.9.3.md) for test scope and results.
+
+`src/mobile.js` routes held contacts to the existing key handlers. Each pointer owns its command until release, loss of capture or cancellation. Multiple fingers holding one command share a single press. Braking cancels travel contacts. The camera tracks only contacts that began on the scene. Menus, pause, app changes and rotation clear touch input.
+
+Run the following with Python Playwright and Chromium installed. The final command reproduces the desktop comparison for the 2.9.3 touch release using archived builds. The 2.9.4 cab and warehouse changes affect both layouts. Set `CHROMIUM` for a custom browser executable and `PREVIEWS` to retain image captures in the tests that support them.
+
+```sh
+python qa/touch-drive.py
+python qa/touch-camera.py
+python qa/touch-dialogs.py
+python qa/desktop-parity.py /path/to/ReachLab-2.9.2.html /path/to/ReachLab-2.9.3.html
+```
 
 ## 5500 engineering notes
 
@@ -12,6 +29,8 @@ The [reference guide](ReachLab-2.9.1-Reference.html) cross-references Raymond pr
 | Geometric envelope | Fork tops span 0.083 to 9.296 m. The guard top is 2.159 m above them. The 3.886 m closed mast is higher than the guard through 1.727 m. The extended guard reaches 11.455 m. |
 | Mass model | A 3,146 kg dry truck plus an 816 kg battery, 80 kg default operator and 29 kg pallet totals 4,071 kg at the start. The estimated 496 kg rising station excludes the operator and 82 kg of forks. The operator moves with the station. |
 | Control orientation | Forward on the keyboard, mouse and USB controller means power unit first on the 5500. The solver and CSV retain the common forks-positive longitudinal axis. The F/R indicator and reverse sound use the operator’s direction. The handwheel and centre tyre turn in opposite signed directions about their local axes. |
+| Steering display | Below deck height, one of five LEDs shows the drive tyre angle. The centre is green below 10°, the adjacent lights yellow from 10° to below 50° and the outer lights red from 50°. The LEDs go dark on power loss or battery depletion. |
+| Moving cab | The end boots turn with the gates. Pivot supports, deck edge strips and the light brackets under the guard rise with the platform. |
 | Grip | The three trucks share a full-size mesh, pivot, roller, thumb pad, horn and finger switches. The 5500 has a dedicated saddle on the right of the mast-facing console. E and Q operate case pickup and gates. |
 | Travel view | The 5500 uses the rising operator eye for both directions. With a 1.704 m eye height, 148 mm setback and 1,067 mm blade, the target pitch frames the tips up to 78.5% down the view. On short windows it reserves extra space above the speed panel. The platform supplies the local frame, so mast height cancels out. Actual fork flex, perspective and cargo occlusion still apply. |
 | Automatic turn | Trigger speeds default to 1.5 km/h truck first and 3.0 km/h forks first. A 50 ms dwell and 0.8 s cooldown limit chatter. Each threshold is capped at 80% of the available speed under the 5500 height governor or precision control. Saved preferences override the per-model starting state. |
@@ -19,7 +38,8 @@ The [reference guide](ReachLab-2.9.1-Reference.html) cross-references Raymond pr
 | Height governor | The selected service-manual option reduces the travel request from 10.4 km/h at 1.524 m to 1.609 km/h at 6.096 m. The truck can coast or slide faster than the requested speed. The model does not include automatic aisle guidance. |
 | Source stock and cases | Six extra rack pallets carry individually labelled cases. The current target follows a fixed manifest. Source and destination centres and principal inertias use mass-weighted positions and the parallel axis theorem. Stock keeps one conservative box above each deck. The transfer is instantaneous. Individual cartons have no independent sliding or hand animation. |
 | Gates and tether | The simulation allows gate changes at rest. A 0.32 s stroke and an open gate inhibit motion. Tether changes and stepping off require low forks, at most 0.19 m. The two sides operate together. Tether and pedal behaviour represent model choices. There is no fall dynamics model. |
-| Pallet clamp | A centred, aligned timber stringer activates the two eccentric cams. The seated static grip threshold rises to a modelled 0.84 force ratio. The clamp is a retention approximation. Contact with the deck is assigned to the compliant blades with a 6 mm clearance above the collision proxies for the shoes. Slips, tipping and separation remain possible. |
+| Pallet clamp | [Two independent cams](src/pickerClamp.js) open against return springs. Jaw contact follows the runner corners. A fully seated, aligned runner engages the teeth, inhibiting withdrawal on the ground. On a carried pallet the model raises the longitudinal grip threshold towards the tips to a force ratio of 0.84. Lateral grip remains friction-limited. This estimates retention without simulating timber damage. |
+| Tractor beacon | A [switched amber strobe](src/pickerBeacon.js) on the stationary cover follows simulation time. The period is 725 ms with 420 ms lit. The [chassis notes](PICKER-CHASSIS.md) describe the reference and assumptions. |
 | Fork readout | Each blade has a 33-station nominal bending profile. The load resultant and pressure centre feed a tapered cantilever with 128 integration intervals, steel density 7,850 kg/m³ and E of 210 GPa. Integrating M/EI gives the elastic slope. The stress display uses the rectangular section modulus and includes exposed steel weight. It omits local cam contact, weld stresses, permanent set and shocks. The independent damage solver remains active. |
 | Sound | Existing samples and synthesized layers follow measured drive and lift states. The gate stops, clamp, tether and case cues use short remixed effects. These are approximations without 5500-specific recordings. |
 
@@ -38,13 +58,13 @@ Each of the 15 aisle centrelines has two banks of 9 bays on each side. The clear
 | Subsystem | Source files in src |
 | --- | --- |
 | Geometry, dock apertures, fixtures and stock | spec.js, geometry.js, warehouseArt.js, depot.js, dockPlates.js, trailerWorld.js |
-| Cab changes, parked vehicles and battery bays | fleet.js, parked.js, charging.js, chargerArt.js, chargeCord.js, batteryLeads.js, battery.js |
+| Cab changes, parked vehicles and battery bays | fleet.js, parked.js, bayLayout.js, charging.js, chargerArt.js, chargeCord.js, batteryLeads.js, battery.js |
 | Parked dynamics and shared lift pressure | parkedBody.js, parkedShapes.js, parkedDynamics.js, hoist.js, liftLimit.js |
 | Walking, view and footsteps | walking.js, main.js, view.js, sound.js |
 | Map, unit IDs and boarding prompt | wayfinding.js, fleet.css, template.html |
 | Freight, suspension, prediction | stock.js, shipment.js, dockSurface.js, dockStep.js, suspension.js, forecast.js, snapshot.js |
 
-Each parked truck keeps its own pose, controls, attached load and battery. The operator's travel and hydraulic commands are cleared on exit. A parked chassis can slide, roll, pitch, yaw and overturn. Cargo already attached when parking stays attached. Loose freight keeps its own motion. Packs charge in occupied bays and hold their charge elsewhere. On a fresh run each spare has its own battery, minimum hoist position, −3° tilt and a contact solve for blade flex and chain slack. Changing cabs preserves the actual tilt. The shared inventory and all five trailer suspensions carry over between operators. While on foot, supported trucks, loose loads, pushback carts and all five trailers continue to respond to gravity and contact. The walking model uses a 0.22 m radius, 1.72 m standing clearance and a 1.59 m eye height. No wear, looseness or lubrication changes are applied.
+Each parked truck keeps its own pose, controls, attached load and battery. The operator's travel and hydraulic commands are cleared on exit. A parked chassis can slide, roll, pitch, yaw and overturn. Cargo already attached when parking stays attached. Loose freight keeps its own motion. Packs charge in occupied bays and hold their charge elsewhere. Spare trucks start fully lowered with blade flex and chain slack calculated from contact. The 5500 has fixed level forks. The 7500 and 4250 start at −3° tilt. Changing cabs preserves the actual tilt. The shared inventory and all five trailer suspensions carry over between operators. While on foot, supported trucks, loose loads, pushback carts and all five trailers continue to respond to gravity and contact. The walking model uses a 0.22 m radius, 1.72 m standing clearance and a 1.59 m eye height. No wear, looseness or lubrication changes are applied.
 
 ### Trailers and receiving
 
@@ -79,15 +99,21 @@ Dock 12 has a stationary press with a 1.68 m wide hopper, a 980 mm high lip and 
 
 **Load path.** Each parked truck has its own mass, centre of mass, inertia, linear momentum and angular momentum. The calculation excludes the operator and includes that truck’s battery, installed equipment and any attached load. For example, a standard empty 4250 weighs 4,490 kg in the model. Tread contacts use compliant normal forces, a locked drive brake, lateral friction and rolling resistance on free wheels. The support point shifts towards the tyre shoulder as the truck leans. The passive carriage can rise on chain slack. Steering, reach and tilt stay where the operator left them. Each blade keeps its plastic strain history and responds to subsequent contact.
 
-**Contact.** Separate collision shapes represent the rollers, tyres, baselegs, battery runners, steps, mast and steelwork. The underbody dimensions follow the visual models and are estimates. The tyre shapes approximate the curved tread with chord segments. Each blade can load a different surface. Equal and opposite impulses act at the contact points in the same solve as the wheels, loose cargo, floor and fixed structures. Blades on either truck use the [same contact model](#blade-contact). When two blades touch, both compliances enter the relative velocity constraint. A truck can rotate about a wheel or its grounded forks without being attached to the lifting truck. Its weight transfers as those supports unload. The passive inertia tensor uses the parked configuration during small carriage movements. Connector tension and separation of cargo secured to an unattended carriage are outside this model.
+**Contact.** Separate collision shapes represent the rollers, tyres, baselegs, battery runners, steps, mast and steelwork. The underbody dimensions follow the visual models and are estimates. The tyre shapes approximate the curved tread with chord segments. Each blade can load a different surface. Equal and opposite impulses act at the contact points in the same solve as the wheels, loose cargo, floor and fixed structures. Blades on either truck use the [same contact model](#blade-contact). When two blades touch, both compliances enter the relative velocity constraint. A truck can rotate about a wheel or its grounded forks without being attached to the lifting truck. Its weight transfers as those supports unload. The 4250 and 7500 use the parked inertia tensor during small carriage movements. The 5500 recalculates its mass distribution as the cab and rails rise. Connector tension and separation of cargo secured to an unattended carriage are outside this model.
+
+**Parked 5500.** In the [4250 contact test](screenshots/5500-external-lift.jpg), the empty cab and forks weigh 578 kg together. The simulated vertical reaction at the 4250 blades is about 5.7 kN during free travel. Once the carriage reaches its stops, it carries the 248 kg inner section and moves the 310 kg middle section at half speed. The held reaction rises to about 9.6 kN. The assumed stage motion and masses are [model estimates](PICKER-CHASSIS.md#external-lift-of-a-parked-5500).
 
 **Pressure.** For a powered lift against another truck, the estimated maximum chain tension at the carriage is the sum of carriage mass, bare fork mass and rated capacity, multiplied by 9.80665 m/s². The 7500 uses a rated capacity of 2,041 kg and the 4250 uses 1,814 kg. Both blades, existing payload and tools share that budget. Contact leverage and tilt determine the force required to unload each wheel. The hoist can slow, reach relief and stall. A holding valve can retain a static load after lift is released. Pump demand includes bypass flow during relief. These are model choices, without measured valve pressures or manufacturer load charts for this manoeuvre.
 
 **Checking the result.** The [rear lift test](test/parkedEnd.test.js) raises both rear wheels of D-01 with R-02 while the front wheels carry the balance. The [side lift and relief tests](test/parkedLift.test.js) check a supported hold, lowering and a stalled 4250 at 60, 120 and 240 ticks per second. The [world tests](test/parkedWorld.test.js) cover single-blade contact, withdrawal, walking, reboarding and matching forecast and live poses. Run `python qa/end-lift-browser.py` after building to check the side lift through the offline controls.
 
+Run `python qa/parked-picker-view.py` with Playwright and Chromium to capture the [external lift](qa/parked-picker-view.py) at 60 TPS. The 4250 reaches 4.775 m with 5° of back tilt. The check measures blade force and compares the parked cab, runners and rails. Set `LOW=1` to repeat with Low graphics.
+
 ### Charging model
 
-Back the power unit into a free stall. The bay checks the rear axle against the painted space, aligns the power unit within 0.70 m of the centreline and allows up to 25° yaw with the forks pointing out. The cab step needs clearance, including a clear side on the 5500. A truck remains connected to its drive controller until the operator steps off. The charger takes the place of the vehicle plug on the battery. The station releases the battery as the operator boards. A simulated breakaway disconnects the cable beyond 1.18 m from the bay centre, 6° of lean or 30° of yaw. The charger returns to standby. The simulated cable curves follow the connector positions with estimated slack and have no collision or tensile model.
+The 12.5 × 0.9 m charger bank runs north–south parallel to the west dock wall, opposite Dock 04. [The shared layout](src/bayLayout.js) places the rear axle targets at x = 6.25 m. The targets are 2.5 m apart, from z = 25 m in Bay 01 to z = 15 m in Bay 05. The cabinets are centred at (7.60, 20.00) m. The lane on the rack side stays clear.
+
+Drive east from the receiving floor, power unit first. Pull out west, forks first. The target yaw is +π/2, with the forks pointing along −X. To connect, the rear axle must sit in the painted space within 0.70 m of its centreline. The power unit must stay within 0.80 m of that line and yaw within 25° of the target. The cab step needs clearance, including a clear side on the 5500. A truck remains connected to its drive controller until the operator steps off. The charger takes the place of the vehicle plug on the battery. The station releases the battery as the operator boards. A simulated breakaway disconnects the cable beyond 1.18 m from the bay centre, 6° of lean or 30° from the target yaw. The charger returns to standby. The simulated cable curves follow the connector positions with estimated slack and have no collision or tensile model.
 
 The 5500 uses a 12-cell, 775 Ah flooded lead-acid model. The two 18-cell packs are 875 Ah on the 7500 and 1,240 Ah on the 4250. Usable capacity is rated capacity multiplied by battery health. The simulator sets initial charger current to 0.16 times usable ampere-hours. This gives 124 A, 140 A and 198.4 A respectively on fresh packs. Current tapers linearly with state of charge between 80% and 90%, holds at 0.045 times usable ampere-hours until 100%, then drops to zero. A constant 90% coulombic efficiency gives 4 h 10 min from 20% to 80% and 7 h 52 min from 20% to full. Cabinet current is positive. The pack records charge current with the opposite sign. The integrator uses the exact time integral of each segment in simulation seconds. Pausing, generating a prediction or closing the HTML adds no charge.
 
@@ -193,15 +219,17 @@ The reference design is the [3D Storage Systems two-deep handbook](https://www.3
 
 ## Steering wheels and stops
 
+The **5500** defaults to an estimated three turns lock to lock, or 1½ from centre. Its ratio is 3π / 1.52 radians of handwheel rotation per radian of steering. The cab disc and overlay accumulate rotation beyond the drive tyre’s ±1.52 rad limits. Reversing the input immediately steers away from the stop, regardless of how far the disc has turned. The [five steering LEDs](test/pickerSteeringLed.test.js) follow the tyre angle throughout.
+
 The reach truck defaults to **six full revolutions between steering stops**, or three from centre to either side. Select **7500** in Setup, start the run and hold **Shift + A** until the overlay says **LOCK**. Reverse with **Shift + D** and count six passes of the spinner up to the opposite lock. Press **6 → Console → Operator view** to watch the same motion on the 3D wheel. The yellow dot always shows axle angle.
 
 The operator counted six turns while steering slowly. The model uses that same gearing at all input speeds. The steering gauge spans −1.52 to +1.52 radians. The exact ratio is 6π / 1.52 radians of handwheel rotation per radian of steering. Each partial turn is proportional. A/D and USB keep their steering rates. Dragging the wheel directly applies the measured gearing, so one full revolution changes steering by about 29.03° until a stop. Keeping an input held after LOCK can spin the wheel further. Reversing immediately turns the axle back.
 
 The **4250 crank stops physically in both directions**. Holding a key or continuing to drag at full lock adds no extra rotation. The first movement in the opposite direction moves the crank and steers the truck immediately. This also applies to the 4250 in Trailer. The keyboard rates and the steering-based travel speed limits are unchanged.
 
-**Setup → Lock-to-lock turns** adjusts the 7500 separately from the 4250’s **Steering wheel ratio**. The 4250 keeps the previously saved ratio or starts at 3.25:1 in the interactive simulator. Each truck remembers its last applied setting where browser storage is available.
+**Setup → Lock-to-lock turns** adjusts the 5500 and 7500 independently. The 4250 uses **Steering wheel ratio**. The 4250 keeps the previously saved ratio or starts at 3.25:1 in the interactive simulator. Each truck remembers its last applied setting where browser storage is available.
 
-The [spinner sweep](verification/7500-spinner-sweep.log) tracks the knob drawn on the canvas and a point measured on the 3D spinner cap. It unwraps their motion at each simulation tick and checks alignment, steering angle, direction and cumulative revolutions. It covers slow and normal steering plus direct wheel rotation at 60, 120 and 240 TPS.
+For all three trucks the [spinner sweep](qa/spinner-sweep.mjs) tracks the knob drawn on the canvas and a point measured on the 3D spinner cap. It unwraps their motion at each simulation tick and checks alignment, steering angle, direction and cumulative revolutions. It covers slow and normal steering plus direct wheel rotation at 60, 120 and 240 TPS.
 
 ## Display and fork camera on the 4250 and 7500
 
@@ -315,7 +343,7 @@ The scale of 100 rpm and the 25% asymptote are simulator tuning choices. Both cu
 
 The normal rate starts at 12% and follows the original 550 ms smoothstep ramp. The first 100 ms are identical in either direction. At rest a 50 ms tap moves the gauge by about 0.58° and a 100 ms tap by about 1.34°. An equal tap in the opposite direction can undo either correction in Hold mode.
 
-From 100 to 550 ms, a second smoothstep adds up to 30% of the normal full rate while the key moves the steering toward zero. The sign of the steering angle determines which direction counts as unwinding. Only the 7500 disc can continue past the steering stop. Both trucks use the same accelerated return curve as before.
+From 100 to 550 ms, a second smoothstep adds up to 30% of the normal full rate while the key moves the steering toward zero. The sign of the steering angle determines which direction counts as unwinding. The 5500 and 7500 discs can continue past the steering stop. All three trucks use the same accelerated return curve.
 
 If the steering crosses centre during a physics step, the solver finds when the crossing occurs. The remaining part of that step uses the ordinary rate with the same key duration. Releasing the key or reversing direction starts a fresh ramp.
 
@@ -347,7 +375,7 @@ node qa/sight-motion.mjs
 node qa/sight-motion.mjs --down
 ```
 
-The build writes offline HTML launchers for 60, 120 and 240 physics ticks per second. ReachLab.html and the distributed ReachLab-2.9.2.html are copies of the 240 TPS build. The audio and model data, fonts and renderer are packaged into each launcher.
+The build writes offline HTML launchers for 60, 120 and 240 physics ticks per second. ReachLab.html and the distributed ReachLab-2.9.4.html are copies of the 240 TPS build. The audio and model data, fonts and renderer are packaged into each launcher.
 
 The browser check and both static exports also use Python Playwright and Chromium. Run the following from the source root. Set the CHROMIUM environment variable if you use a system browser for the check. Pass the same executable path as an optional argument to the export script.
 

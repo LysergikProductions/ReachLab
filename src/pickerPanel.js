@@ -6,7 +6,7 @@ export function pickerPanel(s){
   if(!s.picker)return
   const t=orderStatus(s), line=t?.target
   const key=[line?.uid,t?.count,t?.msg,s.gateOpen,s.tethered,s.palletLocked,s.gateFraction<1,
-    !!s.load,s.h.toFixed(2),s.powerLoss,s.gateFraction===0].join('|')
+    !!s.load,!!s.pickup?.airborne,s.supportedKg>4,s.h.toFixed(2),s.powerLoss,s.gateFraction===0].join('|')
   if(key===last)return
   last=key
   const panel=byId('pickPanel')
@@ -22,7 +22,7 @@ export function pickerPanel(s){
   }
   for(const [i,el] of [...progress.children].entries())
     el.className=i<t?.count?'complete':i===t?.count?'due':''
-  const locked=s.palletLocked,release=locked&&!s.load
+  const locked=s.palletLocked,release=locked&&!s.load&&!s.pickup?.airborne&&!(s.supportedKg>4)
   const move=s.gateOpen&&!t?.ready
   const cue=s.powerLoss?'Power off':!s.tethered?'X  ·  Connect tether':s.gateOpen&&s.gateFraction<1?'Opening gates…':
     move?'Q  ·  Close gates to move':release?'Lift or L  ·  Release pallet':

@@ -61,7 +61,7 @@ for (const hz of [60, 120, 240]) {
     // Park the first truck straight ahead of bay 04. From here on the
     // second truck takes up the load entirely through driving controls.
     const p = new Sim({ truck:'4250', spawn:'charging', mass:0, height:.055, tilt:-3 })
-    p.o.x = stalls[3].x
+    p.o.z = stalls[3].z
     p.com = p.world(p.mass.c)
     settleStart(p)
     const fleet = new Fleet(p), target = fleet.active
@@ -71,7 +71,7 @@ for (const hz of [60, 120, 240]) {
     hold(fleet, 2.5, {drive:1, fine:true})
     hold(fleet, .5, {brake:true})
     assert.equal(s.impacts, 0)
-    assert.ok(Math.abs(s.o.z - p.o.z - 2.36) < .05)
+    assert.ok(Math.abs(s.o.x - p.o.x - 2.36) < .05)
     const rear = () => p.wheels[2].normal + p.wheels[3].normal
     const before = rear()
     hold(fleet, .4, {lift:1, fine:true})

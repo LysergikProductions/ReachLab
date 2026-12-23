@@ -9,6 +9,16 @@ export const sole = 0.021, bearerThickness = 0.016
 // pallet's initial 40-inch face, even if the truck enters from the side.
 // Loose blue pallets and loaded salt pallets share the same timber frame.
 export const isBlockPallet = p => p?.kind === 'salt' || p?.kind === 'chep'
+// Centre member across the entry face, in metres. The order deck and
+// source pallets use narrower timber than the standard warehouse stock.
+// Keep the actual timber width even outside the jaws' opening range.
+export function runnerWidth(p) {
+  if (!p || p.kind === 'ibc' || p.kind === 'drum') return 0
+  if (isBlockPallet(p)) return blockX
+  if (Number.isFinite(p.runnerWidth) && p.runnerWidth > 0) return p.runnerWidth
+  if (p.cases || p.uid === 'order-5500') return .094
+  return p.source != null ? .089 : .110
+}
 export const halfDepth = p => isBlockPallet(p) ? 0.6096 : 0.6
 export const halfWidth = p => isBlockPallet(p) ? 0.508 : 0.5
 export const sideEntry = (p, az = p?.az || 0) =>

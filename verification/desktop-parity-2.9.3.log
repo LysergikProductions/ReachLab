@@ -1,0 +1,9 @@
+reference desktop 1366×768 f5725866b900a419 ['F', '2.2', '27.0°', '0.58 m', '00:01.1']
+candidate desktop 1366×768 f5725866b900a419 ['F', '2.2', '27.0°', '0.58 m', '00:01.1']
+desktop checking raster reproducibility
+reference-repeat desktop 1366×768 f5725866b900a419 ['F', '2.2', '27.0°', '0.58 m', '00:01.1']
+reference narrow 720×540 56d7576304442ed4
+candidate narrow 720×540 56d7576304442ed4
+reference touch-laptop 1440×900 069a0f7403cb45a5
+candidate touch-laptop 1440×900 069a0f7403cb45a5
+Desktop parity passed. Initial cab images, control positions, dialogs, mouse and keyboard matched.

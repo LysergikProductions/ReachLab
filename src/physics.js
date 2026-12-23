@@ -1,3 +1,4 @@
+import { bayPose, localBays } from './bayLayout.js'
 import { configurePicker, startPicker, pickerSpeed, pickerInputs, updateLatch } from './picker.js'
 import { pickerPivot } from './inertia.js'
 import { nearFragments,fragmentRows,advanceFragments } from './fragment.js'
@@ -45,7 +46,6 @@ import {
   clamp,
   corners,
 
-  stalls,
   positions,
   depot,
   hoistRate,
@@ -169,7 +169,7 @@ export class Sim {
     // The 4250 option lets the operator leave D-01 in line with the
     // reach truck in bay 01 for a rear lift. All spares keep their bays.
     const loc = cfg.spawn==='order' ? [15.878,-11.286,-Math.PI/2] : this.dock && cfg.spawn === 'endLift'
-      ? [stalls[0].x,positions.charging[1],0] : positions[cfg.spawn]
+      ? bayPose(localBays[0].x,11.5) : positions[cfg.spawn]
     const manifests = vans.map(v=>inboundFreight(cfg,v))
     for (const [i,v] of vans.entries()) this[v.bedKey] = createBed(cfg,v,manifests[i])
     this.o = new V(loc[0], floorHeight(this, loc[0], loc[1]), loc[1])
@@ -304,7 +304,7 @@ export class Sim {
     resetMast(this)
     this.bearingShare = 0
     this.flex = new ForkFlex(this.load, this.tilt, cfg.attachment, this.dock, this.picker)
-    if(this.picker)updateLatch(this)
+    if(this.picker)updateLatch(this,true)
     if (crackPreset(cfg)) seedCrack(this.flex.right,cfg.crackMM)
     // A low custom start with full extension and negative tilt can
     // still put the rear runner over a leg as the heel swings aft.
@@ -547,13 +547,14 @@ export class Sim {
       ? Math.sign(next) * limit : clamp(next, -limit, limit)
     const arrived = Math.abs(this.steer) === limit && old !== this.steer
     if (arrived) this.lockCount++
-    if (this.dock || this.picker) {
+    if (this.dock) {
       // The 4250's crank hits a physical stop with its rear swivel.
       // Discard overtravel on every input, even within an encoder batch.
       this.discAngle = this.steer * this.cfg.tillerRatio
     } else {
-      // The 7500 can free-spin at lock. End the first commanded step
-      // exactly at the stop, preserving all direct spinner movement.
+      // The 7500 and 5500 can free-spin at lock. The axle stays at
+      // the stop until the first reverse increment, regardless of how
+      // far the disc has spun. Preserve all direct spinner movement.
       this.discAngle += arrived && steeringStep !== undefined
         ? (this.steer - old) * this.cfg.tillerRatio : delta
     }

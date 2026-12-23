@@ -370,7 +370,12 @@ function localDemand(s, p) {
   // oppose sliding toward the heel only when the pallet is already there.
   const fx = a.x + a.y * f.crossSlope
   const fz = a.z + a.y * f.slope
-  return { x, u, y: a.y, ratio: Math.hypot(fx, seated ? Math.max(0, fz) : fz) / w }
+  // The teeth resist motion toward the fork tips. They give no extra
+  // lateral traction, or resistance against seating farther on the forks.
+  const pull=seated?Math.max(0,fz):fz
+  const hold=s.picker && s.palletLocked && s.lockUID===p.uid && pull>0
+    ? Math.max(0,.84-s.cfg.forkMu)*w : 0
+  return { x, u, y: a.y, ratio: Math.hypot(fx, pull-Math.min(hold,Math.max(0,pull))) / w }
 }
 export function stable(s, p, margin = 0) {
   if (s.flex.clamp) return p.kind === 'drum'
@@ -381,7 +386,7 @@ export function stable(s, p, margin = 0) {
   const a = localDemand(s, p)
   return (
     a.y > 0 &&
-    (a.ratio <= s.cfg.forkMu - margin || (s.picker && s.palletLocked && a.ratio < .84 - margin)) &&
+    a.ratio <= s.cfg.forkMu - margin &&
     Math.abs(a.x) <= (s.flex.offset??B) + (s.flex.extended ? sleeve.width : T.forkWidth) / 2 - margin &&
     a.u <= (s.flex.extended || isBlockPallet(p) ? Math.min(s.flex.length, p.dz + 2 * insertionHalf(p)) : L) - margin &&
     a.u >= Math.max(0, p.dz) + margin

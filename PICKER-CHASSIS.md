@@ -24,6 +24,10 @@ The available sheets differ by configuration. The [earlier international specifi
 
 A single steerable traction unit drives the truck. A rocker in each leg carries two rollers. Each pair shares one simulation contact 1,435 mm from the drive axis, midway between the 1,524 mm and 1,346 mm axles. Each rocker follows the local floor difference across the two rollers. This resolves five visible wheels and three supporting contacts.
 
+The steering disc takes three turns between stops by default. The disc and overlay keep turning at full lock. Reversing immediately turns the drive unit back. The five LEDs under deck height follow the drive unit, switching from centre green to yellow at 10° and red at 50° on either side. The gearing and thresholds are modelling choices.
+
+The [rising cab](src/pickerCab.js) carries a deck 991 mm wide with the tread 114 mm above the fork tops. Both gates lift through 90° in 0.32 s. The pivot plates and ribbed end boots swing with the rails. Ribbed strips mark the fixed deck edges. The work lights sit on brackets under the guard. These details are estimates from the [photo gallery](ReachLab-2.9.1-Reference.html) and add no collision surfaces.
+
 The [Raymond maintenance manual, publication 1031794/001E](https://www.scribd.com/document/859626933/5400-5500-5600-00100-44000-MM-1031794-001E-SCH-1) describes the centre cylinder and the two side lift chains in section 7, pages 7-122 to 7-124. The simulator gives each hoist a 2:1 chain path over moving sheaves. The lift model treats the centre cylinder, the telescoping sections, the chain anchors and the guide rollers as separate moving assemblies.
 
 - At 1,727 mm fork height, the overhead guard reaches the height of the collapsed mast. The platform can still move along the inner rails.
@@ -35,6 +39,24 @@ The handoff point, rail sections, ram and sheave diameters, chain pitch, cover s
 
 The [factory gallery](https://www.raymondcorp.com/forklifts/orderpickers/5500-orderpicker), [Johnston Equipment images](https://www.johnstonequipment.com/en/forklifts/raymond-lift-trucks/orderpickers/5500-orderpicker) and [Premier Lift Equipment's side and tractor views](https://www.premierliftequipment.com/listings/5922644-refurbished-raymond-550-opc30tt-wg-3-000-lb-107-240-triple-mast-electric-wire-guided-order-picker-brampton-on) informed the overall shape. Some images show shorter masts or different options. The simulator builds its own meshes and labels.
 
+## External lift of a parked 5500
+
+The [Raymond maintenance manual, 1031794B](https://www.scribd.com/document/559140318/Raymond-5400-5500-5600-Orderpicker-Lift-Truck-Maintenance-Manual-PDF) shows the carriage stops on the inner telescopic and the chain anchors on pages 7-92 to 7-94. Pages 8-10 and 8-11 describe powered lift. The response to another truck lifting the platform is a simulation estimate.
+
+In the [4250 simulation](screenshots/5500-external-lift.jpg), the parked picker’s lift command stays fixed. The cab first travels on its guides. At 2,862 mm, the carriage stops pick up the inner rails. The middle section moves half as far. This leaves 224 mm of rail above the upper roller centres. The model tracks slack as a difference in travel and draws the chains along the sheaves. It omits loose chain sag, valve leakage and impact damage at the stops.
+
+## Guarded amber strobe
+
+The [parts catalogue](https://www.scribd.com/document/988959994/5400-5500-5600-00100-Up-PM-1062278) distinguishes the tractor mount from optional mast hardware in section 5. The [hood photograph](https://portal-images.azureedge.net/auctions-2024/bscaar10142/images/76752903-857f-4f86-8445-b180011af3a7.jpg?h=1920&mode=max&w=1920) shows a wire cage and recessed lamp. The simulated lens, bracket, cover and supports are sized by eye. The [electrical manual](https://www.scribd.com/document/859626933/5400-5500-5600-00100-44000-MM-1031794-001E-SCH-1) shows a switched supply. The simulator treats a parked or disconnected truck as keyed off.
+
+A 25 fps side view of a 2021 machine showed seven bright intervals, beginning near 0.27, 0.98, 1.70, 2.46, 3.14, 3.90 and 4.62 s. The [light](src/pickerBeacon.js) repeats a 420 ms bright interval every 725 ms. This matches the visible pulse envelope, including while stationary. Exposure and sampling can obscure faster modulation. The source recording is excluded from the distribution.
+
+## Pallet clamp
+
+The [5000 Series options guide](https://www.raymond-central.com/-/media/raymond/literature/truck-literature/other/raymondlifttrucksfeaturesbrochure.pdf?rev=0841c49d2f844428bb87288412689cbb#page=14) lists a wide clamp for centre stringers from 31.75 to 127 mm. The parts catalogue, section 8, shows paired jaws, tension springs and a pedal cable. The [simulation](src/pickerClamp.js) uses a 24 mm resting gap, 140 mm released opening, 85 mm eccentric arm and estimated spring damping. Tooth profile, release time, friction and retention are approximations. The collision and cutaway widths track the same timber as the jaws.
+
+The 5500 order pallet uses a 94 mm runner, rack order stock 89 mm and ordinary test pallets 110 mm by default. Setup accepts whole millimetres from 32 to 127 on the order or test pallet. A centred block pallet can engage end-on. A side-entry block is too wide and an IBC has no eligible timber. The cab display confirms engagement. Once supported, the release pedal opens both jaws over 160 ms. They stay clear during withdrawal and reset when the runner exits.
+
 ## Verification
 
-Run `node --test test/pickerChassis.test.js test/pickerCab.test.js` from the source root. These checks measure the generated geometry and test the wheel transforms, chain paths, rail overlap, sway registration, controls, deck and guard. They establish consistency within ReachLab. Use the data plate and approved documentation for any real truck.
+Run `node --test test/pickerChassis.test.js test/parkedPicker.test.js test/parkedPickerView.test.js test/pickerCab.test.js test/pickerSteeringLed.test.js test/steeringWheel.test.js` and `node qa/spinner-sweep.mjs` from the source root. These checks measure the generated geometry and test the wheel transforms, chain paths, rail overlap, sway registration, controls, deck and guard. They establish consistency within ReachLab. Use the data plate and approved documentation for any real truck.

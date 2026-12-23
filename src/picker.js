@@ -4,8 +4,8 @@
 import { Vector3 as V } from 'three'
 import { clamp, pickerTruck as P } from './spec.js'
 import { face, forkRot, massProps } from './inertia.js'
-import { isBlockPallet } from './palletDims.js'
-import { palletBox, inPocket, nearby, overlap, truckBoxes } from './geometry.js'
+export { updateLatch } from './pickerClamp.js'
+import { palletBox, nearby, overlap, truckBoxes } from './geometry.js'
 
 export const orderLines=[
   [1,1,'A01 · 02','Cobalt',14,0x216691],
@@ -67,25 +67,8 @@ export function pickerSpeed(s) {
 }
 export function pickerInputs(s,u){
   if(s.gateOpen||s.gateFraction>0||!s.tethered)return {brake:true}
-  const held=s.palletLocked&&!s.load
-  return {...u,drive:held?0:u.drive,extend:0,tilt:0,side:0}
-}
-export function updateLatch(s) {
-  const b=s.pickup?.box||s.near
-  const p=s.load||b?.p
-  if(!p||isBlockPallet(p)||p.kind==='ibc'||p.kind==='drum'||s.tip){
-    s.palletLocked=false
-    if(!p)s.releasedUID=null
-    return
-  }
-  const r=s.load||inPocket(s,p)
-  const seat=r&&Math.abs(r.dx||0)<.015&&Math.abs(r.dz||0)<.036&&
-    Math.abs(Math.sin(r.az??(s.load?0:p.yaw-s.yaw())))<.04&&
-    (s.load||r.ok)
-  if(!seat||s.load)s.releasedUID=null
-  const next=!!(seat&&(!s.releasedUID||s.releasedUID!==p.uid))
-  if(next!==s.palletLocked&&next)s.note('Centre stringer locked')
-  s.palletLocked=next
+  const held=!s.load && !s.pickup?.airborne && (s.palletLocked || (s.releasedUID!=null && s.releaseTravel<1))
+  return {...u,brake:u.brake || (held && !u.lift && !!u.drive),drive:held?0:u.drive,extend:0,tilt:0,side:0}
 }
 const stopped=s=>s.groundSpeed<.035&&Math.abs(s.omega.y)<.04&&Math.abs(s.act.h)<.015&&!s.tip
 export function pickerSwitch(s,key) {
@@ -102,7 +85,10 @@ export function pickerSwitch(s,key) {
   if(key==='release'){
     if(!s.palletLocked)return 'No stringer captured'
     if(s.load || s.supportedKg>4 || s.pickup?.airborne)return 'Set down the pallet and lower the blades first'
-    s.releasedUID=(s.pickup?.box||s.near)?.p.uid
+    s.releaseLeft=s.jawLeft
+    s.releaseRight=s.jawRight
+    s.releasedUID=s.lockUID
+    s.lockUID=null
     s.palletLocked=false
     return 'Pallet released · W to withdraw'
   }

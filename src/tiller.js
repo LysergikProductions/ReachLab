@@ -121,8 +121,8 @@ export function drawTiller(s) {
   g.lineWidth = 5
   g.strokeStyle = colour
   g.stroke()
-  // This marker stops at the axle limit on either truck. Only the
-  // 7500's spinner can keep turning beyond it.
+  // This marker follows the axle, even when the 7500 or 5500 spinner
+  // keeps turning at lock.
   const markerX = Math.sin(s.steer) * 102
   const markerY = -Math.cos(s.steer) * 102
   ellipse(markerX, markerY, 7, 8, '#ffda31', '#0a141b', 2)

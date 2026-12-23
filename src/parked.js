@@ -340,13 +340,17 @@ class Standby {
     this.grade=new T.Quaternion()
   }
   float(s){
-    // The passive solver changes h and slack together, leaving the
-    // cylinder stroke and the baked telescope extension unchanged.
     this.height=s.h
     this.head.quaternion.copy(forkRot(s))
     this.head.position.copy(face(s,this.head.quaternion))
     this.front.position.copy(this.head.position)
     this.front.quaternion.copy(this.head.quaternion)
+    // On the picker, runners and reeving live on the chassis, while the
+    // cab lives on the fork head. Refresh both at every passive height.
+    if(s.picker){
+      this.pickerBody.update(s,mastExtension(s),true)
+      this.pickerCab.update(s)
+    }
   }
   park({id,sim:s}){
     this.sim=s
@@ -368,8 +372,6 @@ class Standby {
       this.pickerBody??=new PickerChassis(this.body,true)
       this.pickerCab??=new PickerCab(this.head)
       this.float(s)
-      this.pickerBody.update(s,mastExtension(s))
-      this.pickerCab.update(s)
       return
     }
     if(s.dock)dockBody(frame,s)
@@ -493,7 +495,7 @@ export class ParkedArt {
         this.prevPct=Math.round(closest.sim.pack.charge)
         this.prevBay=closest.sim.chargingBay
         truck.deck.preview=truck.deck.videoFillsScreen=false
-        truck.update(closest.sim)
+        truck.update(closest.sim,closest.sim,true)
         truck.inspection.visible=false
         truck.load.visible=!!closest.sim.load
       }

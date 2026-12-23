@@ -172,7 +172,8 @@ test('5500 • gate arc, retracting tether, clamp gap and display state',()=>sta
     }
   }
   const [left,right]=cab.clamp
-  assert.ok(bounds(left).min.x>.07&&bounds(right).max.x<-.07)
+  near(bounds(left).min.x,.012,.0002)
+  near(bounds(right).max.x,-.012,.0002)
   for(const dx of [-.014,0,.014]){
     s.palletLocked=true;s.load={dx}
     draw()
@@ -184,4 +185,29 @@ test('5500 • gate arc, retracting tether, clamp gap and display state',()=>sta
   assert.ok(!ui.labels.includes('GATE'))
   s.picker=false;draw()
   assert.equal(cab.root.visible,false)
+}))
+
+test('5500 • actual tooth tips fit the runner and the release stretches both springs',()=>station(({cab,s,draw})=>{
+  const springs=[]
+  cab.root.traverse(n=>{if(n.name==='Tension spring')springs.push(n)})
+  assert.equal(springs.length,2)
+  const atRest=springs.map(n=>n.scale.y)
+  for(const mm of [32,38,51,89,94,110,127]){
+    const half=mm/2000
+    const dx=mm<=38?.002:mm>110?-.004:-.012
+    s.jawLeft=half+dx
+    s.jawRight=half-dx
+    draw()
+    near(bounds(cab.clamp[0]).min.x,half+dx,.00015)
+    near(bounds(cab.clamp[1]).max.x,-half+dx,.00015)
+    for(const [i,spring] of springs.entries())assert.ok(spring.scale.y>atRest[i])
+  }
+  const last=springs.map(n=>n.scale.y)
+  s.releaseTravel=1
+  s.jawLeft=s.jawRight=.070
+  draw()
+  near(bounds(cab.clamp[0]).min.x,.070,.00015)
+  near(bounds(cab.clamp[1]).max.x,-.070,.00015)
+  for(const [i,spring] of springs.entries())assert.ok(spring.scale.y>last[i])
+  assert.ok(cab.release.rotation.x>0)
 }))

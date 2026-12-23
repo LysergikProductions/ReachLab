@@ -1,0 +1,20 @@
+starting-cab ReachWorks 4250-C40TT Dockstocker  /  D-01  /  36 V 0 / 24
+chep-manifest ReachWorks 4250-C40TT Dockstocker  /  D-01  /  36 V 0 / 360
+five-docks ReachWorks 4250-C40TT Dockstocker  /  D-01  /  36 V 0 / 24
+loaded-dock ReachWorks 4250-C40TT Dockstocker  /  D-01  /  36 V 0 / 24
+chep-manifest ReachWorks 4250-C40TT Dockstocker  /  D-01  /  36 V 0 / 360
+mixed-manifest ReachWorks 4250-C40TT Dockstocker  /  D-01  /  36 V 0 / 24
+floor-plan On foot Dock 02 · Salt 0 / 24
+charger-approach On foot Receiving · 05 0 / 24
+ready-to-board On foot Battery bays 0 / 24
+reach-cab ReachWorks 7500-R45TT Single reach  /  R-02  /  36 V 0 / 24
+reach-at-chargers ReachWorks 7500-R45TT Single reach  /  R-02  /  36 V 0 / 24
+PASS · five trailers, map, walking, boarding, reach, re-entry and restart
+Bay 05 remains on standby while occupied by a driver
+On foot 37.0 → 37.01 Bay 05 · Charging
+198 A · 6h 41m left
+PASS · standby, park, charge, pause, disconnect, drive away
+End lift · D-05 · 7500 with extended, level forks
+Raised D-05
+2 wheels clear · 107 mm · Lift 17.16 kN
+PASS · setup, raise D-05, wheel clearance and force, lower and release

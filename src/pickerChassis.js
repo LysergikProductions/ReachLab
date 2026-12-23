@@ -5,6 +5,7 @@
 import * as T from 'three'
 import { box, cyl, decal, group, mesh, pi, roundBox, sign, texture } from './art.js'
 import { logo } from './coachwork.js'
+import { beaconOutput } from './pickerBeacon.js'
 import { bakeTrim } from './trim.js'
 import { floorHeight, wheelTerrain } from './dockSurface.js'
 
@@ -109,6 +110,138 @@ function packLabel() {
   }),roughness:.66})
   return plaque
 }
+// Hood dimensions are in tractor coordinates. The cap has a real opening
+// so low viewing angles show the guard disappearing into the well.
+export const strobeZ=-548
+function hood(g,compact) {
+  const skin=0x24272b
+  // Side skirts bridge the battery tray and turn down around the access lid.
+  for(const k of both){
+    roundBox(g,red,k*454,1112,-500,83,123,370,9)
+    roundBox(g,ruby,k*494,1053,-502,4,7,353,2)
+    for(let row=0;row<3;row++)for(let j=0;j<9;j++)
+      box(g,ink,k*495.5,1084+row*12,-592+j*19+row*6,2,4,11).rotation.x=.62
+  }
+  roundBox(g,red,0,1161,-485,921,25,405,10)
+  pressing(g,black,[[1171,413,-686,143,112,18],[1177,410,-685,140,110,17]])
+  const side=pressing(g,skin,[[1176,409,-684,139,109,17],[1185,402,-677,133,106,16],
+    [1191,393,-670,127,101,15],[1194,380,-662,117,94,14]],true)
+  const pos=side.geometry.attributes.position, contour=[]
+  for(let i=0;i<pos.count;i++)if(pos.getY(i)===1194)
+    contour.push(new T.Vector2(pos.getX(i),-pos.getZ(i)))
+  const top=new T.Shape(contour), aperture=new T.Path()
+  aperture.absarc(0,-strobeZ,102,0,2*pi,false)
+  top.holes.push(aperture)
+  mesh(g,new T.ShapeGeometry(top,24).rotateX(-pi/2),skin,0,1194,0)
+  for(const z of [-253,-175,-97]){
+    const w=668
+    roundBox(g,black,0,1194,z,w+6,4,27,2)
+    roundBox(g,skin,0,1195,z-3,w,13,23,6)
+    for(const k of both) {
+      roundBox(g,0x0a0c0e,k*(w*.5-54),1197,z+7,88,5,6,2)
+      if(!compact)box(g,ruby,k*(w*.5-54),1199.6,z+8,78,.7,1.4)
+    }
+  }
+  const base=group(g,0,1177,strobeZ)
+  const lathe=(points,colour)=>mesh(base,new T.LatheGeometry(points.map(p=>new T.Vector2(...p)),48),colour,0,0,0)
+  lathe([[104,16.9],[101,17],[98,16.6],[94,15],[86,8],[81,2],[79,0]],ink)
+  cyl(base,black,0,1,0,83,3)
+  cyl(base,rim,0,3,0,72,2,'y',metal)
+  cyl(base,black,0,12,0,56,17)
+  cyl(base,iron,0,21,0,53,4)
+  for(let j=0;j<3;j++){
+    const a=(j+.5)*pi*2/3
+    hex(base,62*Math.cos(a),7,62*Math.sin(a),4.8,7,'y',edge)
+  }
+  // Three continuous wire bails and welded hoops leave a clear window
+  // around the lens on all six sides.
+  const wire=0x18191a
+  for(const y of [13,50,87]){
+    mesh(base,new T.TorusGeometry(66,2.1,6,36),wire,0,y,0,metal).rotation.x=pi/2
+  }
+  for(let i=0;i<3;i++){
+    const bail=group(base)
+    bail.rotation.y=i*pi/3+.17
+    pipe(bail,wire,2.25,[[-66,4,0],[-66,73,0],[-66,89,0],[-63,94,0],[-57,96,0],
+      [0,96,0],[57,96,0],[63,94,0],[66,89,0],[66,73,0],[66,4,0]])
+  }
+}
+function beacon(chassis,compact) {
+  const node=group(chassis,0,1177,strobeZ)
+  node.name='5500 • guarded amber tractor strobe'
+  const plastic=new T.MeshStandardMaterial({color:0xcf5809,roughness:.28,vertexColors:true,
+    emissive:0xffffff,emissiveIntensity:0})
+  const section=[[47,22],[48,25],[48,29]]
+  for(let j=0;j<11;j++)section.push([47,30+j*4],[48.6,32+j*4])
+  section.push([47,74],[45,78],[41,80],[35,80.5],[31,79],[28,80],[12,81],[0,81])
+  const glass=new T.LatheGeometry(section.map(p=>new T.Vector2(...p)),compact?24:48)
+  const rgb=[]
+  for(let i=0;i<glass.attributes.position.count;i++){
+    const j=i%section.length
+    const k=j<3?.55:j>24?.76:j%2?.53:1
+    rgb.push(k,k,k)
+  }
+  glass.setAttribute('color',new T.Float32BufferAttribute(rgb,3))
+  const lens=mesh(node,glass,plastic,0,0,0)
+  lens.name='Amber lens'
+  if(compact)return null
+  // The horizontal flutes on the amber lens catch the central flash tube.
+  // Use the section index along the lathe UV so the glow wraps seamlessly.
+  plastic.emissiveMap=texture(16,512,(c,w,h)=>{
+    const band=c.createLinearGradient(0,h,0,0)
+    for(const [j,[,y]] of section.entries()){
+      const distance=Math.abs(y-51)
+      const bright=1/(1+(distance/9)**2)
+      const ridge=j%2 || j>24 ? .74 : 1
+      const channel=x=>Math.round(x*ridge)
+      band.addColorStop(j/(section.length-1),
+        'rgb('+channel(131+124*bright)+','+channel(43+147*bright)+','+channel(2+119*bright**2)+')')
+    }
+    c.fillStyle=band
+    c.fillRect(0,0,w,h)
+  })
+  // The shallow reflection follows the bevel. Keep it local to the cover
+  // rather than changing shader light counts for the entire warehouse.
+  const reflection=[[79,.4,.11],[81,2.4,.14],[86,8.4,.17],[94,15.4,.12],
+    [98,17,.09],[101,17.4,.065],[104,17.4,.04],[113,17.4,.015],[125,17.4,0]]
+  const geo=new T.LatheGeometry(reflection.map(([x,y])=>new T.Vector2(x,y)),48)
+  const colours=[]
+  for(let j=0;j<geo.attributes.position.count;j++){
+    const k=reflection[j%reflection.length][2]
+    colours.push(k,k*.21,k*.006)
+  }
+  geo.setAttribute('color',new T.Float32BufferAttribute(colours,3))
+  const spill=new T.Mesh(geo,new T.MeshBasicMaterial({vertexColors:true,transparent:true,
+    depthWrite:false,blending:T.AdditiveBlending}))
+  spill.visible=false
+  // A depth-tested shell feathers the bloom over the guard. A flat sprite
+  // through the lens would slice across the cap and the sloping recess.
+  const halo=new T.Mesh(new T.SphereGeometry(1,32,20),new T.ShaderMaterial({
+    transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+    vertexShader:`
+      varying float strength;
+      void main(){
+        vec4 p=modelViewMatrix*vec4(position,1.0);
+        strength=max(0.0,dot(normalize(normalMatrix*normal),normalize(-p.xyz)));
+        gl_Position=projectionMatrix*p;
+      }`,
+    fragmentShader:`
+      varying float strength;
+      void main(){
+        gl_FragColor=vec4(1.0,0.49,0.045,0.39*pow(strength,5.0));
+      }`
+  }))
+  halo.scale.set(149,120,149)
+  halo.position.y=56
+  halo.visible=false
+  halo.name='Amber bloom'
+  node.add(spill,halo)
+  return output=>{
+    plastic.emissiveIntensity=output*3.1
+    halo.visible=spill.visible=output>0
+    spill.material.opacity=output*.58
+  }
+}
 function power(g,compact) {
   // The wheels turn within the bottom of the shroud. The bumper and
   // service door are open below rather than crossing the tyre's swept arc.
@@ -140,12 +273,11 @@ function power(g,compact) {
   box(g,iron,0,386,-46,696,37,472,metal)
   cyl(g,iron,0,376,0,124,13,'y',metal)
   pressing(g,ink,[[1001,489,-307,207,165],[1024,489,-307,207,165]])
-  pressing(g,panel,[[1010,493,-317,210,176],[1020,500,-319,214,176],
+  pressing(g,red,[[1010,493,-317,210,176],[1020,500,-319,214,176],
     [1088,500,-319,214,176],[1115,495,-319,208,167],
     [1142,482,-318,191,155],[1160,461,-312,171,142],
     [1170,437,-291,147,125],[1174,402,-272,133,111]])
-  pressing(g,iron,[[1171,345,-239,95,78,47],[1180,338,-230,86,67,39],
-    [1186,323,-220,78,64,36],[1194,298,-199,66,55,33]])
+  hood(g,compact)
   // Removable centre shroud with step, grouped intake slots and two locks.
   roundBox(g,ruby,0,639,209,480,692,17,8)
   roundBox(g,red,0,637,214,468,688,11,5)
@@ -191,14 +323,11 @@ function power(g,compact) {
     for(const z of [-240,-218,-196,-174,-152,-130]){
       box(g,ink,k*444,1157,z,59,5,7).rotation.z=-k*.41
     }
-    // Water-shedding channels down each side of the top access panel.
-    roundBox(g,ink,k*380,1174,-56,14,5,246,2)
   }
   if(!compact){
     roundBox(g,ink,0,916,218,211,79,13,6)
     roundBox(g,lip,0,924,221,203,62,8,4)
     roundBox(g,ruby,0,915,224,172,29,4,2)
-    for(let n=-5;n<=5;n++)box(g,iron,n*49,1194,-67,9,2,211)
     for(let i=0;i<4;i++){
       const y=776+i*23
       box(g,ruby,0,y,220,317,16,2)
@@ -706,9 +835,11 @@ export class PickerChassis {
     battery(fixed,compact)
     this.wheels=runningGear(chassis,fixed,compact)
     bakeTrim(fixed)
+    this.beacon=beacon(chassis,compact)
     this.lift=hoist(chassis,compact)
   }
-  update(s,extension) {
+  update(s,extension,parked=false) {
+    this.beacon?.(parked ? 0 : beaconOutput(s))
     this.wheels(s)
     this.lift(s,extension)
   }

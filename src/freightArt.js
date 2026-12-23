@@ -2,6 +2,7 @@
 // digit atlas. The tank's local fill plane is carried by its instance colour.
 // These material subclasses survive batch() cloning on the truck and in stock.
 import { orderLines } from './picker.js'
+import { runnerWidth } from './palletDims.js'
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { box, cyl, decal, mesh, pi, texture } from './art.js'
@@ -384,8 +385,12 @@ export function drawFreight(g, p, hero, detail, barcode) {
   }
   const ibc = p.kind === 'ibc'
   for (const x of [-0.445, 0, 0.445]) {
-    box(g, ibc ? black : 0xae7c44, x, 0.073, 0, 0.094, 0.108, 1.185)
-    box(g, ibc ? 0x384048 : oak, x, 0.009, 0, 0.11, 0.018, 1.2)
+    // The steel teeth contact the upright timber above the sole board.
+    // Give that timber the same faces as the collision shape and jaws.
+    const centre = x === 0 && !ibc ? runnerWidth(p) : 0
+    box(g, ibc ? black : 0xae7c44, x, centre ? .0725 : .073, 0,
+      centre || .094, centre ? .109 : .108, centre ? 1.2 : 1.185)
+    box(g, ibc ? 0x384048 : oak, x, 0.009, 0, centre || .11, 0.018, 1.2)
   }
   if (ibc) box(g, black, 0, 0.1385, 0, 1, 0.023, 1.2)
   else if (hero || detail)

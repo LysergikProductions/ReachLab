@@ -4,6 +4,8 @@ import { Sim } from '../src/physics.js'
 import { Fleet } from '../src/fleet.js'
 import { settleStart } from '../src/circuit.js'
 import { depot, door, levels, aisleCentres, TPS, rackRows } from '../src/spec.js'
+import { bayWorld, bayYaw } from '../src/bayLayout.js'
+import { up } from '../src/inertia.js'
 import { fixedNear, inPocket } from '../src/geometry.js'
 import { van } from '../src/shipment.js'
 import { wake } from '../src/stock.js'
@@ -47,8 +49,8 @@ test('Custom start still has five distinct meters and retains each parked pack a
 
 test('Rear impact moves a parked reach truck and both settle against the charger guards', () => {
   const s=new Sim({truck:'4250',spawn:'open',mass:0})
-  s.o.x=3.25
-  s.o.z=10
+  Object.assign(s.o,bayWorld(3.25,10))
+  s.q.setFromAxisAngle(up,bayYaw)
   s.com=s.world(s.mass.c)
   settleStart(s)
   const fleet=new Fleet(s)
@@ -65,8 +67,8 @@ test('Rear impact moves a parked reach truck and both settle against the charger
   for(let i=0;i<TPS/2;i++)fleet.step({drive:-.43})
   assert.ok(contacted && s.groundSpeed<.02)
   assert.ok(Math.abs(other.flex.right.tip)>.004)
-  assert.ok(other.o.z>at.z+.05 && other.o.z<at.z+.35)
-  assert.ok(other.o.z-s.o.z>1.25 && other.o.z-s.o.z<1.55)
+  assert.ok(other.o.x>at.x+.05 && other.o.x<at.x+.35)
+  assert.ok(other.o.x-s.o.x>1.25 && other.o.x-s.o.x<1.55)
   assert.ok(s.parkBodies[0].v.length()<.02)
 })
 

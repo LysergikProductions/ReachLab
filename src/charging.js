@@ -1,6 +1,7 @@
+import { bayLocal, bayYaw, localBays } from './bayLayout.js'
 // Conventional charging of a 12- or 18-cell flooded pack. Current is positive
 // at the cabinet and negative at the battery. This is simulated time only.
-import {bays, DEG, clamp} from './spec.js'
+import {DEG, clamp} from './spec.js'
 import {rested, resistance} from './battery.js'
 
 const bulk=.16, finish=.045, efficiency=.90
@@ -35,12 +36,14 @@ export function station(_,index){
 // Rear axle within the painted bay, with the power unit at the cabinet.
 // A fork passing through a painted area cannot claim that stall.
 export function available(chargers,s) {
-  if(!s || s.o.z<14.25 || s.o.z+s.spec.rearEdge>15.63 || s.o.x<2 || s.o.x>14.5 || s.tip || s.fallen)return null
-  const yaw=s.yaw()
+  if(!s || s.tip || s.fallen)return null
+  const p=bayLocal(s.o.x,s.o.z)
+  if(p.z<14.25 || p.z+s.spec.rearEdge>15.63 || p.x<2 || p.x>14.5)return null
+  const yaw=s.yaw()-bayYaw
   if(Math.abs(yaw)>25*DEG)return null
   for(const c of chargers){
     if(c.unit)continue
-    const x=s.o.x-bays[c.index].x
+    const x=p.x-localBays[c.index].x
     if(Math.abs(x)<=.7 && Math.abs(x-.9*Math.sin(yaw))<=.8)return c
   }
   return null

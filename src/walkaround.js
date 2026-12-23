@@ -3,6 +3,9 @@
 import * as T from 'three'
 import { texture, V } from './art.js'
 import { homeEye, placeInCab } from './cab.js'
+import { blockZ } from './palletDims.js'
+import { beaconPowered } from './pickerBeacon.js'
+import { strobeZ } from './pickerChassis.js'
 import { mastExtension } from './mast.js'
 import { face, forkRot, onDockMast } from './inertia.js'
 import { joint } from './plugSpec.js'
@@ -15,12 +18,13 @@ const pickerViews=[
   ['Bogie',[-.66,.09,-1.435],-1.95,.18,.99,34],
   ['Mast',[0,1.942,-.83],.715,.082,7.36,36],
   ['Platform',[0,1.01,.32],2.39,.16,3.99,38],
-  ['Clamp',[0,.006,-.139],2.95,.56,.88,42],
+  ['Clamp',[0,-.01,-.133],2.99,1.08,.61,41],
   ['Handle',[-.210,1.095,.450],2.28,.470,.415,49],
   ['Steering',[.224,1.077,.478],-2.873,.475,.465,46],
   ['Console',[0,1.08,.51],Math.PI,.277,.858,57],
   ['Display',[0,1.335,.555],Math.PI,.433,.369,32],
-  ['Battery',[-.598,.765,-.294],-1.82,.312,.812,39]
+  ['Battery',[-.598,.765,-.294],-1.82,.312,.812,39],
+  ['Beacon',[0,1.229,strobeZ/1000],.53,.44,.56,34]
 ]
 const presets = [
   // look-at point (truck metres), yaw, elevation, distance, vertical field
@@ -161,7 +165,7 @@ export function setDetail(v,id,enabled=true) {
       b.dataset.original=b.textContent
       b.dataset.tip=b.title
     }
-    b.hidden=!v.inspectPicker && !dock && k>=presets.length && k!==batteryView
+    b.hidden=!v.inspectPicker && (k>batteryView || (!dock && k>=presets.length && k!==batteryView))
     const caption=v.inspectPicker?[pickerViews[k][0],'5500 · '+pickerViews[k][0]+' · drag to orbit, right-drag to pan']:dock?labels[k]:cabLabels[k]
     b.textContent=caption?.[0]??b.dataset.original
     b.title=caption?.[1]??b.dataset.tip
@@ -189,12 +193,14 @@ export function aimDetail(v,s,bias,left,right){
       'Tandem rollers   ·   178 mm spacing   ·   '+Math.round(s.wheels[0].rpm)+' rpm',
       'Rails   '+mm(mastExtension(s)*.5)+' / '+mm(mastExtension(s))+'   ·   Forks '+mm(s.h),
       'Deck   '+mm(s.h+.114)+'   ·   Gates '+Math.round(90*s.gateFraction)+'°   ·   Q',
-      'Stringer   ·   '+(s.palletLocked?'Locked':s.releasedUID?'Released':'Open')+'   ·   L to release after landing',
+      (s.clampWidth?mm(s.clampWidth)+' runner':'No runner')+'   ·   '+mm(s.jawLeft+s.jawRight)+' gap   ·   '+
+        (s.palletLocked?'Locked':s.releasedUID?'Released':s.clampWidth?'Entering':'Ready'),
       v.soloPart?'Pick   E    ·    Gates   Q    ·    Horn   B':'W   Truck    ·    S   Forks    ·    Lift   ↑ / ↓    ·    Horn   B',
       'Steer   '+steer+'   ·   A / D    ·    F to centre',
       'Platform   '+mm(s.h+.114)+'   ·   '+(s.tethered?'Tether connected':'Tether off'),
       'Deck   '+mm(s.h+.114)+'   ·   Charge '+s.pack.charge.toFixed(1)+'%',
-      '12 cells   ·   '+s.pack.volts.toFixed(1)+' V   ·   '+Math.round(s.pack.amps)+' A'
+      '12 cells   ·   '+s.pack.volts.toFixed(1)+' V   ·   '+Math.round(s.pack.amps)+' A',
+      'Amber strobe   ·   '+(beaconPowered(s)?'Powered':'Off')
     ][v.detail]
     if(gauge.textContent!==msg)gauge.textContent=msg
     if(v.detail===0 || v.detail===3){
@@ -249,7 +255,7 @@ export function aimDetail(v,s,bias,left,right){
   const scale=operator?1:Math.max(1,v.h*room/Math.max(v.w-left-right,300))*(clean?1:1.078)
   // Widen the lens for tight views instead of backing through the guard
   // or switching to a distant mesh. Clear the two bars on short screens.
-  const close=s.picker?[1,2,5,6,7,8,9,10].includes(v.detail):v.detail===batteryView || display || finger || (!s.dock && v.detail>=5)
+  const close=s.picker?[1,2,5,6,7,8,9,10,11].includes(v.detail):v.detail===batteryView || display || finger || (!s.dock && v.detail>=5)
   const inset=close && !clean ? v.h/Math.max(336,v.h-315) : 1
   const lens=Math.max(scale,inset*(finger || plate ? .90 : display ? .64 : .548))
   cam.position.copy(target).addScaledVector(delta.applyQuaternion(s.q),distance*v.zoom*(close?1:scale))
@@ -270,6 +276,42 @@ function backdrop(){
   }
   return sweep
 }
+// The rest of the load is hidden in inspection mode. Show just the first
+// section of timber at its actual width and fork-relative position.
+function showStringer(truck,s){
+  if(!s.clampWidth)return null
+  const wood=truck.runnerCutaway??=(()=>{
+    const grain=texture(128,512,(c,w,h)=>{
+      c.fillStyle='#cf9e62'
+      c.fillRect(0,0,w,h)
+      for(let i=0;i<100;i++){
+        c.strokeStyle=i%3?'#79492142':'#ffdb914f'
+        c.lineWidth=.4+i%3*.3
+        const x=i*53%w
+        c.beginPath()
+        c.moveTo(x,0)
+        c.bezierCurveTo(x+6,163,x-9,336,x+4,h)
+        c.stroke()
+      }
+    })
+    const board=new T.Mesh(new T.BoxGeometry(),new T.MeshStandardMaterial({map:grain,roughness:.81}))
+    board.name='Centre runner section'
+    board.castShadow=board.receiveShadow=true
+    truck.head.add(board)
+    return board
+  })()
+  const depth=s.clampBlock ? blockZ : .46
+  const offset=(s.clampBlock?.6096:.6)-depth/2
+  const yaw=Math.atan(Math.tan(s.clampYaw))
+  wood.scale.set(s.clampWidth,s.clampBlock?.09:.109,depth)
+  wood.position.set(s.clampX+Math.sin(yaw)*offset,
+    s.clampFloor+(s.clampBlock?.066:.0725),
+    -s.clampZ-depth/2+offset*(Math.cos(yaw)-1))
+  wood.rotation.y=yaw
+  wood.material.color.setHex(s.clampBlock?0x3e82cb:0xffffff)
+  wood.visible=true
+  return wood
+}
 export function drawDetail(v,s) {
   const {scene,sun,truck,ren,cam}=v
   const hidden=[]
@@ -283,6 +325,7 @@ export function drawDetail(v,s) {
     if(node!==truck.g&&!node.isLight&&node!==sun.target) mask(node)
   }
   mask(truck.load)
+  const runner=s.picker && v.detail===5 && showStringer(truck,s)
   if(s.picker && v.soloPart && v.detail===6){
     const handle=truck.pickerCab.control.root
     for(let node=handle; node && node!==truck.g; node=node.parent)
@@ -324,7 +367,9 @@ export function drawDetail(v,s) {
   scene.background=backdrop();scene.fog=null
   const shadow=sun.shadow, sc=shadow.camera, oldBias=shadow.normalBias
   const tall=Math.max(2.5,s.h+1.219)
-  const size=v.detail===batteryView ? .66 : (s.dock?[tall,.74,1.36,tall,.95,1.46,.68,2.2,.86,.42]:
+  const pickerHeight=s.picker?Math.max(3,s.spec.collapsed+mastExtension(s)):0
+  const size=s.picker?[pickerHeight,.95,.7,pickerHeight,2.35,.65,.48,.48,.99,.39,.66,.65][v.detail]:
+    v.detail===batteryView ? .66 : (s.dock?[tall,.74,1.36,tall,.95,1.46,.68,2.2,.86,.42]:
     [1.19,1.47,.7,2.33,Math.max(3,s.spec.collapsed+mastExtension(s)),1.25,.68,.42])[v.detail]
   sc.left=sc.bottom=-size;sc.top=sc.right=size;sc.updateProjectionMatrix()
   shadow.normalBias=.0011*size
@@ -336,6 +381,7 @@ export function drawDetail(v,s) {
   try {
     ren.render(scene,cam)
   } finally {
+    if(runner)runner.visible=false
     for (const node of hidden) node.visible=true
     scene.background=original;scene.fog=mist
     sc.left=sc.bottom=-10;sc.top=sc.right=10;sc.updateProjectionMatrix()

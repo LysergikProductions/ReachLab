@@ -2,7 +2,7 @@ import {addPushFixtures} from './pushSpec.js'
 import { heelRise } from './pivot.js'
 import { floorHeight, joint, bedAt } from './dockSurface.js'
 import { van } from './shipment.js'
-import { isBlockPallet, halfDepth, halfWidth, insertionHalf, entrySkew, sideEntry, pocketTolerance, sole, bearerThickness, blockX, blockZ } from './palletDims.js'
+import { isBlockPallet, halfDepth, halfWidth, insertionHalf, entrySkew, sideEntry, pocketTolerance, sole, bearerThickness, blockX, blockZ, runnerWidth } from './palletDims.js'
 import { drumSideHit, drumPairHit } from './drum.js'
 import { addClampHulls } from './clamp.js'
 import { sleeve, sleeveWidth, sleeveHeight } from './sleeves.js'
@@ -204,7 +204,7 @@ export function stockShapes(a, b) {
     )
   return (b.parts = [
     local(0, b.l[1] + palletPocket * 0.5, 1, 2 * b.l[1] - palletPocket),
-    ...[-0.445, 0, 0.445].map((x) => local(x, palletPocket / 2, 0.11, palletPocket)),
+    ...[-0.445, 0, 0.445].map((x) => local(x, palletPocket / 2, x ? .11 : runnerWidth(b.p) || .11, palletPocket)),
   ])
 }
 export function broad(a, b, pad = 0) {

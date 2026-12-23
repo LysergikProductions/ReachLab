@@ -787,6 +787,7 @@ export function wireAudio(allowed, view) {
     toast(muted ? 'Sound muted' : 'Sound on')
   }
   window.addEventListener('pointerdown', unlock, true)
+  if (view?.touch) window.addEventListener('pointerup', unlock, true)
   window.addEventListener('keydown', (e) => {
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return
     unlock()

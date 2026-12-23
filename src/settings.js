@@ -67,6 +67,7 @@ const fields = [
   ...tareFields,
   ['trailerHeight', 'Initial bed height', -160, 160, 1, 'mm', 'bedInputs'],
   ['fill', 'Water fill', 0, 100, 1, '%', 'fillInput'],
+  ['runnerWidth', 'Centre runner width', 32, 127, 1, 'mm', 'runnerInputs'],
   ['tillerRatio', 'Steering wheel ratio', 1.5, 4, 0.01, ':1', 'ratioInputs'],
   ['deadmanDelay', 'Tilt & lowering timeout', 0, 60, 0.1, 's', 'deadmanInputs'],
   ['mass', 'Gross pallet mass', 0, 3200, 1, 'kg', 'cargoInputs'],
@@ -203,6 +204,7 @@ export function setup(onApply, travelPreference) {
   }
   for (const b of deadmanModes) b.onclick = () => showDeadman(b.dataset.mode)
   function displayValue(id) {
+    if (id==='runnerWidth') return Math.round((draft.runnerWidth??(draft.spawn==='order'?.094:.110))*1000)
     if (id==='crackMM') return draft.crackMM || 0
     if (id === 'drumDiameter') return Math.round(draft[id] * 1000)
     if (id === 'tillerRatio' && draft.truck !== '4250') return +turnsForRatio(draft[id]).toFixed(2)
@@ -230,7 +232,7 @@ export function setup(onApply, travelPreference) {
     for (const el of [num, slide]) Object.assign(el, { min, max, step })
     const update = () => {
       const value = +slide.value
-      draft[id] = id === 'drumDiameter' ? value / 1000 :
+      draft[id] = id === 'drumDiameter' || id === 'runnerWidth' ? value / 1000 :
         id === 'tillerRatio' && draft.truck !== '4250' ? ratioForTurns(value) : value
       note()
     }
@@ -595,9 +597,10 @@ export function setup(onApply, travelPreference) {
     for (const b of $('toolChoice').children)
       b.classList.toggle('active', b.dataset.tool === draft.attachment)
     const picker = draft.truck === '5500'
+    $('runnerInputs').hidden = !picker || trailer || tank || draft.spawn==='mixed' || !!draft.testSide
     $('toolNote').hidden = !(picker || drum || extended)
     $('toolNote').textContent = picker
-      ? 'Fixed forks · The clamp locks automatically on a seated centre stringer. Set the pallet down before pressing L to release. Totes and block pallets stay unclamped.'
+      ? 'Fixed forks · The clamp locks automatically on a seated centre stringer. Set the pallet down before pressing L to release. Totes and side-entry blocks stay unclamped.'
       : drum
       ? 'The 68 kg gripper holds one drum at a time. A drum resting on top is free to move. Palletised pairs travel together on forks.'
       : 'The sleeves add 50 kg and project 433 mm past the original tips. Watch for contact beyond the far side of the pallet.'

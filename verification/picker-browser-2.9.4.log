@@ -1,0 +1,24 @@
+cab ReachWorks 5500-OPC30TT ↑  Raise 0.70 m 0.17 m
+first-case ReachWorks 5500-OPC30TT E  ·  Collect Cobalt 0.88 m
+load ReachWorks 5500-OPC30TT ↑  Raise 1.71 m 0.88 m
+overview ReachWorks 5500-OPC30TT ↑  Raise 1.71 m 0.88 m
+detail-1 ReachWorks 5500-OPC30TT ↑  Raise 1.71 m 0.88 m
+detail-3 ReachWorks 5500-OPC30TT ↑  Raise 1.71 m 0.88 m
+detail-4 ReachWorks 5500-OPC30TT ↑  Raise 1.71 m 0.88 m
+detail-5 ReachWorks 5500-OPC30TT ↑  Raise 1.71 m 0.88 m
+detail-6 ReachWorks 5500-OPC30TT ↑  Raise 1.71 m 0.88 m
+buttons ReachWorks 5500-OPC30TT ↑  Raise 1.71 m 0.88 m
+detail-9 ReachWorks 5500-OPC30TT ↑  Raise 1.71 m 0.88 m
+detail-10 ReachWorks 5500-OPC30TT ↑  Raise 1.71 m 0.88 m
+detail-11 ReachWorks 5500-OPC30TT ↑  Raise 1.71 m 0.88 m
+bending ReachWorks 5500-OPC30TT ↑  Raise 1.71 m 0.88 m
+reboard ReachWorks 5500-OPC30TT Lift the order pallet to resume 0.08 m
+switch-7500 ReachWorks 7500-R45TT Lift the order pallet to resume 0.34 m
+switch-4250 ReachWorks 4250-C40TT Lift the order pallet to resume 0.34 m
+switch-5500 ReachWorks 5500-OPC30TT ↑  Raise 0.70 m 0.17 m
+pallet-turn ReachWorks 5500-OPC30TT W  ·  Truck first 1.89 m 0.17 m
+bare-tips ReachWorks 5500-OPC30TT Lower to step off 0.34 m
+wide-tips ReachWorks 5500-OPC30TT Lower to step off 0.34 m
+truck-first ReachWorks 5500-OPC30TT Lower to step off 0.34 m
+manual-only ReachWorks 5500-OPC30TT Lower to step off 0.34 m
+Offline picker run passed

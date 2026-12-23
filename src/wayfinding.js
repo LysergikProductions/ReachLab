@@ -1,5 +1,6 @@
 // All labels and markers use the same coordinates as the physics geometry.
-import { aisleCentres, rackRuns, depot, warehouse, bays } from './spec.js'
+import { aisleCentres, rackRuns, depot, warehouse } from './spec.js'
+import { bayLocal, bayYaw, localBays, bayPitch, cabinetCentre as bank, bankDepth, bankLength } from './bayLayout.js'
 import { vans, van, mixedVan, chepVan, aboard } from './shipment.js'
 
 const outbound=vans.filter(v=>v!==van && v!==mixedVan && v!==chepVan)
@@ -10,8 +11,9 @@ const $=id=>document.getElementById(id)
 const two=n=>String(n).padStart(2,'0')
 const percent=n=>Math.round(n)+'%'
 const write=(el,value)=>{if(el.textContent!==value)el.textContent=value}
-const spacing=bays[1].x-bays[0].x
-const left=bays[0].x-spacing/2, right=bays.at(-1).x+spacing/2, centre=(left+right)/2
+const left=localBays[0].x-bayPitch/2, right=localBays.at(-1).x+bayPitch/2
+const atRow=(x,z)=>x>=left && x<=right && z>=11.25 && z<=16.1
+const touch=()=>document.body.classList.contains('rlTouch')
 const chargerFor=(fleet,u)=>u.sim.chargingBay==null?null:fleet.chargers[u.sim.chargingBay]
 function remaining(seconds){
   if (seconds<60) return '<1 min'
@@ -34,7 +36,7 @@ function contactReadout({id,wheels,lift,force,stalled}){
 
 // Use the same eligibility test as the physical plug. The other cues
 // guide a driver towards a stall without indicating a false connection.
-function guide(fleet,x,z,yaw){
+function guide(fleet,worldX,worldZ,worldYaw){
   const cue=$('parkCue')
   if(fleet.world.parkContact){
     if(!cue.hidden)cue.hidden=true
@@ -42,24 +44,29 @@ function guide(fleet,x,z,yaw){
     return
   }
   if(!$('parkContact').hidden)$('parkContact').hidden=true
+  // Compare axle position, clearance and heading in the row's own frame.
+  const {x,z}=bayLocal(worldX,worldZ), yaw=worldYaw-bayYaw
   // The end lift deliberately approaches the truck in bay 04 side-on.
   const endLift=fleet.world.cfg.spawn==='endLift' &&
-    ((x>=bays.at(-2).x && Math.sin(yaw)>.9) || (Math.abs(x-bays[0].x)<.8 && z<14.25))
-  if(endLift || x<left || x>right || z<11.25 || z>16.1 || fleet.world.tip){
+    ((x>=localBays.at(-2).x && Math.sin(yaw)>.9) || (Math.abs(x-localBays[0].x)<.8 && z<14.25))
+  if(endLift || !atRow(x,z) || fleet.world.tip){
     if(!cue.hidden)cue.hidden=true
     return
   }
   const ready=fleet.candidate()
-  const i=ready?.index ?? Math.min(bays.length-1,Math.floor((x-left)/spacing))
-  const bay=bays[i], occupant=fleet.chargers[i].unit
+  const i=ready?.index ?? Math.min(localBays.length-1,Math.floor((x-left)/bayPitch))
+  const bay=localBays[i], occupant=fleet.chargers[i].unit
+  const mobile=touch()
   let action
   if(ready){
-    action=fleet.blocked() || 'Press Tab to exit and charge'
+    action=fleet.blocked() || (mobile?'Menu / Exit cab to charge':'Press Tab to exit and charge')
+    if(mobile)action=action.replace('Hold Space','Hold Brake')
   }else if(occupant)action=occupant.id+' connected'
   else if(Math.cos(yaw)<Math.cos(25*Math.PI/180))action='Face the forks away from the charger'
-  else if(z+fleet.world.spec.rearEdge>15.63)action=fleet.world.picker?'Shift + S for cab clearance':'Pull forward for cab clearance'
+  else if(z+fleet.world.spec.rearEdge>15.63)action=mobile?'Hold Forks for cab clearance':
+    fleet.world.picker?'Shift + S for cab clearance':'Pull forward for cab clearance'
   else if(Math.abs(x-bay.x)>.7 || Math.abs(x-bay.x-.9*Math.sin(yaw))>.8)action='Centre the truck between the lines'
-  else action=fleet.world.picker?'Enter truck first · Shift + W':'Reverse into the bay'
+  else action=mobile?'Hold Truck to enter the bay':fleet.world.picker?'Enter truck first · Shift + W':'Reverse into the bay'
   write(cue.firstElementChild,'Bay '+two(i+1))
   write(cue.lastElementChild,action)
   cue.toggleAttribute('data-ready',!!ready)
@@ -77,7 +84,11 @@ function truckRow(){
 function roster(fleet,x,z){
   const free=fleet.chargers.filter(c=>!c.unit).map(c=>two(c.index+1))
   write($('freeBays'),free.length===1?'Bay '+free[0]+' on standby':free.length?'Standby · '+free.join(', '):'All connected')
-  write($('bayHelp'), !fleet.active
+  write($('bayHelp'), touch()
+    ? fleet.active
+      ? 'Hold Truck to enter a bay. Stop, then choose Menu / Exit cab to charge.'
+      : 'Tap Board at a sidegate or cab step to unplug and board.'
+    : !fleet.active
     ? 'At a sidegate or cab step, press Tab to unplug and board.'
     : fleet.world.picker
       ? 'Enter truck first with Shift + W. Press Tab to exit and charge.'
@@ -111,7 +122,8 @@ const at=(x,z)=>{
     const trailer=vans.find(v=>Math.abs(z-v.centre)<v.inside/2)
     if(trailer)return 'Dock '+two(trailer.door)+' · '+dockName(trailer)
   }
-  if (x>left-1 && x<right+1 && z>11.5 && z<18) return 'Battery bays'
+  const local=bayLocal(x,z)
+  if (local.x>left-1 && local.x<right+1 && local.z>11.5 && local.z<18) return 'Battery bays'
   if (x<12) {
     const i=Math.min(11,Math.max(0,Math.round((z+2)/7)))
     return (x<-8?'Dock ':'Receiving · ')+two(i+1)
@@ -184,9 +196,9 @@ export class Wayfinding {
       if ($('modelSub').textContent!==zone) $('modelSub').textContent=zone
       const speed=(walker.speed*3.6).toFixed(1)+' km/h'
       if ($('footSpeed').textContent!==speed) $('footSpeed').textContent=speed
-      const angle=Math.atan2(centre-x, -(16.5-z))+yaw
+      const angle=Math.atan2(bank.x-x, z-bank.z)+yaw
       $('bearing').style.transform='rotate('+angle+'rad)'
-      const dist=Math.round(Math.hypot(centre-x,16.5-z))
+      const dist=Math.round(Math.hypot(bank.x-x,bank.z-z))
       const range=dist<=5?'Battery bays':'Battery bays · '+dist+' m'
       if($('baysRange').textContent!==range)$('baysRange').textContent=range
     }else if(unit)guide(fleet,x,z,yaw)
@@ -243,8 +255,16 @@ export class Wayfinding {
         rect(a,c+side*2.35-.58,b-a,1.16,'#788e9e')
       if(hi||i%2===0) text(String.fromCharCode(i+65),78,c,'#e1e9f2',hi?12:17)
     }
-    rect(left,16.1,right-left,.9,'#69f2d6')
-    text('CHARGE',centre,21.6,'#8ff6de',hi?10:13)
+    rect(bank.x-bankDepth/2,bank.z-bankLength/2,bankDepth,bankLength,'#69f2d6')
+    g.save()
+    g.translate(X(bank.x)+13,Z(bank.z))
+    g.rotate(-bayYaw)
+    g.textAlign='center'
+    g.textBaseline='middle'
+    g.fillStyle='#8ff6de'
+    g.font='600 '+(hi?10:13)+'px Inter,Arial'
+    g.fillText('CHARGE',0,0)
+    g.restore()
     if(hi) {
       text('RECEIVING',-1,58,'#92a8b9',11)
       text('A – O',45,79,'#b0bdca',10)
@@ -253,18 +273,26 @@ export class Wayfinding {
       g.arc(X(8),Z(5),11,0,Math.PI*2)
       g.stroke()
     }
-    const line=fleet.units.filter(u=>u.sim.o.x>left&&u.sim.o.x<right&&Math.abs(u.sim.o.z-bays[0].z)<1)
-      .sort((a,b)=>a.sim.o.x-b.sim.o.x)
-    for(const u of fleet.units){
+    // Fan the numbered tags out vertically on the aisle side of the bank.
+    // Reserve this column before placing labels for nearby moving trucks.
+    const line=hi?fleet.units.filter(({sim:{o}})=>{
+      const p=bayLocal(o.x,o.z)
+      return atRow(p.x,p.z)
+    }).sort((a,b)=>a.sim.o.z-b.sim.o.z):[]
+    const others=fleet.units.filter(u=>!line.includes(u))
+    const rowZ=line.length?(line[0].sim.o.z+line.at(-1).sim.o.z)/2:bank.z
+    for(const u of [...line,...others]){
       const p=u.sim.o, px=Math.max(5,X(p.x)), pz=Z(p.z)
       const colour=u===unit?'#ffffff':u.sim.picker?'#bfacff':u.sim.dock?'#ffc16a':'#6af2d2'
       g.fillStyle=colour
       g.beginPath();g.arc(px,pz,hi?3.4:4.2,0,2*Math.PI);g.fill()
       if(hi) {
         const ix=line.indexOf(u)
-        let dx=ix<0?px:X(centre)+(ix-(line.length-1)/2)*26,dy=pz-(ix<0?14:19)
+        let dx=ix<0?px:X(bank.x)-39,dy=ix<0?pz-14:Z(rowZ)+(ix-(line.length-1)/2)*16
         if(dy<9)dy=pz+15
-        const occupied=()=>used.some(([a,b])=>Math.abs(dx-a)<25 && Math.abs(dy-b)<15)
+        const occupied=()=>used.some(([a,b])=>Math.abs(dx-a)<25 && Math.abs(dy-b)<15) ||
+          (Math.abs(dx-X(bank.x))<32 && Math.abs(dy-Z(bank.z))<34) ||
+          (Math.abs(dx-X(x))<22 && Math.abs(dy-Z(z))<14)
         if(occupied()){
           for (let j=1;j<12 && occupied();j++) {
             dx=Math.max(15,Math.min(384,px+Math.ceil(j/2)*26*(j%2?1:-1)))

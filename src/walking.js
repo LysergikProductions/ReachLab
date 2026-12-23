@@ -1,14 +1,14 @@
 import { Vector3 as V } from "three"
 // Standing operator, metres and radians in the same world as the trucks.
 // The model never owns a second camera or consumes browser input directly.
-import { clamp, stalls } from './spec.js'
+import { clamp, rackRuns, warehouse } from './spec.js'
+import { cabinetCentre } from './bayLayout.js'
 import { fixedNear, truckBoxes } from './geometry.js'
 import { floorHeight } from './dockSurface.js'
 
 const radius = 0.22, height = 1.72, eye = 1.59
 const walk = 1.45, brisk = 2.25
 const pitchLimit = 1.48
-const baysX = (stalls[0].x + stalls.at(-1).x) / 2, baysZ = stalls[0].z
 
 // Use the horizontal footprint of an oriented hull, projected conservatively
 // for tilted cargo and masts. A round footprint allows sliding past corners.
@@ -106,10 +106,12 @@ function landing(s, id,side=1) {
       const z = door.z + door.c * back - door.t * side
       if (!clear(s, boxes, door.x, door.z, x, z, id)) continue
       const away = door.yaw + Math.PI
-      const bays = Math.atan2(x - baysX, z - baysZ)
+      // On the receiving floor prefer the same destination as the walking
+      // compass, provided there is space to take the first step towards it.
+      const bays = Math.atan2(x - cabinetCentre.x, z - cabinetCentre.z)
       const directions = [away, away + Math.PI / 2, away - Math.PI / 2,
         away + Math.PI / 4, away - Math.PI / 4]
-      if (x > -17 && x < 15.9 && z > -7 && z < 30) directions.unshift(bays)
+      if (x > warehouse.west+1 && x < rackRuns[0][0] && z > -7 && z < cabinetCentre.z+15) directions.unshift(bays)
       for (const yaw of directions) {
         if (clear(s, boxes, x, z, x - Math.sin(yaw) * 0.68, z - Math.cos(yaw) * 0.68))
           return { x, z, yaw }

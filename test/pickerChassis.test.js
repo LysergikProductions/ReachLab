@@ -15,7 +15,8 @@ function fixture(compact=false) {
   const s={picker:true,tilt:0,h:P.minLift,slack:0,spec:P,cfg,wheels:buildWheels(cfg)}
   for(const w of s.wheels)w.gap=.02 // Flat reference plane, rocker at rest.
   const doc=globalThis.document
-  const ink=new Proxy({measureText:()=>({width:800})},{get:(target,key)=>target[key]??(()=>{})})
+  const gradient=()=>({addColorStop(){}})
+  const ink=new Proxy({createRadialGradient:gradient,createLinearGradient:gradient,measureText:()=>({width:800})},{get:(target,key)=>target[key]??(()=>{})})
   let chassis
   try {
     globalThis.document={createElement:()=>({getContext:()=>ink})}

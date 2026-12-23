@@ -131,7 +131,7 @@ export class Vehicle {
     this.newRear(s)
     this.newLegs(s)
   }
-  update(s, gauges = s) {
+  update(s, gauges = s, parked=false) {
     const dock = s.cfg.truck === '4250'
     if (s.picker !== this.activePicker || dock !== this.activeDock) {
       if(s.picker){
@@ -164,7 +164,7 @@ export class Vehicle {
     this.head.quaternion.copy(forkRot(s))
     const extension = mastExtension(s)
     if(s.picker){
-      this.pickerBody.update(s,extension)
+      this.pickerBody.update(s,extension,parked)
       this.pickerCab.update(s,gauges)
     }
     else if (dock) this.dock.update(s, extension, this.head.quaternion)

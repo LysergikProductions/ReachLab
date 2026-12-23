@@ -1,7 +1,7 @@
 // The carriage and telescope share the hoist but do not move in lockstep.
 // Free height comes from the selected mast table. Transition travel, flow
 // law and deceleration below are simulator estimates, see MODEL.md.
-import { truck as T, stretch, clamp, move, DT, payloadKg, stageHeight } from './spec.js'
+import { truck as T, pickerTruck, stretch, clamp, move, DT, payloadKg, stageHeight } from './spec.js'
 
 const takeup = 0.012
 const ease = (p) => p * p * (3 - 2 * p)
@@ -83,7 +83,19 @@ export function stepSway(s) {
   return !!(s.mastVX || s.mastVZ)
 }
 
+// Model the picker carriage stop engaging the inner stage when another
+// truck pushes the platform up. The outer sliding stage travels half as far.
+// External travel leaves the command position (h - slack) unchanged.
+export function pickerCarryExtension(h) {
+  return clamp(h-pickerTruck.handoff,0,pickerTruck.railTravel)
+}
+
 export function mastExtension(s) {
+  const powered=hoistExtension(s)
+  return s.picker && s.slack>0 ? Math.max(powered,pickerCarryExtension(s.h)) : powered
+}
+
+function hoistExtension(s) {
   const h = s.h - (s.slack || 0)
   if (h < stageHeight(s.spec || T) - 1e-9) return 0
   const excess = Math.max(0, h - stageHeight(s.spec || T))

@@ -1,9 +1,10 @@
 // Run from the source root with node qa/spinner-sweep.mjs.
-// Count actual spinner travel. Six turns end on the same pixel as zero.
+// Count actual spinner travel. Whole revolutions end on the starting pixel.
 import assert from 'node:assert/strict'
 import { Box3, Group, Vector3 } from 'three'
 import { Sim } from '../src/physics.js'
 import { Deck } from '../src/cab.js'
+import { PickerCab } from '../src/pickerCab.js'
 import { drawTiller } from '../src/tiller.js'
 import { setPhysicsRate, TPS } from '../src/spec.js'
 
@@ -37,11 +38,16 @@ globalThis.document={
   createElement:()=>({getContext:()=>canvas()}),
 }
 const deck = new Deck(new Group())
+const platform = new PickerCab(new Group())
 
 // The spinner is the tallest part of each moving assembly. Find the
 // centre of its cap in the actual baked geometry. Track that point in the
-// stationary housing's axes as Deck.update moves the cab/inspection mesh.
-function spinnerProbe(wheel, radius) {
+// stationary housing's axes as the operator station updates the mesh.
+function spinnerProbe(wheel, radius, picker) {
+  // The 5500's spinner protrudes along local Z. Positive disc movement
+  // takes +X toward -Y on that face, and toward +Z on the other two.
+  const axis=picker?'z':'y'
+  const across=point=>picker?-point.y:point.z
   wheel.updateWorldMatrix(true,true)
   const inverse=wheel.matrixWorld.clone().invert()
   const box=new Box3(), point=new Vector3()
@@ -51,38 +57,39 @@ function spinnerProbe(wheel, radius) {
     const transform=inverse.clone().multiply(mesh.matrixWorld)
     for (let i=0;i<p.count;i++) {
       point.fromBufferAttribute(p,i).applyMatrix4(transform)
-      if (point.y>box.max.y+1e-6) box.makeEmpty()
-      if (point.y>=box.max.y-1e-6) box.expandByPoint(point)
+      if (point[axis]>box.max[axis]+1e-6) box.makeEmpty()
+      if (point[axis]>=box.max[axis]-1e-6) box.expandByPoint(point)
     }
   })
   const cap=box.getCenter(new Vector3())
-  close(Math.hypot(cap.x,cap.z),radius,'spinner radius in m',1e-6)
+  close(Math.hypot(cap.x,across(cap)),radius,'spinner radius in m',1e-6)
   return () => {
     wheel.localToWorld(point.copy(cap))
     wheel.parent.worldToLocal(point)
-    return Math.atan2(point.z-wheel.position.z,point.x-wheel.position.x)
+    return Math.atan2(across(point)-across(wheel.position),point.x-wheel.position.x)
   }
 }
 
 function sweep(truck,mode) {
-  const dock=truck==='4250'
-  // Preserve the pre-existing 4250 browser setting. Exercise the new
-  // 7500 factory value with no stored or explicit override.
+  const dock=truck==='4250', picker=truck==='5500'
+  // Use the browser's 4250 ratio and both free-spinning trucks' defaults.
   const sim=new Sim({truck,assist:false,mass:0,...(dock?{tillerRatio:3.25}:{})})
   const stop=sim.spec.steerLimit
-  const ratio=dock?3.25:3*tau/stop
-  deck.update(sim)
-  const wheel=dock?deck.dockControls.tiller:deck.tiller
-  const read3D=spinnerProbe(wheel,dock ? .106 : .101)
+  const fullTurns=picker?3:6
+  const ratio=dock?3.25:fullTurns*Math.PI/stop
+  const station=picker?platform:deck
+  station.update(sim)
+  const wheel=picker?platform.disc:dock?deck.dockControls.tiller:deck.tiller
+  const read3D=spinnerProbe(wheel,picker ? .121 : dock ? .106 : .101,picker)
   const turns=[0,0]
   let previous
   function sample() {
-    deck.update(sim)
+    station.update(sim)
     drawTiller(sim)
     assert.ok(knob,'missing spinner bearing on overlay')
     close(axle,sim.steer,'axle indicator')
     assert.equal(locked,Math.abs(sim.steer)>=stop-1e-9)
-    const angles=[Math.atan2(knob[1]/(dock?70*.825:57),knob[0]/70),read3D()]
+    const angles=[Math.atan2(knob[1]/(picker?55:dock?70*.825:57),knob[0]/(picker?67:70)),read3D()]
     close(wrap(angles[0]-angles[1]),0,'overlay and 3D spinner phase',1e-6)
     if (previous) for (let i=0;i<2;i++) {
       const movement=wrap(angles[i]-previous[i])
@@ -93,8 +100,8 @@ function sweep(truck,mode) {
   }
   function drive(sign,arriving) {
     if (mode==='encoder') {
-      // The 4250 must absorb excess input on the arrival tick. The 7500
-      // encoder can spin through a stop, so end its measured sweep exactly.
+      // The 4250 must absorb excess input on the arrival tick. Stop
+      // the free-spinning encoders precisely to measure each sweep.
       const remaining=Math.abs(sign*stop-sim.steer)*ratio
       const step=!dock && arriving?Math.min(remaining,tau/TPS):tau/TPS
       sim.steering({encoder:[sign*step]})
@@ -118,7 +125,7 @@ function sweep(truck,mode) {
     close(sim.steer,sign*stop,'axle at stop')
     if (dock) close(sim.discAngle,sign*stop*ratio,'crank on terminal tick')
     const delta=turns.map((n,i)=>n-start[i])
-    if (!dock) delta.forEach(n=>close(n,origin===0?-3:6*sign,'lock sweep'))
+    if (!dock) delta.forEach(n=>close(n,origin===0?-fullTurns/2:fullTurns*sign,'lock sweep'))
 
     // Push against each stop for half a second, then immediately reverse
     // into the next sweep. No release, centring command or state reset.
@@ -131,7 +138,7 @@ function sweep(truck,mode) {
       const extra=(sim.discAngle-disc)/tau
       turns.forEach((n,i)=>close(n-arrival[i],extra,i?'3D at stop':'overlay at stop'))
     }
-    if (!dock) assert.ok(sign*(sim.discAngle-disc)>1,'7500 must continue to spin at lock')
+    if (!dock) assert.ok(sign*(sim.discAngle-disc)>1,truck+' must continue to spin at lock')
     if (origin!==0) console.log(truck,TPS,mode,sign>0?'L→R':'R→L',
       'overlay',delta[0].toFixed(9),'3D',delta[1].toFixed(9),'turns',
       'held at lock',...turns.map((n,i)=>(n-arrival[i]).toFixed(9)))
@@ -139,7 +146,7 @@ function sweep(truck,mode) {
 }
 for (const hz of [60,120,240]) {
   setPhysicsRate(hz)
-  for (const truck of ['7500','4250']) {
+  for (const truck of ['7500','4250','5500']) {
     for (const mode of ['fine','normal','encoder']) sweep(truck,mode)
   }
 }

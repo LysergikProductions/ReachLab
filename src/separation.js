@@ -5,8 +5,7 @@ import {massProps, rotateTensor} from './inertia.js'
 import {makeFragment} from './fragment.js'
 import {palletBox, poseStock} from './geometry.js'
 import {wake} from './stock.js'
-import {specFor} from './spec.js'
-import {resizeHead} from './parkedBody.js'
+import {resizeHead,centreOffset} from './parkedBody.js'
 
 function dropParkedLoad(s,b){
   // A parked load normally travels with the carriage. Switch to a loose
@@ -35,6 +34,7 @@ function dropParkedLoad(s,b){
   for(let i=b.kinds.length-1;i>=0;i--)if(b.kinds[i]==='load'){
     b.boxes.splice(i,1)
     b.tines.splice(i,1)
+    b.stages?.splice(i,1)
     b.kinds.splice(i,1)
     b.shape.copyWithin(i*15,(i+1)*15)
     b.shape=b.shape.slice(0,-15)
@@ -70,10 +70,8 @@ function detach(s,b){
   const momentum=b.v.clone().multiplyScalar(passive?b.mass:b.mass.mass)
   if(passive){
     if(b.cargo)pieces.push(dropParkedLoad(s,b))
-    const rig={...b.rig,dock:b.dock,spec:specFor(b.rig.cfg),flex:b.flex}
-    const props=massProps(rig)
-    resizeHead(b,props)
-    b.com.copy(b.c).addScaledVector(b.axis,b.slide*b.beta).applyQuaternion(b.q).add(b.o)
+    resizeHead(b)
+    b.com.copy(centreOffset(b)).add(b.o)
     b.inv=rotateTensor(b.localInv,b.q)
     b.awake=true
     b.rest=0

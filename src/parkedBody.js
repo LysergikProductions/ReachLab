@@ -3,7 +3,8 @@
 // no Sim, fleet, mesh or battery references inside a passive body.
 import {Quaternion, Matrix3, Vector3 as V} from 'three'
 import {massProps, rotateTensor, up, right, forward, forkRot, face, loadBase, loadRot} from './inertia.js'
-import {DT} from './spec.js'
+import {DT,specFor} from './spec.js'
+import {mastExtension,pickerCarryExtension} from './mast.js'
 import {obb,forkChords} from './geometry.js'
 import {parkedShapes} from './parkedShapes.js'
 
@@ -28,13 +29,19 @@ export function parkBody(unit){
       normal:w.normal,surfaceX:w.surfaceX??s.o.x,surfaceZ:w.surfaceZ??s.o.z,surfaceN:w.surfaceN,
     })),
   }
-  resizeHead(b,props)
   const back=s.q.clone().invert()
   const shapes=parkedShapes(s)
+  if(s.picker){
+    // Hulls are stored at the actual parked height, which can already
+    // include float. The hydraulic position stays put until boarding.
+    b.railBase=mastExtension(s)
+    b.railFloor=mastExtension({...s,h:s.h-s.slack,slack:0})
+    b.stages=shapes.map(a=>a.stage||0)
+  }
+  resizeHead(b,props)
   b.kinds=shapes.map(a=>a.kind)
   b.tines=shapes.map(a=>a.forkSide||0)
-  // Store hulls in chassis space. Only the two blades need local
-  // changes while parked. Update all world boxes in place.
+  // Store hulls in chassis space. Update all world boxes in place.
   b.shape=new Float64Array(shapes.length*15)
   shapes.forEach((a,i)=>{
     const j=i*15
@@ -44,20 +51,53 @@ export function parkBody(unit){
   })
   return b
 }
-// Recompute the passive carriage coordinate when steel or cargo separates.
-export function resizeHead(b,{mass,c,inv,parts}){
+// Rebuild at the actual picker height as the platform moves, including
+// any separation of steel or cargo. Other trucks use a fixed reference
+// centre plus the slide displacement.
+export function resizeHead(b,props){
+  const h=b.initialH+b.slide
+  const wasCarrying=b.carrying, oldBeta=b.beta
+  if(b.picker){
+    const carry=pickerCarryExtension(h)
+    b.carrying=carry>b.railFloor
+    b.railTravel=Math.max(b.railFloor,carry)-b.railBase
+  }
+  const prior=wasCarrying!=null&&wasCarrying!==b.carrying?b.moment.clone():null
+  const {mass,c,inv,parts}=props??massProps({...b.rig,dock:b.dock,spec:specFor(b.rig.cfg),
+    flex:b.flex,load:b.cargo?.p,h:b.picker?h:b.initialH,
+    slack:b.picker?Math.max(0,b.initialSlack+b.slide):b.initialSlack})
   b.mass=mass
   b.im=1/mass
   b.localInv=inv
   b.c=c
-  let head=0
+  let head=0,swept=0
   b.moment.set(0,0,0)
-  for(const p of parts)if(['Carriage','Forks','Pallet','Extensions','Gripper'].includes(p.name)){
-    head+=p.m
-    b.moment.addScaledVector(p.pos.clone().sub(c).cross(b.axis),p.m)
+  // The middle stage climbs half as fast as the inner one. Its
+  // contribution to supported weight scales with speed ratio, while
+  // its kinetic energy scales with the square of that ratio.
+  for(const p of parts){
+    let rate=+['Carriage','Forks','Pallet','Extensions','Gripper'].includes(p.name)
+    if(b.carrying&&p.name==='Middle mast')rate=.5
+    if(b.carrying&&p.name==='Inner mast')rate=1
+    if(!rate)continue
+    head+=p.m*rate
+    swept+=p.m*rate*rate
+    b.moment.addScaledVector(p.pos.clone().sub(c).cross(b.axis),p.m*rate)
   }
   b.beta=head/mass
-  b.reduced=head*(1-b.beta)-b.moment.dot(b.moment.clone().applyMatrix3(inv))
+  const spin=b.moment.clone().applyMatrix3(inv)
+  b.reduced=(swept===head?head*(1-b.beta):swept-head*b.beta)-b.moment.dot(spin)
+  if(prior){
+    // Inelastic stop. Project the old motion onto the new guide at
+    // fixed total momentum instead of giving both rails free speed.
+    const common=mass*(Math.min(oldBeta,b.beta)-oldBeta*b.beta)
+    b.speed*=(common-prior.dot(spin))/b.reduced
+  }
+}
+export function centreOffset(b){
+  const c=b.c.clone()
+  if(!b.picker)c.addScaledVector(b.axis,b.slide*b.beta)
+  return c.applyQuaternion(b.q)
 }
 // Chassis-space blade chords use the original guide origin. The pose
 // function adds carriage float later, exactly once.
@@ -80,7 +120,10 @@ function pose(b){
   for(let i=0;i<b.boxes.length;i++){
     const a=b.boxes[i], j=i*15
     a.o.fromArray(b.shape,j)
-    if(a.head)a.o.addScaledVector(b.axis,b.slide)
+    if(a.stage){
+      a.head=b.carrying?a.stage:0
+      a.o.addScaledVector(b.axis,b.railTravel*a.stage)
+    }else if(a.head)a.o.addScaledVector(b.axis,b.slide)
     a.o.applyQuaternion(b.q).add(b.o)
     for(let k=0;k<3;k++)a.e[k].fromArray(b.shape,j+3+3*k).applyQuaternion(b.q)
     a.a=a.radius(axes[0]); a.b=a.radius(axes[1]); a.c=a.radius(axes[2])
@@ -98,6 +141,7 @@ export function installBodies(s,bodies,base){
       a.parked=b.id
       a.component=kind
       a.passiveSide=b.tines[k]
+      if(b.picker)a.stage=b.stages[k]
       a.head=slidePart(kind)
       if(kind==='fork'||kind==='leg')a.pocketPart=kind
       return a
@@ -122,6 +166,7 @@ export function unpackBodies(raw){
     b.shape=d.shape.slice()
     b.kinds=d.kinds.slice()
     b.tines=d.tines.slice()
+    if(d.stages)b.stages=d.stages.slice()
     if(d.cargo)b.cargo=structuredClone(d.cargo)
     b.flex=structuredClone(d.flex)
     b.q=new Quaternion(d.q._x,d.q._y,d.q._z,d.q._w)
@@ -145,7 +190,7 @@ export function passiveGuide(b){
 }
 export function bindPassive(c,g,onHead,second=false){
   for(const r of [c.normal,c.t,c.u]){
-    const coeff=(second?-1:1)*((Number(!!onHead)-g.beta)*r.n.dot(g.axis)-(second?r.tb:r.ta).dot(g.spin))
+    const coeff=(second?-1:1)*(((onHead||0)-g.beta)*r.n.dot(g.axis)-(second?r.tb:r.ta).dot(g.spin))
     r.k=1/(1/r.k+coeff*coeff*g.inv)
     if(second){r.passiveB=g; r.pb=coeff}
     else {r.passiveA=g; r.pa=coeff}
@@ -162,9 +207,10 @@ export function advanceBody(b,g){
   b.omega.copy(b.L).applyMatrix3(b.inv).addScaledVector(g.spin,-b.speed)
   const speed=b.omega.length()
   if(speed>1e-12)b.q.premultiply(new Quaternion().setFromAxisAngle(b.omega.clone().divideScalar(speed),speed*DT)).normalize()
+  if(b.picker&&b.speed)resizeHead(b)
   b.inv=rotateTensor(b.localInv,b.q)
   b.omega.copy(b.L).addScaledVector(b.moment.clone().applyQuaternion(b.q),-b.speed).applyMatrix3(b.inv)
-  b.o.copy(b.com).sub(b.c.clone().addScaledVector(b.axis,b.slide*b.beta).applyQuaternion(b.q))
+  b.o.copy(b.com).sub(centreOffset(b))
   b.angle=Math.acos(Math.max(-1,Math.min(1,1-2*(b.q.x*b.q.x+b.q.z*b.q.z))))*180/Math.PI
   pose(b)
 }

@@ -1,3 +1,6 @@
+import { beaconOutput } from './pickerBeacon.js'
+import { touchDevice } from './touchInput.js'
+import { mountTouch, wireTouch } from './mobile.js'
 import { wireSupport } from './donate.js'
 import {pickerSwitch,collectCase} from './picker.js'
 import {pickerPanel} from './pickerPanel.js'
@@ -34,7 +37,11 @@ import { inputsAt, phase, scriptLength } from './testdrive.js'
 import { icons, $, hud, ico, toast } from './hud.js'
 import { setup, savedTillerRatio, savedCoast, rememberCoast, coastSelector } from './settings.js'
 import { save, completePrediction, runSample as sample, accumulate, interval } from './telemetry.js'
-setPhysicsRate(typeof __INITIAL_TPS__ === 'number' ? __INITIAL_TPS__ : 240)
+const touch = touchDevice(navigator, query => matchMedia(query), window.screen, location.hash)
+let touchControls
+if (touch) mountTouch()
+const initialHz = typeof __INITIAL_TPS__ === 'number' ? __INITIAL_TPS__ : 240
+setPhysicsRate(touch ? Math.min(120, initialHz) : initialHz)
 let usb, comparison, displayStrain, applyReadouts, keyboardLift=0, pulseLeft=0
 let predictor = new ForecastBridge()
 let gauges = new LoadDisplay()
@@ -99,7 +106,7 @@ let sim,
   showSetup,
   showCoast,
   manualLevel = false
-const modal = () => $('config').open || $('manual').open || $('supportDialog').open || $('compare').open || $('usbDialog').open
+const modal = () => (touch && $('touchMenu').open) || $('config').open || $('manual').open || $('supportDialog').open || $('compare').open || $('usbDialog').open
 function steerDirection() {
   return keys.has('KeyA') ? (keys.has('KeyD') ? lastSteer : -1) : +keys.has('KeyD')
 }
@@ -107,6 +114,7 @@ function fineSteering() {
   return keys.has('ShiftLeft') || keys.has('ShiftRight')
 }
 function clearKeys() {
+  touchControls?.clear()
   keys.clear()
   reachButtons.reset()
   steeringKeys.reset()
@@ -124,6 +132,7 @@ function pause(value) {
   gripPending = false
   paused = value
   if (paused) {
+    touchControls?.clear()
     if(walker) clearKeys()
     steeringKeys.reset(steerDirection(), fineSteering())
     if (sim && Math.sign(sim.steerHold) !== steerDirection()) sim.steerHold = 0
@@ -287,6 +296,7 @@ function changeCab(){
   lastVisual=''
 }
 function captureLook(){
+  if (touch) return
   if (!walker || paused || modal() || document.pointerLockElement || !view.el.requestPointerLock) return
   try { view.el.requestPointerLock()?.catch(()=>{}) } catch {}
 }
@@ -534,7 +544,7 @@ function draw() {
   // still track the fixed-step solver independently of graphics speed.
   const key =
     [
-      sim.mastDX||0, sim.mastDZ||0,sim.gateFraction||0,+!!sim.tethered,+!!sim.palletLocked,sim.revision,
+      sim.jawLeft||0,sim.jawRight||0,sim.releaseTravel||0,sim.clampZ||0,beaconOutput(sim), sim.mastDX||0, sim.mastDZ||0,sim.gateFraction||0,+!!sim.tethered,+!!sim.palletLocked,sim.revision,
       sim.operatorInput?.lift||0, sim.operatorInput?.extend||0, sim.operatorInput?.side||0, sim.operatorInput?.tilt||0, sim.operatorInput?.joystick ?? 0,
       +!!sim.deadmanTime, +$('horn').classList.contains('active'),
       sim.o.x,
@@ -672,7 +682,7 @@ function error(e) {
     (window.self !== window.top ? 'Download the HTML and open it directly in Chrome or Edge. ' : '') +
     (graphics
       ? 'This simulator needs WebGL 2. Check graphics acceleration and restart the browser.'
-      : 'If this repeats, share this message with the simulator version (2.9.2).')
+      : 'If this repeats, share this message with the simulator version (2.9.4).')
   $('error').hidden = false
 }
 function frame(now) {
@@ -696,6 +706,7 @@ function frame(now) {
       if(!sim.picker)view.sight.tick(view, sim, elapsed, turned, !!(travel.buttons & 4))
       }
       draw()
+      touchControls?.update()
     }
     if (modal() && view.mode === 'Cab' && view.dirty) draw()
     audio.update(sim, alertRed, walker)
@@ -1147,7 +1158,7 @@ function wire() {
     if (e.repeat) return
     if (k === 'Digit6' || k === 'Numpad6') {
       if (view.mode !== 'Orbit') chooseCam('Orbit')
-      setDetail(view,view.detail===10?0:!sim.dock&&!sim.picker&&view.detail===7?10:view.detail+1)
+      setDetail(view,view.detail===(sim.picker?11:10)?0:!sim.dock&&!sim.picker&&view.detail===7?10:view.detail+1)
     }
     if (k==='Escape' && view.detail>=0) setDetail(view,-1)
     if (k === 'Digit5' || k === 'Numpad5') switchBlades()
@@ -1200,12 +1211,12 @@ function wire() {
 // A preview can start in a small or hidden frame. Pick graphics quality
 // before constructing any of the large textures or initial drawing buffers.
 const startLow =
-  window.self !== window.top || location.hash === '#low' || /-Low\.html$/i.test(location.pathname)
+  touch || window.self !== window.top || location.hash === '#low' || /-Low\.html$/i.test(location.pathname)
 $('bootStep').textContent = startLow ? 'Loading warehouse · Low graphics' : 'Loading warehouse…'
 setTimeout(() => {
   try {
     const scene = $('scene')
-    view = new View(scene, $('marks'), startLow)
+    view = new View(scene, $('marks'), startLow, touch)
     scene.addEventListener('webglcontextlost', () => {
       pause(true)
       $('error').textContent =
@@ -1219,6 +1230,11 @@ setTimeout(() => {
       toast('Graphics restored · P to resume')
     })
     wire()
+    if (touch) touchControls = wireTouch({
+      view, inspector, gauges:()=>gauges, icon:ico, release:releaseControls,
+      blocked:()=>paused || modal() || comparison.active,
+      state:()=>({sim, walker, paused})
+    })
     document.fonts.ready.then(() => (view.dirty = true))
     start({
       ...def,

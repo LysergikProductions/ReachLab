@@ -1,3 +1,4 @@
+import { bayPose, bayWorld, localBays, cabinetCentre, bankDepth, bankLength } from './bayLayout.js'
 // SI units. Chassis frame is centred between the two steering wheels, on
 // the nominal road plane. X right, Y up, -Z toward the forks.
 // One fixed step per world. Only change at a run boundary. Forecasts run
@@ -188,9 +189,9 @@ export const palletPocket = 0.127
 // the original trailer, drain and floor exercises retain their coordinates.
 export const warehouse = Object.freeze({ west: -18, east: 82, north: -18, south: 83 })
 export const door = Object.freeze({width: 2.55, height: 2.84, post: 1.69})
-export const stalls = [3.25, 5.75, 8.25, 10.75].map(x=>({x,z:15.2}))
+export const bays = localBays.map(({x,z})=>bayWorld(x,z))
 // Leave bay 05 clear for the operator's starting truck.
-export const bays = [...stalls,{x:13.25,z:15.2}]
+export const stalls = bays.slice(0,-1)
 export function ground(x, z, slope = 3) {
   const dx = x - drain.x, dz = z - drain.z
   if (Math.abs(dx) >= drain.r || Math.abs(dz) >= drain.r) return 0
@@ -218,8 +219,8 @@ export const positions = {
   pick: [-0.68, 5, 0],
   push: [-0.68, 7, 0],
   rack: [19.62, -10.32, 0],
-  endLift: [13.95,14.50,Math.PI/2],
-  charging: [13.25, 11.5, 0],
+  endLift: bayPose(13.95,14.50,Math.PI/2),
+  charging: bayPose(localBays[4].x,11.5),
   pushback: [-11.55, 54, Math.PI / 2],
   drain: [6.9, 10.8, 0],
   dock: [-10, 5, Math.PI / 2],
@@ -247,8 +248,8 @@ export function makeDepot() {
     }
     add('lintel',-17.64,3.24,z,.72,.8,door.width)
   }
-  add('charger rack', 8.25, 1.1, 16.55, 12.5, 2.2, .9)
-  add('charger sign', 8.25, 5.55, 16.55, 12.5, 1.5, .9)
+  add('charger rack', cabinetCentre.x, 1.1, cabinetCentre.z, bankDepth, 2.2, bankLength)
+  add('charger sign', cabinetCentre.x, 5.55, cabinetCentre.z, bankDepth, 1.5, bankLength)
   // Clear width 3.51 m between the two frame faces. Leave the 5.8 m
   // cross aisle clear, including the ground-level pallet positions.
   let seed=20701

@@ -5,6 +5,7 @@ import { circuitConfig } from '../src/circuit.js'
 import { truck, dockTruck, ratioForTurns, turnsForRatio, setPhysicsRate, TPS } from '../src/spec.js'
 import { savedTillerRatio } from '../src/settings.js'
 import { snapshot, restore } from '../src/snapshot.js'
+import { driveIndex } from '../src/wheels.js'
 
 const rev = Math.PI * 2
 const near = (a,b) => assert.ok(Math.abs(a-b)<1e-9, a+' vs '+b)
@@ -47,26 +48,46 @@ test('A saved Dockstocker ratio never changes a fresh reach wheel', () => {
   }
 })
 
-for (const hz of [60,120,240]) {
-  test('7500 · six turns at both key speeds and on USB, even after free spin at '+hz+' TPS', () => {
+for (const hz of [60,120,240]) for (const [truck,turns] of [['7500',6],['5500',3]]) {
+  test(truck+' · '+turns+' turns at both key speeds and on USB, even after free spin at '+hz+' TPS', () => {
     setPhysicsRate(hz)
     for (const input of [{keySteer:true},{keySteer:true,fine:true},{usb:true}]) {
-      const s = new Sim({truck:'7500',assist:false})
-      near(stop(s,-1,input),-3)
-      near(stop(s,1,input),6)
+      const s = new Sim({truck,assist:false})
+      near(stop(s,-1,input),-turns/2)
+      near(stop(s,1,input),turns)
       const start=s.discAngle
       for(let i=0;i<hz/2;i++) s.steering({...input,steer:1})
-      assert.ok(s.discAngle>start)
-      near(stop(s,-1,input),-6)
+      near(s.discAngle-start,.5*1.6*(input.fine ? .35 : 1)*s.cfg.tillerRatio)
+      near(stop(s,-1,input),-turns)
       assert.equal(s.lockCount,3)
       const left=s.discAngle
       s.steering({center:true})
       for(let i=0;i<hz;i++)s.steering({})
       near(s.steer,0)
-      near((s.discAngle-left)/rev,3)
+      near((s.discAngle-left)/rev,turns/2)
     }
   })
 }
+
+test('5500 · free spin leaves the drive tyre at lock and reverses on the first encoder sample', () => {
+  for (const sign of [-1,1]) {
+    const s = new Sim({truck:'5500',assist:false,tillerRatio:ratioForTurns(3.25)})
+    const limit = sign*s.spec.steerLimit, ratio = s.cfg.tillerRatio
+    const drive = driveIndex(s)
+    s.step({encoder:[limit*ratio]})
+    near(s.steer,limit)
+    const bearing=s.wheels[drive].steer
+    s.step({encoder:[sign*5*rev]})
+    near(s.wheels[drive].steer,bearing)
+    near(s.discAngle,limit*ratio+sign*5*rev)
+    const next=restore(snapshot(s))
+    next.step({encoder:[sign*.25,-sign*.002]})
+    near(next.steer,limit-sign*.002/ratio)
+    near(next.discAngle,s.discAngle+sign*.248)
+    assert.ok(Math.abs(next.wheels[drive].steer)<Math.abs(bearing))
+    assert.equal(next.lockCount,1)
+  }
+})
 
 test('The 7500 follows direct wheel travel through zero, across a snapshot and into either stop', () => {
   let s=new Sim({truck:'7500',mass:0})

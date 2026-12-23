@@ -91,6 +91,8 @@ export function testFreight(cfg) {
     cargoY: cfg.cargoY,
     lateral: cfg.lateral,
     fill: cfg.fill,
+    ...(cfg.truck==='5500' && Number.isFinite(cfg.runnerWidth) ?
+      {runnerWidth:clamp(cfg.runnerWidth,.032,.127)} : {}),
     ...(cfg.kind === 'drum' ? { diameter: cfg.drumDiameter } : {}),
   })
 }

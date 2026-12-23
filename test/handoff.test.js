@@ -63,7 +63,7 @@ for (const rate of [60, 120, 240]) {
     assert.ok(walker.exit(dock, fleet.active.id))
     assert.ok(fleet.park())
     const forward = new Set(['KeyW','ShiftLeft'])
-    for (const [x,z] of [[1.95,14.4], [1.95,15.6], [3.25,15.6]]) {
+    for (const [x,z] of [[1,18], [1,26.4], [6.85,26.4], [6.85,25]]) {
       const distance = () => Math.hypot(x - walker.x, z - walker.z)
       for (let n = 0; n < 5 * TPS && distance() > .18; ++n) {
         walker.look((walker.yaw - Math.atan2(walker.x - x, walker.z - z)) / .0036, 0)
@@ -93,12 +93,17 @@ for (const rate of [60, 120, 240]) {
     // A wrapped heading error keeps the feedback continuous through ±π.
     const west = Math.PI / 2
     const wrap = a => Math.atan2(Math.sin(a), Math.cos(a))
+    const pivotX = () => truck.o.x - Math.sin(truck.yaw()) * truck.spec.wheelbase
     const pivotZ = () => truck.o.z - Math.cos(truck.yaw()) * truck.spec.wheelbase
     const heading = (yaw, drive, correction = 0) => ({
       drive, steer:clamp((wrap(truck.yaw() - yaw) + correction) * Math.sign(drive) * 2.1, -.8, .8),
     })
     run(.23, {lift:1, fine:true})
-    run(15, {drive:.3}, () => pivotZ() < staged.o.z + 2.4)
+    // Clear the neighbouring forks, turn north down the apron, then
+    // swing west into the original staging lane opposite Dock 02.
+    run(7, {drive:.3}, () => pivotX() < 2.7)
+    run(8, {drive:.34, steer:.53}, () => truck.yaw() < .3)
+    run(25, () => heading(0, .3, (1.45 - pivotX()) * .45), () => pivotZ() < staged.o.z + 2.4)
     run(8, {drive:.38, steer:-.45}, () => truck.yaw() > 1.2)
     run(12, () => heading(west, .25, (pivotZ() - staged.o.z) * .47), () => truck.o.x < staged.o.x + 3.5)
     stop()

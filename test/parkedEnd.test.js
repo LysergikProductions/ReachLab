@@ -14,7 +14,7 @@ for (const hz of [60, 120, 240]) {
     // Start the 4250 in front of bay 01, with its own blades clear of
     // the floor throughout the pitch motion. Keep both stock batteries.
     const p = new Sim({ truck:'4250', spawn:'endLift', height:.30, tilt:0, mass:0 })
-    assert.equal(p.o.x,stalls[0].x)
+    assert.equal(p.o.z,stalls[0].z)
     settleStart(p)
     const fleet = new Fleet(p), target = fleet.active
     assert.ok(fleet.park())
@@ -32,7 +32,7 @@ for (const hz of [60, 120, 240]) {
     hold(2.55, {drive:1, fine:true})
     hold(.45, {brake:true})
     assert.equal(s.impacts, 0)
-    assert.ok(Math.abs(s.o.z - p.o.z - 2.35) < .025)
+    assert.ok(Math.abs(s.o.x - p.o.x - 2.35) < .025)
     assert.ok(p.wheels.every(w => w.normal > 0))
 
     hold(1.1, {lift:1, fine:true})

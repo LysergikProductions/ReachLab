@@ -1,0 +1,131 @@
+<div id="touchHud">
+  <div id="touchTop">
+    <button id="touchTruck" data-click="setup" aria-label="Choose truck and setup"><span id="touchModel">5500</span><span class="drop"></span></button>
+    <button id="touchMeters" data-sheet="instruments" aria-label="Speed, lift and instruments">
+      <b id="touchGear">N</b><span><strong id="touchSpeed">0.0</strong><small>km/h</small></span>
+      <span class="touchHeight"><strong id="touchLift">0.17 m</strong><small>Lift</small></span>
+    </button>
+    <button id="touchCamera" data-sheet="camera" aria-label="Camera and view controls" aria-haspopup="dialog">
+      <svg viewBox="0 0 24 24"><path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="4"/></svg>
+    </button>
+    <button id="touchPause" data-click="pause" aria-label="Pause" data-ico="pause"></button>
+    <button id="touchMore" data-sheet="menu" aria-label="Menu" aria-haspopup="dialog"><svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+  </div>
+  <div id="touchBanner">
+    <div id="touchOrder" hidden><span id="touchOrderInfo"></span><span id="touchCue"></span></div>
+    <div id="touchWarning" hidden></div>
+  </div>
+  <div id="touchDeck">
+    <div id="touchWork">
+      <div class="op workGroup">
+        <button data-pick="rack">Rack</button>
+        <button data-pick="console">Console</button>
+        <button data-pick="gate" id="touchGate">Gates</button>
+        <button data-pick="collect" id="touchPick">Pick</button>
+        <button data-pick="release" id="touchRelease">Release</button>
+      </div>
+      <div class="liftTruck workGroup">
+        <button class="reachOnly" data-hold="KeyE" aria-label="Extend reach">Reach +</button>
+        <button class="reachOnly" data-hold="KeyQ" aria-label="Retract reach">Reach −</button>
+        <button data-hold="ArrowLeft" aria-label="Side shift left">Shift L</button>
+        <button data-hold="ArrowRight" aria-label="Side shift right">Shift R</button>
+        <button data-hold="KeyX" aria-label="Tilt tips down">Tilt ↓</button>
+        <button data-hold="KeyZ" aria-label="Tilt tips up">Tilt ↑</button>
+        <button class="dockOnly" data-tap="KeyL">Level</button>
+      </div>
+      <div class="onFoot workGroup">
+        <button data-click="planToggle" data-ico="plan">Map</button>
+        <button data-click="changeCab" id="touchBoard">Board truck</button>
+      </div>
+      <div class="touchStatus">
+        <span id="touchWeight"></span><span id="touchState"></span><span id="touchBattery"></span>
+      </div>
+    </div>
+    <div class="touchPad" id="touchLeft">
+      <div class="steerGroup">
+        <button data-hold="KeyA" aria-label="Steer left" class="steerPad"><svg viewBox="0 0 24 24"><path d="M15 5 8 12l7 7"/></svg></button>
+        <button data-tap="KeyF" id="touchCentre" aria-label="Centre steering"><strong id="touchAngle">0°</strong><small>Centre</small></button>
+        <button data-hold="KeyD" aria-label="Steer right" class="steerPad"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
+      </div>
+      <div class="brakeGroup">
+        <button id="touchFine" aria-pressed="false">Fine</button>
+        <button data-hold="Space" id="touchBrake"><span class="brakeIcon">!</span>Brake</button>
+      </div>
+    </div>
+    <div class="touchPad" id="touchRight">
+      <button data-hold="KeyW" class="travelPad" aria-label="Drive forward"><svg viewBox="0 0 24 24"><path d="M5 15l7-7 7 7"/></svg><span id="touchForward">Truck</span></button>
+      <button data-hold="ArrowUp" class="liftPad" aria-label="Raise forks"><svg viewBox="0 0 24 24"><path d="M6 10 12 4l6 6M12 4v12M4 20h16"/></svg>Raise</button>
+      <button data-hold="KeyS" class="travelPad" aria-label="Drive in reverse"><svg viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></svg><span id="touchReverse">Forks</span></button>
+      <button data-hold="ArrowDown" class="liftPad" aria-label="Lower forks"><svg viewBox="0 0 24 24"><path d="m6 10 6 6 6-6M12 4v12M4 20h16"/></svg>Lower</button>
+    </div>
+  </div>
+</div>
+<dialog id="touchMenu" aria-labelledby="touchTitle">
+  <div class="dtitle"><div><small>REACH LAB</small><h1 id="touchTitle">Menu</h1></div><button class="exit" data-ico="close" aria-label="Close menu" autofocus></button></div>
+  <div class="body">
+    <div data-section="menu">
+      <div class="touchChoices">
+        <button data-click="setup" data-ico="sliders">Setup</button>
+        <button data-click="help" data-ico="help">Help</button>
+        <button data-click="planToggle" data-ico="plan">Map &amp; fleet</button>
+        <button data-click="changeCab" id="touchExit">Exit cab</button>
+        <button data-sheet="instruments" class="inCab" data-ico="gauge">Instruments</button>
+        <button data-sheet="cargo">Trailers</button>
+        <button data-click="mute" id="touchSound"></button>
+        <button data-click="steerMode" class="inCab" id="touchAssist"></button>
+        <button data-click="clockButton" id="touchClock"></button>
+        <button data-click="rate" id="touchRate"></button>
+        <button data-click="full" id="touchFull" data-ico="expand">Fullscreen</button>
+        <button data-click="recover" class="inCab" data-ico="recover">Recover</button>
+        <button data-click="reset" data-ico="reset">Restart</button>
+        <button data-click="step" id="touchStep" data-ico="step">Step</button>
+      </div>
+      <div class="inCab">
+        <h3>Truck controls</h3>
+        <div class="touchChoices">
+          <button data-pick="tether" class="op" id="touchTether">Tether</button>
+          <button data-tap="KeyL" class="liftTruck">Level forks</button>
+          <button data-click="gripButton" id="touchGrip">Clamp</button>
+          <button data-click="horn">Sound horn</button>
+          <button data-tap="F4">Pushback rack</button>
+        </div>
+      </div>
+      <p id="touchTip">Hold two controls together to steer and drive. Drag to look around. Pinch to zoom.</p>
+    </div>
+    <div data-section="camera" hidden>
+      <div class="touchChoices" id="touchViews">
+        <button data-view="Cab" data-ico="cab">Cab</button>
+        <button data-view="Orbit" data-ico="orbit">Orbit</button>
+        <button data-view="Overhead" data-ico="plan">Overhead</button>
+        <button data-view="Forks" class="liftTruck" data-ico="forks">Forks</button>
+        <button data-view="Blades" data-ico="bend">Blades</button>
+        <button data-click="inspectModel" data-ico="layers">Inspect</button>
+      </div>
+      <h3>Look</h3>
+      <div class="touchChoices">
+        <button data-action="resetView">Reset view</button>
+        <button data-action="turn">Turn around</button>
+        <button data-pick="opposite" class="op">Left gate</button>
+        <button data-pick="rack" class="op">Right gate</button>
+        <button data-click="monitor" class="liftTruck" id="touchMonitor">Fork screen</button>
+        <button data-click="mark" id="touchCog">Truck CoG</button>
+        <button data-click="cargoCog" id="touchLoadCog">Load CoG</button>
+        <button data-click="strainToggle">Fork stress</button>
+        <button data-click="seeLoad" id="touchSeeLoad">Show load</button>
+      </div>
+      <label class="touchToggle"><input type="checkbox" id="touchTurn"> Turn with travel direction</label>
+      <label class="touchToggle" for="touchFov">Cab field of view <output id="touchFovValue"></output></label>
+      <input id="touchFov" type="range" min="40" max="105" step="1">
+    </div>
+    <div data-section="cargo" id="touchCargo" hidden></div>
+    <div data-section="instruments" hidden>
+      <div id="touchReadings"></div>
+      <div class="touchChoices">
+        <button data-reading="wheel">Wheels</button>
+        <button data-reading="mass">Mass</button>
+        <button data-reading="battery">Battery</button>
+      </div>
+      <div id="touchInspector"></div>
+    </div>
+  </div>
+</dialog>

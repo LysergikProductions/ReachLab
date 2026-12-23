@@ -131,9 +131,11 @@ test('Walk from the trailer to a charger bay, change units and walk along the ba
     close(w.x, x, .07)
     close(w.z, z, .07)
   }
+  // Approach the south end of the row, past the forks pointing west.
   to(1, 11)
-  to(1, 15.8)
-  to(3.25, 15.8)
+  to(1, 26.4)
+  to(6.85, 26.4)
+  to(6.85, 25)
   assert.equal(w.nearest(units), row[0])
   const reach = fleet.board(w.nearest(units))
   assert.equal(reach, row[0].sim)
@@ -141,8 +143,8 @@ test('Walk from the trailer to a charger bay, change units and walk along the ba
   assert.equal(reach.stock,sim.stock)
   assert.ok(fleet.park())
   assert.ok(w.exit(reach))
-  to(6.94,15.94)
-  to(6.94,13.81)
+  to(6.99,21.31)
+  to(4.86,21.31)
   assert.equal(row[1].sim.picker,true)
   assert.equal(w.nearest(units)?.id, row[1].id)
   for (const u of row.slice(1)) {
@@ -152,11 +154,11 @@ test('Walk from the trailer to a charger bay, change units and walk along the ba
     assert.equal(w.nearest(units)?.id, u.id)
   }
   // Approach the first truck's right fork at right angles.
-  w.x = row[0].sim.o.x + 1.25
-  w.z = row[0].sim.o.z - 1.91
-  w.yaw = Math.PI/2
+  w.x = row[0].sim.o.x - 1.91
+  w.z = row[0].sim.o.z - 1.25
+  w.yaw = Math.PI
   w.step(fleet.world, held('KeyW'), 1.2)
-  assert.ok(w.x > row[0].sim.o.x + .48)
+  assert.ok(w.z < row[0].sim.o.z - .48)
   assert.equal(w.nearest(units)?.id, undefined)
 })
 

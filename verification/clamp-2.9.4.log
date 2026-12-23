@@ -1,0 +1,21 @@
+✔ 5500 • deck, shoes, mesh and overhead guard follow the fork top (551.996855ms)
+✔ 5500 • Joystick 01 shares all three sets of mouldings with the 4250, with independent joints (86.703693ms)
+✔ 5500 • fixed bearing and clearance at both travel and roller stops, W toward the mast and S toward the forks (1107.223651ms)
+✔ 5500 • separate lift, traction, pedal, horn, plungers, steering and disconnect motion (76.479738ms)
+✔ 5500 • gate arc, retracting tether, clamp gap and display state (46.441174ms)
+✔ 5500 • actual tooth tips fit the runner and the release stretches both springs (63.95858ms)
+✔ 5500 seats, carries and releases 32 mm at 60 TPS (912.738927ms)
+✔ 5500 seats, carries and releases 94 mm at 120 TPS (1290.006873ms)
+✔ 5500 seats, carries and releases 127 mm at 240 TPS (625.674951ms)
+✔ 5500 seats, carries and releases chep at 120 TPS (710.862513ms)
+✔ 5500 seats, carries and releases salt at 60 TPS (732.75153ms)
+✔ 5500 closes unevenly on a displaced stringer, then rearms after full withdrawal (474.632875ms)
+✔ 5500 jaws contact unsupported widths without reporting capture (215.481774ms)
+ℹ tests 13
+ℹ suites 0
+ℹ pass 13
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5758.443889

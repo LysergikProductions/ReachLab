@@ -2,6 +2,7 @@
 // concentric heel radii and along the blade. Stations follow elastic
 // deflection and any permanent change in the unloaded blade profile.
 import { sleeve, sleeveWidth, sleeveHeight } from './sleeves.js'
+import { runnerWidth } from './palletDims.js'
 import * as T from 'three'
 import { truck as spec, dockTruck, palletPocket } from './spec.js'
 import { heel, taper, width, thickness, radius, drop, beamPitch, sideBend, shortening } from './flex.js'
@@ -311,8 +312,12 @@ export function inspectionPallet(parent) {
     const edge = new T.LineSegments(new T.EdgesGeometry(shape), lines)
     item.add(edge)
     group.add(item)
+    return item
   }
   plank(1, 0.15 - palletPocket, 0, (0.15 + palletPocket) / 2)
-  for (const x of [-0.445, 0, 0.445]) plank(0.11, palletPocket, x, palletPocket / 2)
+  plank(.11, palletPocket, -.445, palletPocket / 2)
+  const centre = plank(.11, palletPocket, 0, palletPocket / 2)
+  plank(.11, palletPocket, .445, palletPocket / 2)
+  group.userData.setRunner = p => { centre.scale.x = (runnerWidth(p) || .11) / .11 }
   return group
 }

@@ -4,6 +4,7 @@ import { Fleet } from '../src/fleet.js'
 import { Sim } from '../src/physics.js'
 import { settleStart } from '../src/circuit.js'
 import { TPS, setPhysicsRate } from '../src/spec.js'
+import { bayWorld } from '../src/bayLayout.js'
 import { branch } from '../src/forecast.js'
 import { snapshot, restore } from '../src/snapshot.js'
 
@@ -13,8 +14,7 @@ function fixture(single = false) {
   setPhysicsRate(120)
   const s = new Sim({truck:'7500', spawn:'endLift', height:.055, tilt:0, extension:.577, mass:0})
   if (single) {
-    s.o.x = 14.25
-    s.o.z = 15.42
+    Object.assign(s.o,bayWorld(14.25,15.42))
     s.com = s.world(s.mass.c)
   }
   settleStart(s)

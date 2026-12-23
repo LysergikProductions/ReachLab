@@ -9,7 +9,9 @@ import { installGrip } from './handle.js'
 import { mountingSeat } from './dockHandle.js'
 import { pickerKnob } from './tiller.js'
 import { logo } from './coachwork.js'
-import { pickerTruck } from './spec.js'
+import {camAngle,arm,tooth,rest,open} from './pickerClamp.js'
+import {runnerWidth} from './palletDims.js'
+import { DEG, pickerTruck } from './spec.js'
 const mm = .001
 const part = (g,name,x=0,y=0,z=0) => Object.assign(group(g,x*mm,y*mm,z*mm),{name})
 const material = (color,metalness=.1,roughness=.54) => new T.MeshStandardMaterial({color,metalness,roughness})
@@ -41,6 +43,14 @@ function screw(g,x,y,z,r=4.5) {
   round(g,nickel,x,y,z+1.6,r,2.8)
   mesh(g,new T.CylinderGeometry(r*.00054,r*.00054,.00035,6),pin,
     x*mm,y*mm,(z+3)*mm).rotation.x=pi/2
+}
+// Shared low-sided stock for bolt heads. These are baked into the same
+// two finishes as the arm and its pin, including on parked machines.
+const hexStock=new T.CylinderGeometry(1,1,1,6)
+function hex(g,c,x,y,z,r,h){
+  const head=mesh(g,hexStock,c,x*mm,y*mm,z*mm)
+  head.scale.set(r*mm,h*mm,r*mm)
+  head.rotation.z=pi/2
 }
 function outline(list){
   const shape=new T.Shape()
@@ -99,6 +109,13 @@ function footwell(g){
     for(const y of [18,64])for(const x of [432,477])screw(g,s*x,y,724,3)
     for(const x of [40,193])screw(g,s*x,x===40?19:80,725,6)
     block(g,dark,s*480,106,451,21,12,527,2)
+    // A restrained metal edge outside the rubber mat. The two raised
+    // ribs and flush fixings stay below the 114 mm walking surface.
+    for(const x of [475,485])block(g,rise,s*x,112.8,451,4,1.6,507)
+    for(const z of [218,461,684]){
+      round(g,nickel,s*480,113,z,6,1.8,'y')
+      round(g,pin,s*480,113.9,z,2.6,.2,'y')
+    }
   }
   block(g,skin,0,106,715,988,8,18,2)
   block(g,boot,0,107.5,414,942,11,581,4)
@@ -130,49 +147,123 @@ function deadman(g) {
   return finish(p)
 }
 function lockingShoes(g){
-  // Top of each shoe flush with the blade. 368 mm outside, 279 mm reach.
-  // A wider throat accommodates the block pallets represented in ReachLab.
+  // Lower wear plates, side cheeks and pivot studs. Leave room between
+  // the two plates for the moving eccentric and its return spring.
   for(const sign of [-1,1]){
     const fixed=part(g,'Clamp shoe',0,0,724)
-    const jaw=outline([[75,-6],[179,-6],[179,262],[179,274,169,274],
+    const shoe=outline([[75,-6],[179,-6],[179,262],[179,274,169,274],
       [134,274],[125,274,118,267],[82,233],[75,229,75,222]])
-    // Mirror by reflecting the footprint, before the geometry is batched.
     fixed.scale.x=sign
-    casting(fixed,guard,jaw,38,0,5,0,0,true)
+    casting(fixed,guard,shoe,7,-31,3,0,0,true)
+    casting(fixed,powder,outline([[75,177],[181,177],[181,263],[181,277,162,277],
+      [127,277],[72,226]]),31,0,2,0,0,true)
     block(fixed,edge,131,7,1,101,19,10,4)
-    round(fixed,powder,120,0,129,15,1,'y')
+    block(fixed,guard,177,-16,91,14,32,174,3)
+    block(fixed,edge,158,-4,93,23,8,165,2)
+    round(fixed,nickel,120,-16,129,10,32,'y')
+    round(fixed,powder,120,-2,129,16,4,'y')
     round(fixed,pin,120,.7,129,9,1,'y')
-    round(fixed,edge,120,1,129,6,1,'y')
+    round(fixed,nickel,120,1,129,6,1,'y')
+    for(const [x,z] of [[157,20],[157,155],[114,208],[154,249]]){
+      round(fixed,pin,x,-.3,z,6,2,'y')
+      round(fixed,nickel,x,1,z,3.6,1,'y')
+    }
+    round(fixed,pin,139,-16,25,5,32,'y')
+    round(fixed,nickel,139,-1,25,3.5,3,'y')
+    round(fixed,graphite,131,-17,166,9,24,'y')
+    round(fixed,pin,131,-4,166,5,2,'y')
   }
 }
 function jaws(g) {
+  const turns=12, wire=[]
+  for(let i=0;i<=turns*10;i++){
+    const a=i*pi/5
+    wire.push(new T.Vector3(.004*Math.cos(a),i/(turns*10)*.1,.004*Math.sin(a)))
+  }
+  const coil=new T.TubeGeometry(new T.CatmullRomCurve3(wire),turns*10,.00094,6)
+  const axis=new T.Vector3(0,1,0), tip=new T.Vector3(),delta=new T.Vector3()
   return [-1,1].map(sign=>{
-    const pivot=part(g,'Automatic pallet clamp • '+(sign<0?'left':'right'),sign*120,-9,853)
-    const shape=outline([[18,-21],[0,-51,-42,-53],[-77,-52,-81,-27],
-      [-86,-3,-64,15],[-19,46,9,22],[20,14,18,-21]])
+    const pivot=part(g,'Automatic pallet clamp • '+(sign<0?'left':'right'),sign*120,-8,853)
     const insert=part(pivot,'Eccentric cam')
     insert.scale.x=sign
-    casting(insert,powder,shape,19,0,2,0,0,true)
-    for(let i=-2;i<=2;i++)block(insert,graphite,-80+i*i,-10,-20+7*i,6,14,2)
+    casting(insert,powder,outline([[23,-7],[15,-15],[-78,-17],[-98,-15,-103,-3],
+      [-103,18,-84,19],[-47,17],[15,13],[23,6]]),21,0,1,0,0,true)
+    // Raked edges roll over the timber going in. A steep trailing flank
+    // catches it in the opposite direction. Match the support curve used
+    // by contactGap, including the rear teeth used on wide runners.
+    const edgeAt=(a,r)=>[-arm*1000-r*Math.cos(a),r*Math.sin(a)]
+    const rim=[]
+    for(let j=-5;j<=10;j++){
+      const a=j*pi/18
+      rim.push(edgeAt(a,1000*tooth),edgeAt(a+.036,19.6))
+    }
+    rim.push([-85,0])
+    casting(insert,nickel,outline(rim),19,-1,0,0,0,true)
+    round(insert,edge,-80,-1,0,13,1.5,'y')
+    round(insert,graphite,-80,-.1,0,8,1.3,'y')
+    for(const x of [-64,-37])round(insert,nickel,x,0,0,3,2,'y')
+    round(insert,nickel,19,0,0,4,3,'y')
     finish(pivot)
+    const spring=mesh(g,coil,nickel,0,0,0)
+    spring.name='Tension spring'
+    const anchor=new T.Vector3(sign*.139,-.005,.749)
+    const pulley=new T.Vector3(sign*.131,-.01,.890)
+    const cable=cyl(g,pin,0,0,0,.0016,1,'y','metal')
+    const place=(node,from,to,length)=>{
+      delta.subVectors(to,from)
+      node.scale.y=delta.length()/length
+      node.position.lerpVectors(from,to,.5)
+      node.quaternion.setFromUnitVectors(axis,delta.normalize())
+    }
+    pivot.userData.follow=angle=>{
+      pivot.rotation.y=-sign*angle
+      tip.set(sign*(.120+.019*Math.cos(angle)),-.005,.853+.019*Math.sin(angle))
+      place(spring,anchor,tip,.1)
+      spring.position.copy(anchor)
+      place(cable,pulley,tip,1)
+    }
     return pivot
   })
 }
+
+function releasePedal(frame){
+  const p=part(frame,'Clamp release pedal',0,131,208)
+  block(p,edge,0,-2,22,78,9,51,3)
+  block(p,boot,0,3,25,73,4,41,2)
+  for(let i=0;i<5;i++)block(p,rise,0,5,10+7*i,65,2,2)
+  return finish(p)
+}
 function gate(g,sign) {
-  // Single bar, sliding rubber end cap and bolted trunnion. Both arms
+  // Single bar, rubber end cap and bolted trunnion. Both arms
   // rotate independently about their respective transverse hinge pins.
   const p=part(g,'Flip-up gate • '+(sign<0?'left':'right'),sign*464,1068,194)
   block(p,edge,0,0,237,42,119,476,10)
   block(p,skin,0,2,232,45,75,451,5)
   block(p,graphite,0,50,227,42,16,453,5)
   block(p,well,0,-49,227,43,16,453,5)
-  block(p,dark,0,0,470,50,122,34,9)
-  block(p,guard,0,0,482,50,124,23,8)
-  block(p,rise,0,0,492,46,111,6,2)
+  // Boot wraps the free end. Its rolled lip, recessed pad and moulded
+  // ribs distinguish the end of the gate from the floor when looking down.
+  block(p,boot,0,0,460,50,122,16,5)
+  block(p,graphite,0,0,477,50,124,30,8)
+  block(p,dark,0,0,491.5,39,107,4,2)
+  for(let n=-3;n<=3;n++)block(p,well,0,n*13,494,33,4,2)
   round(p,edge,0,0,0,55,51,'x')
-  round(p,pin,sign*24,0,0,34,9,'x')
-  round(p,nickel,sign*29,0,0,18,2,'x')
-  round(p,pin,sign*30,0,0,10,2,'x')
+  // A pair of cheek plates share the arm's pivot. Keep the inner one
+  // outside the 76 mm sweep of the stationary support at the control panel.
+  for(const side of [-1,1]){
+    const heel=side===sign?47:80
+    block(p,guard,side*23,0,(heel+147)/2,3,68,147-heel)
+    for(const [z,y] of [[heel+15,17],[heel+15,-17],[128,0],[433,0]]){
+      round(p,pin,side*24,y,z,8.3,3.4,'x')
+      hex(p,nickel,side*26,y,z,6.2,2)
+    }
+    for(const y of [-34,34])block(p,well,side*22.5,y,284,1.4,3,268)
+  }
+  round(p,pin,sign*26,0,0,38,3,'x')
+  round(p,powder,sign*28,0,0,33,2,'x')
+  round(p,graphite,sign*29,0,0,19,1.5,'x')
+  hex(p,nickel,sign*30,0,0,13,2)
+  hex(p,pin,sign*31,0,0,6,.7)
   return finish(p)
 }
 // Moulded lower body, magazine pocket, raked control panel and grab handle.
@@ -391,8 +482,18 @@ function lightKit(g){
   // the operator's left. The fan shroud has an open concentric grille.
   for(const sign of [-1,1]){
     const body=part(g,'Side work lamp',sign*403,2015,277)
+    // Bridge the lamp pivot to the underside of the outer guard rail.
+    block(body,guard,sign*18,90,0,114,8,92)
+    for(const z of [-28,28]){
+      round(body,pin,sign*51,85,z,10,3,'y')
+      round(body,nickel,sign*51,82,z,6,4,'y')
+    }
     block(body,dark,0,78,0,43,66,64,5)
     round(body,nickel,0,69,0,8,71,'x')
+    for(const side of [-1,1]){
+      round(body,pin,side*24,69,0,15,6,'x')
+      hex(body,powder,side*31,69,0,11,9)
+    }
     const lamp=part(body,'Adjustable lamp head')
     lamp.rotation.order='YXZ';lamp.rotation.y=sign*1.14;lamp.rotation.x=.55
     spindle(lamp,dark,0,0,0,[[0,-31],[41,-31],[55,-24],[60,-11],[60,17],[57,23],
@@ -457,6 +558,7 @@ function lanyard(g){
 function instrument(g){
   // One small changing texture for the red matrix and the five steering
   // LEDs. The housing, buttons, and printed bezel remain physical parts.
+  const ledColours=['#45ff75','#ffe133','#ff4138']
   const display=texture(480,320,()=>{})
   const c=display.image.getContext('2d')
   const panel=new T.MeshBasicMaterial({map:display,toneMapped:false})
@@ -481,13 +583,16 @@ function instrument(g){
   let last=''
   return function update(s,gauges){
     const charge=Math.round(s.pack?.charge??100)
-    const angle=Math.round(T.MathUtils.clamp((s.steer||0)/1.52,-1,1)*2)
+    // Read the actual steer tyre angle. The handwheel can keep turning
+    // at full lock without moving the indicator off the outer red LED.
+    const angle=Math.abs(s.steer||0)
+    const led=angle<10*DEG?0:Math.sign(s.steer)*(angle<50*DEG?1:2)
     const speed=Math.abs(s.groundSpeed??s.speed??0)*3.6
     const height=(gauges?.h??s.h??.083)+.114
     const off=s.powerLoss || s.pack?.depleted
     const message=off?'':s.gateOpen||s.gateFraction>0?'GATE':s.tethered===false?'TETHER':
       speed>=.1?speed.toFixed(1)+' km/h':height.toFixed(2)+' m'
-    const state=[message,charge,angle,off,!!s.palletLocked].join('|')
+    const state=[message,charge,led,off,!!s.palletLocked].join('|')
     if(state===last)return
     last=state
     const draw=(str,x,y,font,color,w=480)=>{
@@ -514,8 +619,10 @@ function instrument(g){
     for(let i=-2;i<=2;i++){
       c.save();c.translate(139,181);c.rotate(.49*i)
       c.fillStyle='#60646a';c.fillRect(-2,-63,4,23)
-      c.fillStyle=!off&&angle===i?'#eaff5a':'#464850'
-      c.beginPath();c.arc(0,-55,7,0,2*pi);c.fill();c.restore()
+      const lit=!off&&led===i
+      c.fillStyle=lit?ledColours[Math.abs(i)]:'#464850'
+      if(lit){c.shadowColor=c.fillStyle;c.shadowBlur=7}
+      c.beginPath();c.arc(0,-55,8,0,2*pi);c.fill();c.restore()
     }
     draw('><',111,268,'bold 37px monospace',!off&&s.palletLocked?'#d4fc45':'#676c73')
     c.strokeStyle='#b5b8be';c.strokeRect(248,156,183,142)
@@ -556,6 +663,7 @@ export class PickerCab {
     this.gates=[gate(frame,-1),gate(frame,1)]
     this.pedal=deadman(frame)
     this.clamp=jaws(frame)
+    this.release=releasePedal(frame)
     this.tether=lanyard(frame)
     this.hornButton=document.getElementById?.('horn')
   }
@@ -575,15 +683,13 @@ export class PickerCab {
     this.stop.position.z=(u?.powerLoss||(s.powerLoss&&!s.pack?.depleted))?.003:.013
     const fraction=T.MathUtils.clamp(s.gateFraction??+!!s.gateOpen,0,1)
     for(const p of this.gates)p.rotation.x=-fraction*pi/2
-    // Swing each cam about its pin. The simulated nominal 110 mm
-    // runner accepts a slight lateral offset when the clamp engages.
-    const lateral=T.MathUtils.clamp(s.load?.dx||0,-.015,.015)
-    for(const sign of [-1,1]){
-      const cam=this.clamp[(sign+1)/2]
-      // Fit of the illustrated cam at 40, 55 and 70 mm clearances.
-      const angle=.633-27.4*sign*lateral-245*lateral*lateral
-      cam.rotation.y=-sign*(s.palletLocked?angle:1.42)
+    const half=runnerWidth(s.load)/2
+    for(const [i,cam] of this.clamp.entries()){
+      const gap=i===0?s.jawLeft:s.jawRight
+      const fallback=s.palletLocked?half+(i===0?1:-1)*(s.load?.dx||0):rest
+      cam.userData.follow(camAngle(gap??T.MathUtils.clamp(fallback,rest,open)))
     }
+    this.release.rotation.x=-.35+.49*(s.releaseTravel||0)
     this.tether.tape.scale.y=s.tethered===false?1.05:4.5
     this.tether.end.position.y=-.167-.1*this.tether.tape.scale.y
     this.display(s,gauges)

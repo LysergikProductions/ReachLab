@@ -114,8 +114,10 @@ test('Ordinary dock start can unload Dock 05 across a walking cab change on the 
   leave()
   const {x:stepX, z:stepZ} = walker
   walkTo(-8, stepZ)
-  walkTo(1.95, 15.6)
-  walkTo(3.25, 15.6)
+  // The south end of the bank lies at the same end as the 7500's step.
+  walkTo(1.95, 26.4)
+  walkTo(6.65, 26.4)
+  walkTo(6.65, 25)
   const reach = fleet.board(walker.nearest(fleet.units))
   assert.equal(reach?.spec.name, '7500-R45TT')
   stop()
@@ -126,7 +128,8 @@ test('Ordinary dock start can unload Dock 05 across a walking cab change on the 
   assert.equal(receipt(reach, mixedVan).active, 1)
   assert.equal(receipt(reach, van).active, 0)
   leave()
-  walkTo(1.95, 15.6)
+  walkTo(6.65, 26.4)
+  walkTo(1.95, 26.4)
   walkTo(-8, stepZ)
   walkTo(stepX, stepZ)
   assert.ok(fleet.board(walker.nearest(fleet.units)) === dock)

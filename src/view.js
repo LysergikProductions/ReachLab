@@ -1,3 +1,4 @@
+import { bayLocal, bayWorld, bayYaw, cabinetCentre, bankLength, bankDepth } from './bayLayout.js'
 import { fragmentMesh } from './crackArt.js'
 import { setDetail, panDetail, aimDetail, drawDetail, surfaceFinish, updateFinish } from './walkaround.js'
 import { floorHeight } from './dockSurface.js'
@@ -20,12 +21,14 @@ import { captureContact, drawContact, setMark, station } from './bladeReadout.js
 const up = new V(0, 1, 0),
   ahead = new V(0, 0, -1)
 // Side-on from the aisle, clear of the other mast and the charger.
+const lateral=bayWorld(13.95,14.50), rear=bayWorld(3.25,13.85)
 const endLiftView = s => s?.cfg?.spawn === 'endLift' && !s.dock &&
-  Math.hypot(s.o.x - 13.95, s.o.z - 14.50) < 1.2 && Math.sin(s.yaw()) > .92
+  Math.hypot(s.o.x-lateral.x, s.o.z-lateral.z) < 1.2 && Math.sin(s.yaw()-bayYaw) > .92
 const rearLiftView = s => s?.cfg?.spawn === 'endLift' && !s.dock &&
-  Math.hypot(s.o.x - 3.25, s.o.z - 13.85) < 1.55 && Math.cos(s.yaw()) > .92
+  Math.hypot(s.o.x-rear.x, s.o.z-rear.z) < 1.55 && Math.cos(s.yaw()-bayYaw) > .92
 export class View {
-  constructor(canvas, overlay, low = false) {
+  constructor(canvas, overlay, low = false, touch = false) {
+    this.touch = touch
     this.el = canvas
     this.over = overlay
     this.g = overlay.getContext('2d')
@@ -57,7 +60,7 @@ export class View {
     this.depot = new Depot(scene, low)
     this.truck = new Vehicle(scene)
     this.parked = new ParkedArt(scene,this.truck)
-    this.chargers = chargerArt(scene)
+    this.chargers = chargerArt(scene, touch)
     this.detail = -1
     surfaceFinish(this)
     this.mode = 'Cab'
@@ -381,16 +384,16 @@ export class View {
   }
   batteryBayOrbit(s) {
     if (endLiftView(s) || rearLiftView(s)) {
-      this.az = (rearLiftView(s) ? -1.42 : 2.903) - s.yaw()
+      this.az = (rearLiftView(s) ? -1.42 : 2.903) + bayYaw - s.yaw()
       this.elv = .065
       this.zoom = .84
       return true
     }
-    const pos=s?.o
+    const pos=s?.o && bayLocal(s.o.x,s.o.z)
     if(pos && pos.x > 1.8 && pos.x < 14.7 && pos.z > 12 && pos.z < 16.1){
       // The standard rear three-quarter angle points through the charger.
       // Start outside the row, looking back down the forks at the cab.
-      this.az = (pos.x < 8.25 ? -2.63 : 2.63) - s.yaw()
+      this.az = (pos.x < 8.25 ? -2.63 : 2.63) + bayYaw - s.yaw()
       this.elv = .38
       return true
     }
@@ -429,9 +432,9 @@ export class View {
     this.dirty = true
     updateFinish(this)
     this.depot.setGraphics(this.low)
-    this.w = Math.max(1, innerWidth)
+    this.w = Math.max(1, this.touch ? this.el.clientWidth : innerWidth)
     const previousHeight = this.h
-    this.h = Math.max(1, innerHeight)
+    this.h = Math.max(1, this.touch ? this.el.clientHeight : innerHeight)
     if (this.current?.picker) {
       const pitch = pickerTipPitch(this.cabFov, this.h)
       const pose = this.mode === 'Cab' ? this : this.cabPose
@@ -539,7 +542,8 @@ export class View {
             d > 0.94 &&
             ((p.y < 8.33 && rackRuns.some(([start,end])=>p.x > start-.26 && p.x < end+.26) &&
                rackRows.some(z=>Math.abs(z-p.z)<.81)) ||
-             (p.y < 2.4 && p.x>1.85 && p.x<14.65 && p.z>15.93 && p.z<17.2))
+             ((p.y < 2.4 || (p.y > 4.62 && p.y < 6.47)) &&
+              Math.abs(p.x-cabinetCentre.x)<bankDepth/2+.2 && Math.abs(p.z-cabinetCentre.z)<bankLength/2+.15))
           ) {
             distance = Math.max(1.12, d - 0.14)
             break
@@ -785,6 +789,7 @@ export class View {
     this.truck.pshadow.visible = !inspect && !!s.load
     const cutaway = this.truck.inspection
     cutaway.visible = inspect && this.showLoad && !exact && !!(s.load || partial)
+    if (cutaway.visible) cutaway.userData.setRunner(s.load || partial.p)
     if (partial && cutaway.visible) {
       // A partly engaged pallet still has its own world pose, independent
       // of the fork carriage that parents the reusable cutaway.
