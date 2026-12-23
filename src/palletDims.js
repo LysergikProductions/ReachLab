@@ -16,8 +16,8 @@ export function runnerWidth(p) {
   if (!p || p.kind === 'ibc' || p.kind === 'drum') return 0
   if (isBlockPallet(p)) return blockX
   if (Number.isFinite(p.runnerWidth) && p.runnerWidth > 0) return p.runnerWidth
-  if (p.cases || p.uid === 'order-5500') return .094
-  return p.source != null ? .089 : .110
+  if (p.source != null) return .089
+  return p.cases || p.uid === 'order-5500' ? .094 : .110
 }
 export const halfDepth = p => isBlockPallet(p) ? 0.6096 : 0.6
 export const halfWidth = p => isBlockPallet(p) ? 0.508 : 0.5

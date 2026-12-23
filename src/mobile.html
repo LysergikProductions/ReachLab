@@ -12,7 +12,7 @@
     <button id="touchMore" data-sheet="menu" aria-label="Menu" aria-haspopup="dialog"><svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
   </div>
   <div id="touchBanner">
-    <div id="touchOrder" hidden><span id="touchOrderInfo"></span><span id="touchCue"></span></div>
+    <div id="touchOrder" hidden><span><span id="touchOrderInfo"></span><b id="touchGates" role="status" hidden></b></span><span id="touchCue"></span></div>
     <div id="touchWarning" hidden></div>
   </div>
   <div id="touchDeck">
@@ -23,6 +23,7 @@
         <button data-pick="console">Console</button>
         <button data-pick="gate" id="touchGate">Gates</button>
         <button data-pick="collect" id="touchPick">Pick</button>
+        <button data-pick="wire" id="touchWire" aria-pressed="false" aria-label="Toggle wire guidance">Wire</button>
       </div>
       <div class="liftTruck workGroup">
         <button class="reachOnly" data-hold="KeyE" aria-label="Extend reach">Reach +</button>

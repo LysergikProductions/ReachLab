@@ -113,7 +113,7 @@ for(const hz of [60,120,240]){
     const first=fleet.active
     run(fleet,.1)
     const m0=s.load.mass+s.stock.filter(b=>b.p.source!=null).reduce((a,b)=>a+b.p.mass,0)
-    assert.equal(m0,281)
+    assert.equal(m0,515)
     assert.equal(s.palletGripped,true)
     collectCase(s)
     assert.deepEqual(s.load.cases,[])
@@ -131,15 +131,19 @@ for(const hz of [60,120,240]){
       assert.equal(status().ready,false)
       run(fleet,.4)
       assert.ok(status().ready,status().msg)
-      assert.ok(collectCase(s).includes(l.sku))
-      mass+=l.kg
-      x+=l.kg*l.slotX
-      z+=l.kg*l.slotZ
-      near(s.load.lateral,x/mass)
-      near(s.load.depth,.6-z/mass)
-      assert.equal(s.load.mass,mass)
-      assert.equal(s.stock.find(b=>b.p.uid===l.uid)?.p.mass,29)
-      assert.equal(status().count,i+1)
+      for(let j=0;j<2;j++){
+        assert.ok(collectCase(s).includes(l.sku))
+        mass+=l.kg
+        const item=s.load.cases.at(-1)
+        assert.equal(item.source,i)
+        x+=l.kg*item.x
+        z+=l.kg*item.z
+        near(s.load.lateral,x/mass)
+        near(s.load.depth,.6-z/mass)
+        assert.equal(s.load.mass,mass)
+        assert.equal(s.stock.find(b=>b.p.uid===l.uid)?.p.mass,29+(3-j)*l.kg)
+        assert.equal(status().count,2*i+j+1)
+      }
       collectCase(s)
       assert.equal(s.load.mass,mass)
       pickerSwitch(s,'gate')
@@ -149,7 +153,7 @@ for(const hz of [60,120,240]){
     run(fleet,.8)
     assert.equal(orderStatus(s).done,true)
     const stored=()=>s.stock.find(b=>b.p.uid==='order-5500')?.p
-    assert.equal(stored()?.mass,107)
+    assert.equal(stored()?.mass,185)
     const w=new Walker()
     assert.ok(w.exit(s,first.id))
     assert.ok(fleet.park())
@@ -162,8 +166,8 @@ for(const hz of [60,120,240]){
     assert.equal(s.tethered,true)
     assert.equal(s.gateOpen,false)
     assert.equal(orderStatus(s).done,true)
-    assert.deepEqual(stored().cases,[0,1,2,3,4,5])
-    assert.equal(s.stock.filter(b=>b.p.source!=null).reduce((a,b)=>a+b.p.mass,107),m0)
+    assert.deepEqual(stored().cases.map(c=>c.source),[0,0,1,1,2,2,3,3,4,4,5,5])
+    assert.equal(s.stock.filter(b=>b.p.source!=null).reduce((a,b)=>a+b.p.mass,185),m0)
   })
 }
 
@@ -178,7 +182,7 @@ test('Worker snapshot preserves order, gate inhibit, centred steering and stock 
   near(s.mass.parts.reduce((a,b)=>a+b.m,0),P.mass+816+s.cfg.operator+29)
   for(const b of s.stock.filter(b=>b.p.source!=null)){
     assert.ok(!s.stock.some(o=>o!==b&&overlap(o,b)))
-    near(b.p.depth,.6-.391*(b.p.mass-29)/b.p.mass)
+    near(b.p.depth,.6-b.p.cases.reduce((a,c)=>a+c.z*c.kg,0)/b.p.mass)
   }
   run(fleet,1.6,{lift:1})
   run(fleet,.55)
@@ -192,7 +196,7 @@ test('Worker snapshot preserves order, gate inhibit, centred steering and stock 
   assert.ok(collectCase(copy).includes('Cobalt'))
   assert.equal(copy.load.mass,43)
   assert.equal(s.load.mass,29)
-  assert.equal(orderStatus(s).stock.p.mass,43)
+  assert.equal(orderStatus(s).stock.p.mass,85)
   const [cols,row]=csv([runSample(copy,{})]).trim().split('\r\n').map(line=>line.split(','))
   assert.equal(cols.length,row.length)
   for(const k of ['gate_fraction','order_cases','tethered','stringer_gripped'])assert.equal(row[cols.indexOf(k)],'1')

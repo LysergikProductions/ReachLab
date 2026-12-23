@@ -569,9 +569,59 @@ function lanyard(g){
   finish(end)
   return {tape,end}
 }
+// S4, the maintained rocker on the travel-control side of the dashboard.
+// Dimensions are estimated. The centre of its collar sits flush against
+// the 32° brow, beyond the end of the recessed disconnect panel.
+function wireSelector(panel){
+  const mount=part(panel,'Wire guide selector',408,0,10.42)
+  block(mount,dark,0,0,0,29,65,2,1)
+  block(mount,graphite,0,0,1,27,44,5,2)
+  block(mount,boot,0,0,3.2,23,40,2,1)
+  const labels=decalMat(116,260,c=>{
+    c.fillStyle='#ececea';c.textAlign='center';c.font='bold 28px Arial'
+    c.fillText('AUTO',58,34,98);c.fillText('MAN',58,248,98)
+  },true)
+  decal(mount,labels,0,0,.0012,.029,.065)
+}
+function wireRocker(panel){
+  // This pivot must be added after the stationary console is batched.
+  const rocker=part(panel,'S4 • AUTO / MAN',408,0,14.7)
+  block(rocker,edge,0,0,0,20,36,11,2.5)
+  for(const side of [-1,1]){
+    const face=part(rocker,'Rocker pad',0,side*8.5,5.2)
+    face.rotation.x=side*.09
+    block(face,knob,0,0,0,19.5,17.7,2.4,1)
+    // S4 is closed (I) in MAN and open (O) in AUTO, per test I66.
+    if(side===-1) block(face,ivory,0,0,1.3,1.3,7,.25)
+    else mesh(face,new T.TorusGeometry(.003,.00058,5,20),ivory,0,0,.0011)
+  }
+  rocker.rotation.x=.21
+  return finish(rocker)
+}
+
+// Raymond 1301126/001B, fig. 3-2 and pp. 8-14–8-15. Two inward green
+// triangles span the dashed yellow centreline in the red truck outline.
+// The lens colours and spacing remain visible even with the lamps off.
+function guideLamps(c,triangles,wire){
+  c.save()
+  c.fillStyle=triangles?'#45ff75':'#374b46'
+  if(triangles){c.shadowColor=c.fillStyle;c.shadowBlur=7}
+  for(const side of [-1,1]){
+    c.beginPath()
+    c.moveTo(139+side*39,233)
+    c.lineTo(139+side*12,250)
+    c.lineTo(139+side*39,267)
+    c.closePath();c.fill()
+  }
+  c.fillStyle=wire?'#ffe133':'#4d4b3e'
+  if(wire){c.shadowColor=c.fillStyle;c.shadowBlur=7}
+  else c.shadowBlur=0
+  for(const y of [216,241,266])c.fillRect(133,y,12,18)
+  c.restore()
+}
 function instrument(g){
-  // One small changing texture for the red matrix and the five steering
-  // LEDs. The housing, buttons, and printed bezel remain physical parts.
+  // The red matrix, steering arc and wire indicators share one texture.
+  // The housing, buttons, and printed bezel remain physical parts.
   const ledColours=['#45ff75','#ffe133','#ff4138']
   const display=texture(480,320,()=>{})
   const c=display.image.getContext('2d')
@@ -604,9 +654,17 @@ function instrument(g){
     const speed=Math.abs(s.groundSpeed??s.speed??0)*3.6
     const height=(gauges?.h??s.h??.083)+.114
     const off=s.powerLoss || s.pack?.depleted
-    const message=off?'':s.gateOpen||s.gateFraction>0?'GATE':s.tethered===false?'TETHER':
+    const mode=s.guidance?.mode
+    // Estimated 1.5 Hz flash, tied to simulation time. A change of
+    // lamp phase invalidates the display texture only at a blink edge.
+    const blink=Math.floor((s.guidance?.elapsed??s.clock??0)*3)%2===0
+    const triangles=!off&&(mode==='locked'||(blink&&(mode==='search'||mode==='acquiring')))
+    const wire=triangles&&mode!=='search'
+    const message=off?'':mode==='lost'?'LOST WIRE':
+      s.gateOpen||s.gateFraction>0?'GATE':s.tethered===false?'TETHER':
+      mode==='search'?'SEEKING':mode==='acquiring'?'ALIGNING':
       speed>=.1?speed.toFixed(1)+' km/h':height.toFixed(2)+' m'
-    const state=[message,charge,led,off,!!s.palletGripped].join('|')
+    const state=[message,charge,led,off,!!s.palletGripped,triangles,wire].join('|')
     if(state===last)return
     last=state
     const draw=(str,x,y,font,color,w=480)=>{
@@ -638,7 +696,9 @@ function instrument(g){
       if(lit){c.shadowColor=c.fillStyle;c.shadowBlur=7}
       c.beginPath();c.arc(0,-55,8,0,2*pi);c.fill();c.restore()
     }
-    draw('><',111,268,'bold 37px monospace',!off&&s.palletGripped?'#d4fc45':'#676c73')
+    guideLamps(c,triangles,wire)
+    // Keep the simulator's pallet-grip cue separate from guidance.
+    draw('><',367,270,'bold 37px monospace',!off&&s.palletGripped?'#d4fc45':'#676c73')
     c.strokeStyle='#b5b8be';c.strokeRect(248,156,183,142)
     draw('◀',262,196,'22px Arial','#d4d6d7')
     draw('◀',262,261,'22px Arial','#d4d6d7')
@@ -669,7 +729,9 @@ export class PickerCab {
     const panel=part(frame,'Live instruments',0,1333,163)
     panel.rotation.x=-Math.atan(.63)
     this.display=instrument(panel)
+    wireSelector(panel)
     finish(panel)
+    this.wireSwitch=wireRocker(panel)
     this.stop=disconnect(panel)
     this.disc=steering(frame)
     this.control=pickerHandle(frame)
@@ -695,6 +757,7 @@ export class PickerCab {
     }},this.hornButton?.classList?.contains?.('active'))
     this.pedal.position.y=s.deadmanTime>0?.130:.119
     this.stop.position.z=(u?.powerLoss||(s.powerLoss&&!s.pack?.depleted))?.003:.013
+    this.wireSwitch.rotation.x=s.guidance&&s.guidance.mode!=='off' ? -.21 : .21
     const fraction=T.MathUtils.clamp(s.gateFraction??+!!s.gateOpen,0,1)
     for(const p of this.gates)p.rotation.x=-fraction*pi/2
     const half=runnerWidth(s.load)/2

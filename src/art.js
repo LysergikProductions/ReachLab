@@ -129,7 +129,8 @@ export function batch(g, shadows = true, register = null) {
   g.updateWorldMatrix(true, true)
   const inv = g.matrixWorld.clone().invert()
   g.traverse((m) => {
-    if (!m.isMesh || m.isInstancedMesh) return
+    // Individually movable cargo must keep its own local transform.
+    if (!m.isMesh || m.isInstancedMesh || m.userData.unbatched) return
     const a = m.material,
       key =
         m.geometry.id + '/' + (a.map || a.transparent ? a.uuid : a.type + '|' + a.metalness) + '/' + m.castShadow

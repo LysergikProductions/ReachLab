@@ -90,6 +90,14 @@ with sync_playwright() as pw:
     tick()
     assert page.locator('body.rlTouch').count() and txt('touchModel')=='5500'
     assert txt('clockButton')=='120 TPS'
+    tap('#touchWire')
+    assert txt('touchWire')=='Align',txt('touchWire')
+    tick(1.2)
+    assert txt('touchWire')=='Locked',txt('touchWire')
+    check_buttons('#touchHud')
+    capture('touch-wire')
+    tap('#touchWire')
+    assert txt('touchWire')=='Wire'
     check_buttons('#touchHud')
     tap('#touchMore')
     check_buttons('#touchMenu')
@@ -111,17 +119,22 @@ with sync_playwright() as pw:
     assert not page.locator('[data-view=Forks]').is_visible()
     tap('[data-view=Cab]')
     tick()
-    tap('#touchHud [data-pick=rack]')
     hold(1.62,'ArrowUp')
     assert 'gates' in txt('touchCue'),txt('touchCue')
     tap('#touchGate')
     tick(.48)
     assert page.locator('#touchPick').is_enabled(),txt('touchCue')
+    tick(.42)
+    assert page.locator('#touchGates').is_visible() and txt('touchGates')=='Gates open'
+    assert txt('touchCue')=='Tap Pick twice',txt('touchCue')
     capture('pick')
     tap('#touchPick')
-    assert txt('pickCount')=='1 / 6'
+    assert txt('pickCount')=='1 / 12' and txt('touchCue')=='Tap Pick'
+    tap('#touchPick')
+    assert txt('pickCount')=='2 / 12'
     tap('#touchGate')
     tick(.43)
+    assert page.locator('#touchGates').is_hidden()
     hold(2.6,'ArrowDown')
     contact('Start','KeyW')
     tick(.68)

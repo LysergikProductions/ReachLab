@@ -1,10 +1,33 @@
-# ReachLab 2.9.7
+# ReachLab 2.9.8
 
-Pick six cases from a warehouse rack with the ReachWorks 5500. Unload trailers with the 4250 Dockstocker or put freight away with the 7500 single reach. All three trucks share one warehouse, and the physics, instruments, audio and 3D models run offline.
+Pick a mixed order from a warehouse rack with the ReachWorks 5500. Unload trailers with the 4250 Dockstocker or put freight away with the 7500 single reach. All three trucks share one warehouse, and the physics, instruments, audio and 3D models run offline.
 
-[Open ReachLab](ReachLab.html) · [5500 reference drawings and photographs](ReachLab-2.9.1-Reference.html) · [Feature guide](features.md) · [Technical reference](REFERENCE.md)
+[Play ReachLab](https://lysergikproductions.com/reachlab/) · [English](https://lysergikproductions.com/) · [Français](https://lysergikproductions.com/fr/) · [Standalone simulator](ReachLab.html)
 
-## New in 2.9.7
+[![A 7500 working the pushback lane over the open trailer at Dock 09](screenshots/dock-09.jpg)](https://lysergikproductions.com/reachlab/)
+
+## Standalone models
+
+| Open in the browser | Explore | Offline HTML |
+| --- | --- | --- |
+| [CarriageLab 02.1](https://lysergikproductions.com/carriagemodel/) | Change reach, tilt and side shift. Compare the stress and deflection estimates up to twice the selected rated load. | [Carriage model](carriagemodel/index.html) |
+| [7500 joystick](https://lysergikproductions.com/joystickmodel/) | Rotate the handle, operate the switches, compare the source photographs and see the control axes. | [Joystick viewer](joystickmodel/index.html) |
+
+## New in 2.9.8
+
+**Press K** or tap **Wire** on the 5500 in Order run. The truck starts over the wire in aisle A. Watch the [five lights on the console](screenshots/tech-wire.jpg). When they stay on, manual steering is inhibited. Use W and S to travel and Space to brake. Press K again for manual steering. Each [wide aisle](screenshots/aisle-a.jpg) has one track beside each rack.
+
+The 5500 cab starts 90 mm to the right with an 85° field of view. Default turn speeds are 0.3 km/h towards the tractor and 1.5 km/h towards the forks. The 7500 and 4250 keep their existing defaults. Each truck saves its own view and turn settings.
+
+**Open the gates with Q** at rest alongside a rack. The [cab turns towards the nearer shelf](screenshots/first-case.jpg). At each stop, press E twice or tap Pick twice. The picker takes [one carton at a time](screenshots/load.jpg) and [stacks it](screenshots/mixed-stack.jpg) using only the space and support already available. A hard jolt can spill cartons. If the count drops, the pick list directs you to a replacement.
+
+| Carriage stress | Wheel slip | Mass distribution | Battery voltage |
+| --- | --- | --- | --- |
+| [![4250 stress diagram](screenshots/tech-stress.jpg)](screenshots/tech-stress.jpg) | [![Speed and slip traces](screenshots/tech-wheels.jpg)](screenshots/tech-wheels.jpg) | [![7500 with a liquid load](screenshots/tech-mass.jpg)](screenshots/tech-mass.jpg) | [![Voltage during a lift](screenshots/tech-battery.jpg)](screenshots/tech-battery.jpg) |
+
+[2.9.8 checks](verification/release-2.9.8.md) · [Homepage source](https://github.com/LysergikProductions/ReachLab/tree/gh-pages) · [5500 reference drawings and photographs](ReachLab-2.9.1-Reference.html) · [Feature guide](features.md) · [Technical reference](REFERENCE.md)
+
+## Travel calibration in 2.9.7
 
 Try the **7500** on **Open floor** with empty forks. Press **V**, select a coast setting and release travel at 6 km/h. On level concrete, **Short** stops in about 2 seconds and feels like Medium in 2.9.6. The new **Medium** takes about 5.9 seconds, in line with a timed empty run. **Long** rolls for about 13 seconds with a little motor braking. Load and floor conditions affect the result.
 
@@ -14,17 +37,17 @@ See the [coast measurements and steering checks](verification/release-2.9.7.md).
 
 ## 5500 controls in 2.9.6
 
-The 5500 has [curved steel jaws](screenshots/5500-grippers.jpg) with smooth heels and three staggered rows of teeth. Open **6 → Clamp → Under covers** to see the [return springs and pull bars](screenshots/5500-under-covers.jpg). Watch a stringer spread the jaws one at a time or hold **L** to pull both clear. The contact model uses the same curved edge you see on screen.
+The 5500 has [curved steel jaws](screenshots/grippers.jpg) with smooth heels and three staggered rows of teeth. Open **6 → Clamp → Under covers** to see the [return springs and pull bars](screenshots/under-cover.jpg). Watch a stringer spread the jaws one at a time or hold **L** to pull both clear. The contact model uses the same curved edge you see on screen.
 
-**6 → Pedal** shows the [recessed release](screenshots/5500-pedal.jpg) at the bottom of the console. **6 → Handle** shows the [concave thumb lever](screenshots/5500-grip.jpg) moving with **↑ / ↓**. The 4250 and 7500 keep their original paddles.
+**6 → Pedal** shows the [recessed release](screenshots/pedal-up.jpg) at the bottom of the console. **6 → Handle** shows the [concave thumb lever](screenshots/picker-handle.jpg) moving with **↑ / ↓**. The 4250 and 7500 keep their original paddles.
 
 See the [2.9.6 build checks](verification/release-2.9.6.md) and [modelling notes](PICKER-CHASSIS.md#pallet-clamp).
 
 ## Trying the grippers
 
-Try **5500 → Setup → Pickup → Cartons → Bare 29 kg**. Hold **Shift + S** and watch the empty pallet slide ahead of the [spring-loaded grippers](screenshots/5500-grippers.jpg). Hold **L** while driving in to [retract the jaws](screenshots/5500-release.jpg). Let go of **L** and the [foot pedal](screenshots/5500-pedal.jpg) returns immediately. Each spring presses its jaw against the runner. With heavier freight the runner can spread the jaws on its own.
+Try **5500 → Setup → Pickup → Cartons → Bare 29 kg**. Hold **Shift + S** and watch the empty pallet slide ahead of the [spring-loaded grippers](screenshots/grippers.jpg). Hold **L** while driving in to [retract the jaws](screenshots/release.jpg). Let go of **L** and the [foot pedal](screenshots/pedal-up.jpg) returns immediately. Each spring presses its jaw against the runner. With heavier freight the runner can spread the jaws on its own.
 
-With the pallet resting on the floor, **W** can [drag the pallet](screenshots/5500-clamp.jpg). If the tyres run out of traction the drive wheel spins. If the timber slips through the grippers the truck pulls free. To leave the pallet behind, hold **L** throughout withdrawal with **Shift + W**. On a touch screen, keep **Hold pedal** pressed with one finger while moving with another.
+With the pallet resting on the floor, **W** can [drag the pallet](screenshots/drag.jpg). If the tyres run out of traction the drive wheel spins. If the timber slips through the grippers the truck pulls free. To leave the pallet behind, hold **L** throughout withdrawal with **Shift + W**. On a touch screen, keep **Hold pedal** pressed with one finger while moving with another.
 
 ## Play on a phone or tablet
 
@@ -32,17 +55,17 @@ The touch layout introduced in **2.9.3** uses the same HTML as desktop. Open it 
 
 Hold **Truck** or **Forks** to lead with that end of the truck. Use the left arrows to steer while travelling. Tap the steering angle to centre the wheels. **Fine** toggles slower inputs. Hold **Brake** to stop. Drag the scene to look around and pinch to zoom. Tap the truck number for Setup or the speed readout for Instruments.
 
-For your first pick, tap **Rack**, hold **Raise** until the prompt changes, then release. Once stopped, tap **Open gates**, **Pick** and **Close gates**. The next prompt gives you a direction and distance. [See all touch controls](features.md#touch-controls).
+For your first pick, tap **Wire**, hold **Raise** until the prompt changes, then release. Once stopped, tap **Open gates**, **Pick** twice and **Close gates**. The next prompt gives you a direction and distance. [See all touch controls](features.md#touch-controls).
 
-[5500 order picking](screenshots/touch-5500-order.png) · [5500 forks-first view](screenshots/touch-5500-reverse.jpg) · [7500 controls](screenshots/touch-7500-drive.png) · [4250 controls](screenshots/touch-4250-drive.png)
+[5500 order picking](screenshots/pick.png) · [5500 portrait controls](screenshots/portrait-5500.png) · [7500 controls](screenshots/drive-7500.png) · [4250 controls](screenshots/drive-4250.png)
 
 The layout is selected when the page opens. Desktop windows and touchscreen laptops keep the usual controls at any size. For unusual browser settings, append `#touch` or `#desktop` to the page address and reload.
 
 ## Your first order
 
-The 5500 starts beside the first bay in aisle A with a 29 kg empty pallet. Press **Right Arrow** to face the rack. Hold **Up Arrow** until the prompt changes to **Q · Raise gates**. Stop, open the gates with **Q** and take the Cobalt case with **E**. The scale and balance display respond to the extra 14 kg. Close the gates with **Q**.
+The 5500 starts beside the first bay in aisle A with a 29 kg empty pallet. Press **K** to follow the guide wire. Hold **Up Arrow** until the prompt changes to **Q · Raise gates**. Stop, open the gates with **Q** and press **E** twice to collect the two 14 kg Cobalt cartons. The scale now reads 57 kg. Close the gates with **Q**.
 
-Keep following the prompt through the remaining five cases. **S** moves forks first to the next bay. **W** leads with the power unit. Use **Shift** for finer adjustments. Once you have all six cases, turn to the pallet with **End** or inspect it in **2 · Orbit**. The complete order weighs 107 kg. Lower it onto the floor. Keep **L** pressed while withdrawing with **W**.
+Follow the prompt through the remaining five stops. **S** moves forks first to the next bay. **W** leads with the power unit. Use **Shift** for finer adjustments. Press **End** to see the stack or **2** for Orbit. The [completed 12-carton order](screenshots/order-complete.jpg) weighs 185 kg including its pallet. Lower it onto the floor. Keep **L** pressed while withdrawing with **W**.
 
 The 5500 turns the cab view with travel by default unless you have already saved a preference. To see the tips, choose **O → Open floor → Start empty**, start the run and hold **S**. A pallet can hide the steel. **End** looks farther down at the pallet. Adjust automatic turning in **Cab → FOV**.
 
@@ -50,9 +73,9 @@ Press **Z** to face the controls. Press **6** for the model inspection and choos
 
 | W · Truck first | S · Forks first |
 | --- | --- |
-| [![Mast and aisle from the 5500](screenshots/5500-truck-first.jpg)](screenshots/5500-truck-first.jpg) | [![Both tips above the cab instruments](screenshots/5500-tips-900.jpg)](screenshots/5500-tips-900.jpg) |
+| [![Mast and aisle from the 5500](screenshots/truck-first.jpg)](screenshots/truck-first.jpg) | [![Both tips above the cab instruments](screenshots/bare-tips.jpg)](screenshots/bare-tips.jpg) |
 
-See the [mounted joystick](screenshots/5500-grip.jpg), [finger switches](screenshots/5500-switches.jpg) and [2.9.1 checks](verification/5500-checks.md).
+See the [mounted joystick](screenshots/picker-handle.jpg), [finger switches](screenshots/buttons.jpg) and [2.9.1 checks](verification/5500-checks.md).
 
 ## Work five trailers from any start
 
@@ -138,6 +161,7 @@ All five trailers, the stock, truck positions and batteries stay in the same run
 | Brake by releasing the simulated deadman pedal | Space |
 | Raise or lower the forks | ↑ / ↓ |
 | Face rack, other side or console on the 5500 | → / ← / Z |
+| Automatic wire guidance / manual steering on the 5500 | K |
 | Open or close gates, pick case, retract grippers, toggle tether | Q / E / hold L / X |
 | Side shift or tilt on the 7500 and 4250 | ← / → · Z / X |
 | Extend or retract on the 7500 | E / Q |
@@ -151,14 +175,14 @@ All five trailers, the stock, truck positions and batteries stay in the same run
 
 | 7500 single reach | 4250 Dockstocker |
 | --- | --- |
-| [![7500 lifting a pallet on the open floor](screenshots/reach-load.jpg)](screenshots/reach-load.jpg) | [![4250 at the receiving doors](screenshots/dockstocker.jpg)](screenshots/dockstocker.jpg) |
+| [![7500 at the pushback rack](screenshots/dock-07.jpg)](screenshots/dock-07.jpg) | [![4250 moving freight near receiving](screenshots/tech-wheels.jpg)](screenshots/tech-wheels.jpg) |
 | A pantograph extends the carriage by 577 mm. The steering disc makes six revolutions between locks and can keep turning against the stop. | The whole mast tilts. The steering crank stops physically at either lock, and the travel speed cap eases down as the wheels turn. |
 
 To see the difference, press **6**, select **Console → Operator view**, and hold **Shift + A** or **Shift + D**. The 3D spinner follows the same movement as the cab overlay. Both trucks steer back as soon as you reverse the input.
 
 ## Inside the cab
 
-![Operator view from the 4250 facing a loaded trailer at Dock 02 with the fork camera, steering and stability instruments visible](screenshots/trailer-cab.jpg)
+![Operator view from the 4250 facing a loaded trailer at Dock 02 with the fork camera, steering and stability instruments visible](screenshots/tech-trailer.jpg)
 
 Select **Trailer** in Setup to line up with the salt at Dock 02. Press **K** to enlarge the camera preview. Press **V** to compare ground speed with the speed of each tyre while crossing the dock plate.
 

@@ -8,9 +8,9 @@ The [offline Chromium check](../qa/picker-browser.py) used the 240 TPS build in 
 
 | What to check | Rendered views |
 | --- | --- |
-| Both bare tips clear the speed panel in the normal cab view | [1140 × 720](../screenshots/5500-tips-720.jpg) and [1440 × 900](../screenshots/5500-tips-900.jpg) |
-| Pallet boards naturally block the forks. The mast leads on W | [Pallet on S](../screenshots/5500-pallet.jpg) and [truck first on W](../screenshots/5500-truck-first.jpg) |
-| The red finger buttons and roller share the grip used on the other trucks | [Mounted](../screenshots/5500-grip.jpg) and [isolated](../screenshots/5500-switches.jpg) |
+| Both bare tips clear the speed panel in the normal cab view | [1140 × 720](https://github.com/LysergikProductions/ReachLab/blob/096cc583f3d89f604063074b41dea5332bd6683d/screenshots/5500-tips-720.jpg) and [1440 × 900](https://github.com/LysergikProductions/ReachLab/blob/096cc583f3d89f604063074b41dea5332bd6683d/screenshots/5500-tips-900.jpg) |
+| Pallet boards naturally block the forks. The mast leads on W | [Pallet on S](https://github.com/LysergikProductions/ReachLab/blob/096cc583f3d89f604063074b41dea5332bd6683d/screenshots/5500-pallet.jpg) and [truck first on W](https://github.com/LysergikProductions/ReachLab/blob/096cc583f3d89f604063074b41dea5332bd6683d/screenshots/5500-truck-first.jpg) |
+| The red finger buttons and roller share the grip used on the other trucks | [Mounted](https://github.com/LysergikProductions/ReachLab/blob/096cc583f3d89f604063074b41dea5332bd6683d/screenshots/5500-grip.jpg) and [isolated](https://github.com/LysergikProductions/ReachLab/blob/096cc583f3d89f604063074b41dea5332bd6683d/screenshots/5500-switches.jpg) |
 
 These runs exercise the simulator. They do not verify the dimensions of a factory-installed handle or test a physical USB controller.
 

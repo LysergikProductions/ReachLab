@@ -1,8 +1,9 @@
+import { wireCabProfiles } from './cabProfiles.js'
 import { bayLocal, bayWorld, bayYaw, cabinetCentre, bankLength, bankDepth } from './bayLayout.js'
 import { fragmentMesh } from './crackArt.js'
 import { setDetail, panDetail, aimDetail, drawDetail, surfaceFinish, updateFinish } from './walkaround.js'
 import { floorHeight } from './dockSurface.js'
-import { CabTurn, forwardPitch, rearEye, rearPitch, pickerTipPitch } from './cabTurn.js'
+import { CabTurn, forwardPitch, rearEye, rearPitch, pickerTipPitch, pickerTractorEye, pickerTractorPitch } from './cabTurn.js'
 import { mastExtension } from './mast.js'
 import { CabMonitor, homeEye, lean, forkCamera, placeInCab } from './cab.js'
 import { CabSight } from './cabSight.js'
@@ -70,7 +71,7 @@ export class View {
     this.showLoad = false
     this.cabTurn = new CabTurn()
     this.sight = new CabSight()
-    this.wireTurnSettings()
+    this.cabProfiles = wireCabProfiles(this)
     this.wireFov()
     this.wireCabOption('autoSight', () => {
       this.sight.reset()
@@ -79,11 +80,6 @@ export class View {
     this.wireCabOption('followForkTilt')
     this.wireCabOption('showForkZero')
     this.wireForkMonitor()
-    this.wireCabOption('autoLook', on => {
-      const cab = this.mode === 'Cab' ? this : this.cabPose
-      const facing = cab && Math.cos(cab.look) < 0 ? -1 : 1
-      this.cabTurn.reset(on ? this.current?.speed : 0, on ? facing : 1, this.current)
-    })
     this.low = low
     this.reset()
     this.resize()
@@ -179,19 +175,14 @@ export class View {
       for (const box of controls) box.checked = enabled
       this.dirty = true
     }
-    let enabled = initial, explicit = false
+    let enabled = initial
     try {
       const stored = localStorage.getItem(key)
-      if (stored !== null) { explicit = true; enabled = stored === 'true' }
+      if (stored !== null) enabled = stored === 'true'
     } catch {}
     apply(enabled)
-    if (name === 'autoLook') this.travelPreference = picker => explicit ? this.autoLook : !!picker
-    if (name === 'autoLook') this.applyTravelDefault = picker => {
-      if (!explicit && this.autoLook !== !!picker) apply(!!picker)
-    }
     for (const box of controls) {
       box.onchange = () => {
-        explicit = true
         apply(box.checked)
         try {
           localStorage.setItem(key, String(box.checked))
@@ -232,63 +223,25 @@ export class View {
       this.monitor?.preferencesChanged?.()
     })
   }
-  wireTurnSettings() {
-    const fields = ['turnForwardSpeed', 'turnReverseSpeed', 'turnCooldown'].map(id => document.getElementById(id))
-    const apply = () => {
-      this.cabTurn.configure(...fields.map(input => input.valueAsNumber))
-      for (const field of fields) {
-        document.getElementById(field.id + 'Value').textContent =
-          field.valueAsNumber.toFixed(1) + (field.id === 'turnCooldown' ? ' s' : ' km/h')
-      }
+  setCabFov(value) {
+    const picker = this.current?.picker
+    const tips = picker && this.mode === 'Cab' && this.look === 0 && this.tilt === pickerTipPitch(this.cabFov, this.h)
+    const rear = !picker && this.mode === 'Cab' && this.look === Math.PI && this.tilt === rearPitch(this.cabFov)
+    this.cabFov = clamp(Math.round(value), 40, 105)
+    if (this.mode === 'Cab') this.zoom = 1
+    if (rear) this.tilt = rearPitch(this.cabFov)
+    if (tips) this.tilt = pickerTipPitch(this.cabFov, this.h)
+    if (this.cabTurn.motion) {
+      this.cabTurn.motion.zoom = 1
+      const motion = this.cabTurn.motion
+      if (!picker && motion.direction < 0) motion.pitch = rearPitch(this.cabFov)
+      if (picker && motion.direction > 0 && !motion.manual) motion.pitch = pickerTipPitch(this.cabFov, this.h)
     }
-    for (const field of fields) {
-      const key = 'reachlab.' + field.id
-      try {
-        const saved = localStorage.getItem(key)
-        if (saved !== null && +saved >= +field.min && +saved <= +field.max) field.value = saved
-      } catch {}
-      field.oninput = () => {
-        apply()
-        try {
-          localStorage.setItem(key, field.value)
-        } catch {}
-      }
-    }
-    apply()
+    if (this.cabPose) this.cabPose.zoom = 1
+    this.dirty = true
   }
   wireFov() {
     const el = (id) => document.getElementById(id)
-    const storageKey = 'reachlab.cabFov'
-    const change = (value, save = true) => {
-      const picker = this.current?.picker
-      const tips = picker && this.mode === 'Cab' && this.look === 0 && this.tilt === pickerTipPitch(this.cabFov, this.h)
-      const rear = !picker && this.mode === 'Cab' && this.look === Math.PI && this.tilt === rearPitch(this.cabFov)
-      this.cabFov = clamp(Math.round(value), 40, 105)
-      if (this.mode === 'Cab') this.zoom = 1
-      if (rear) this.tilt = rearPitch(this.cabFov)
-      if (tips) this.tilt = pickerTipPitch(this.cabFov, this.h)
-      if (this.cabTurn.motion) {
-        this.cabTurn.motion.zoom = 1
-        const motion = this.cabTurn.motion
-        if (!picker && motion.direction < 0) motion.pitch = rearPitch(this.cabFov)
-        if (picker && motion.direction > 0 && !motion.manual) motion.pitch = pickerTipPitch(this.cabFov, this.h)
-      }
-      if (this.cabPose) this.cabPose.zoom = 1
-      for (const id of ['cabFov', 'fovQuick']) el(id).value = this.cabFov
-      for (const id of ['fovValue', 'fovQuickValue']) el(id).textContent = this.cabFov + '°'
-      this.dirty = true
-      if (save)
-        try {
-          localStorage.setItem(storageKey, String(this.cabFov))
-        } catch {}
-    }
-    let stored = 77
-    try {
-      stored = Number(localStorage.getItem(storageKey)) || 77
-    } catch {}
-    change(stored, false)
-    for (const id of ['cabFov', 'fovQuick']) el(id).oninput = (e) => change(+e.target.value)
-    for (const b of document.querySelectorAll('.resetFov')) b.onclick = () => change(77)
     this.showFov = (open) => {
       el('fovPanel').hidden = !open
       if (open && !this.current?.picker) this.sight.status(this)
@@ -322,6 +275,8 @@ export class View {
   showEye() {
     const note = document.getElementById('headPosition'),
       d = this.eye.clone().sub(homeEye())
+    // Report the lean in the same axes as the operator's travel controls.
+    if (this.current?.picker) { d.x = -d.x; d.z = -d.z }
     const mm = (n) => Math.round(Math.abs(n) * 1000)
     note.textContent =
       'Eye ' +
@@ -339,19 +294,38 @@ export class View {
     this.timeout = setTimeout(() => (note.hidden = true), 1350)
     this.dirty = true
   }
+  resetPickerEye() {
+    this.eye = pickerTractorEye()
+    this.look = Math.PI
+    this.tilt = pickerTractorPitch
+    this.zoom = 1
+    this.cabTurn.reset(0, -1)
+  }
+  pickerGlance(action) {
+    // Leave the travel lean for the centred detail views. Keep a lean
+    // that the operator has set manually.
+    if (this.eye.equals(pickerTractorEye())) this.eye = homeEye()
+    if (action === 'console') this.cabTurn.reset(0, -1)
+    else this.cabTurn.glance(this.current)
+    this.look = action === 'console' ? Math.PI : action === 'rack' ? Math.PI / 2 : -Math.PI / 2
+    this.tilt = action === 'console' ? -.66 : -.32
+    this.dirty = true
+  }
   resetEye() {
     this.cabTurn.cancel()
     const above = this.sight.weight > 0
     this.sight.reset()
-    if (this.autoSight) {
-      if (!above || Math.cos(this.look) < 0) {
-        this.look = 0
-        this.tilt = forwardPitch
-      } else this.look = Math.atan2(Math.sin(this.look), Math.cos(this.look))
-      this.cabTurn.reset()
+    if (this.current?.picker) this.resetPickerEye()
+    else {
+      this.eye = homeEye()
+      if (this.autoSight) {
+        if (!above || Math.cos(this.look) < 0) {
+          this.look = 0
+          this.tilt = forwardPitch
+        } else this.look = Math.atan2(Math.sin(this.look), Math.cos(this.look))
+        this.cabTurn.reset()
+      }
     }
-    this.eye = homeEye()
-    if(this.current?.picker){this.look=Math.PI;this.tilt=-.66;this.cabTurn.reset(0,-1)}
     if (this.autoSight) {
       this.dirty = true
       document.getElementById('headPosition').hidden = true
@@ -362,17 +336,14 @@ export class View {
     document.getElementById('headPosition').hidden = true
     this.az = this.mode === 'Overhead' ? 0 : 0.95
     this.elv = this.mode === 'Overhead' ? 1.566 : 0.226
-    const rear = this.mode === 'Cab' && this.autoLook && this.cabTurn.direction < 0
-    this.eye = rear ? rearEye() : homeEye()
-    this.look = rear ? Math.PI : 0
-    this.tilt = rear ? rearPitch(this.cabFov) : this.mode === 'Cab' ? forwardPitch : -0.055
-    if(this.mode==='Cab' && this.current?.picker){
-      this.look=Math.PI;this.tilt=-.66;this.eye=homeEye()
-      // The stationary console view can lift to the aisle for the first W
-      // or turn round to the fork tips for the first S.
-      this.cabTurn.reset(0,0)
+    if (this.mode === 'Cab' && this.current?.picker) this.resetPickerEye()
+    else {
+      const rear = this.mode === 'Cab' && this.autoLook && this.cabTurn.direction < 0
+      this.eye = rear ? rearEye() : homeEye()
+      this.look = rear ? Math.PI : 0
+      this.tilt = rear ? rearPitch(this.cabFov) : this.mode === 'Cab' ? forwardPitch : -0.055
+      this.zoom = 1
     }
-    this.zoom = 1
     if (this.mode === 'Orbit') this.batteryBayOrbit(this.current)
     if (this.mode === 'Blades') {
       const side = endLiftView(this.current)
@@ -427,6 +398,7 @@ export class View {
         this.cabTurn.reset(this.current.speed, Math.abs(Math.cos(this.look)) < .34 ? 0 : Math.sign(Math.cos(this.look)), this.current)
       this.cabPose = null
     }
+    if (n === 'Cab' && picker) this.cabTurn.throughGate(this)
   }
   resize() {
     this.dirty = true

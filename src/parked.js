@@ -388,9 +388,10 @@ class Standby {
     this.paint(s.dock)
     this.grip(s)
     releaseBatch(this.load)
+    this.cases=null
     this.load.visible=!!s.load
     if(s.load){
-      cargo(this.load,{...s.load,x:0,y:0,z:0,yaw:0},true)
+      this.cases=cargo(this.load,{...s.load,x:0,y:0,z:0,yaw:0},true).cases
       batch(this.load)
       if(s.load.kind==='ibc') updateTankArt(this.load,s.load)
       this.load.position.copy(pocketBase(s.flex))
@@ -413,6 +414,7 @@ class Standby {
     this.forkRevision=unit.body?.forkRevision
     if(changed)this.setLoad(s)
     else if(bent)this.bend(s.flex)
+    this.cases?.update(s.load.cases)
     this.tag(unit.id,s,!changed)
     this.leads.update(s)
     // A bump can move a parked truck without changing its Sim, cargo or
@@ -498,7 +500,7 @@ export class ParkedArt {
         truck.update(closest.sim,closest.sim,true)
         truck.inspection.visible=false
         truck.load.visible=!!closest.sim.load
-      }
+      }else if(closest)truck.cases?.update(closest.sim.load?.cases)
     }else{
       // View.draw already chose pshadow, load and inspection visibility.
       truck.g.visible=truck.shadow.visible=true

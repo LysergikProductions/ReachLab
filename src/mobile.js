@@ -32,7 +32,7 @@ export function mountTouch() {
       <h3>Touch controls</h3>
       <p>Use your left thumb to steer and your right to drive. Hold a travel button to move. Release to coast, or hold Brake to stop. Tap the angle to centre the wheels. Fine toggles slow travel, steering and lift.</p>
       <p>Drag the scene to look around. Pinch to zoom. Drag two fingers together to lean in the cab. Use the camera button for views and the truck number for Setup. Tap the speed or lift reading for instruments.</p>
-      <p class="pickerHelp">Tap Rack to face the shelf. Hold Raise until the prompt asks for the gates. Stop, open the gates, tap Pick and close them. Truck travels power unit first. Forks takes you to the next bay.</p>
+      <p class="pickerHelp">Tap Wire in Order run to follow the aisle. Tap again for manual steering. Hold Raise until the prompt asks for the gates. Stop and open the gates to face the shelf. Tap Pick once per carton, twice per stop, then close the gates. Truck travels power unit first. Forks takes you to the next bay.</p>
       <p class="pickerHelp">If a light pallet slides away, hold the pedal with your left thumb and drive Forks with your right. Lift your thumb to grip the runner. To leave a pallet behind, set it down and hold the pedal while driving Truck until the runner clears.</p>
       <p class="tiltHelp">Forks drives towards the load. Truck moves the power unit first. Hold Shift or Tilt on the tool strip to position your forks. The 7500 also has Reach. Use Menu for levelling or drum controls.</p>
       <p>Stop and choose Menu → Exit cab to walk. Drag to look, hold Move or Back to walk, and use the side arrows to sidestep. Tap Board truck at a cab step. The keyboard guide follows below.</p>
@@ -98,7 +98,7 @@ const cues = [
   [/^S\s*·\s*Forks first/, 'Forks'], [/^W\s*·\s*Truck first/, 'Truck'],
   [/^↑\s+Raise/, 'Raise'], [/^↓\s+Lower/, 'Lower'], [/^Lift or L\s*·\s*/, 'Lift or '],
   [/^Tab\s*·\s*Step off/, 'Menu → Exit cab'], [/^[QEX]\s*·\s*/, ''],
-  [/Raise gates/, 'Open gates'], [/Collect .+/, 'Tap Pick'],
+  [/Raise gates/, 'Open gates'], [/Collect .*×2/, 'Tap Pick twice'], [/Collect .+/, 'Tap Pick'],
   [/W to withdraw/, 'Hold Truck to withdraw'], [/F to centre/, 'Tap Centre'],
   [/Release Space to lower/, 'Release Brake to lower'], [/Hold Space/, 'Hold Brake'],
   [/↓ to lower/, 'Hold Lower'], [/F8 to recover/, 'Menu / Recover'],
@@ -300,9 +300,15 @@ export function wireTouch({view, inspector, gauges, state, blocked, release, ped
       const run=s.cfg.spawn==='order'
       text('touchOrderInfo',run?el('pickCount').textContent+'   '+el('pickSKU').textContent:s.palletGripped?'Gripping pallet':s.releaseActive?'Released':s.tethered?'Tether on':'Tether off')
       text('touchCue',touchCue(el('pickCue').textContent))
+      el('touchGates').hidden=el('gateState').hidden
+      text('touchGates',el('gateState').textContent)
       text('touchGate',s.gateOpen?'Close gates':'Open gates')
       el('touchPick').hidden=!run
       el('touchPick').disabled=document.querySelector('[data-picker=collect]').disabled
+      const g=s.guidance
+      text('touchWire',g.mode==='off'?'Wire':g.mode==='search'?'Seek':g.mode==='acquiring'?'Align':
+        g.mode==='lost'?'Lost':g.slow||g.end?'Slow':'Locked')
+      pressed('touchWire',g.mode!=='off')
       pressed('touchRelease',s.releaseHeld)
     }
     else text('touchCue','')

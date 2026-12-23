@@ -2,6 +2,7 @@ import { hornField } from './horn.js'
 import { Vector3 } from 'three'
 import bank from '../audio/bank.js'
 import { driveIndex } from './wheels.js'
+import { stoppedSpeed } from './coast.js'
 import { clamp, def, hoistRate, truck, payloadKg, travelSign } from './spec.js'
 import { $, ico, toast } from './hud.js'
 
@@ -83,6 +84,31 @@ function material(c, id) {
     a[i] = ((word << 16) >> 16) / 32768
   }
   return b
+}
+
+// 5500 maintenance manual 1301126/001B, 3-8. Tone 4 is steady, Tone 5
+// sweeps up repeatedly. Use the three descending notes for a traction
+// shutdown as an estimate for wire loss. Pitch and duration are inferred.
+// Render the sweep on the audio clock so dropped frames cannot skip notes.
+function guidanceBuffer(c, kind) {
+  const rate = 24000
+  const manual = kind === 'manual', lost = kind === 'lost'
+  const duration = manual ? .1 : lost ? .48 : .56
+  const buffer = c.createBuffer(1, Math.round(rate * duration), rate)
+  const a = buffer.getChannelData(0)
+  const notes = lost ? [1840, 1440, 1080] : [manual ? 1560 : 1230]
+  const end = manual ? .1 : lost ? .125 : .48
+  for (const [n,hz] of notes.entries()) {
+    const offset = n * .16 * rate
+    for (let i = 0; i < Math.round(end * rate); ++i) {
+      const t = i / rate
+      // The manual loop contains exactly 156 cycles, including harmonics.
+      const phase = 2 * Math.PI * t * (hz + (manual || lost ? 0 : 390 * t / end))
+      const env = manual ? 1 : Math.min(1, t / .005, (end - t) / .009)
+      a[offset + i] = env * (.84 * Math.sin(phase) + .105 * Math.sin(2 * phase) + .05 * Math.sin(3 * phase))
+    }
+  }
+  return buffer
 }
 
 // A short, irregular burst as the section parts, followed by the staggered
@@ -275,6 +301,8 @@ export class MachineAudio {
   level(volume, room, cues = 1, mix = {}) {
     const t = this.c.currentTime
     this.cueLevel = volume > 0 ? cues : 0
+    this.wireEnabled = volume > 0 && mix.wireSound !== false
+    if (!this.wireEnabled) this.stopGuidance()
     for (const [group, channel] of Object.entries(this.channels))
       move(channel.gain, mix[group] ?? 1, t, 0.015)
     move(this.out.gain, Math.pow(volume, 1.25) * 0.96, t, 0.01)
@@ -420,6 +448,44 @@ export class MachineAudio {
     envelope.gain.setValueAtTime(0.049, t + 0.079)
     envelope.gain.exponentialRampToValueAtTime(0.00001, t + 0.12)
     note.stop(t + 0.13)
+  }
+  stopGuidance() {
+    if (!this.wireVoice) return
+    const t = this.c.currentTime
+    move(this.wireVoice.amp, 0, t, .004)
+    this.wireVoice.source.stop(t + .025)
+    this.wireVoice = null
+  }
+  guidanceSound(s, prev) {
+    const g = s.picker && !s.powerLoss && !s.pack?.depleted && !s.tip && s.guidance
+    // Starting a run parked over a wire should be quiet. After moving
+    // across it, sustain the manual tone at rest until pedal or signal loss.
+    if (g?.mode !== 'off' || !g.detected || s.deadmanTime) this.manualWire = null
+    else if (s.groundSpeed > stoppedSpeed) this.manualWire = s
+    let kind
+    if (g && this.wireEnabled) {
+      if (g.mode === 'search' || g.mode === 'acquiring') kind = 'seek'
+      else if (g.mode === 'lost') kind = 'lost'
+      else if (this.manualWire === s) kind = 'manual'
+    }
+    if (this.wireVoice?.s === s && this.wireVoice.kind === kind) return
+    this.stopGuidance()
+    // The fault is one short burst. Entering another machine, resuming
+    // or unmuting while the fault is already present must not replay it.
+    if (!kind || (kind === 'lost' && (!prev || prev.wireMode === 'lost'))) return
+    const c = this.c
+    this.wireBuffers ??= {}
+    const source = c.createBufferSource()
+    source.buffer = this.wireBuffers[kind] ??= guidanceBuffer(c, kind)
+    source.loop = kind !== 'lost'
+    const bus = gain(c, 0, this.bus)
+    source.connect(bus)
+    move(bus.gain, kind === 'manual' ? .042 : .073, c.currentTime, .004)
+    this.wireVoice = { s, kind, source, amp: bus.gain }
+    source.onended = () => {
+      if (this.wireVoice?.source === source) this.wireVoice = null
+    }
+    source.start()
   }
   // Short heel and sole impulses share the existing warehouse reflections
   // and road fader. Distance drives cadence, so pushing a wall is silent.
@@ -600,6 +666,7 @@ export class MachineAudio {
     if (!backing) this.beepStart = null
     else if (this.beepStart == null) this.beepStart = s.clock
     this.layer('alarm', 1025, backing && (s.clock - this.beepStart) % 0.94 < 0.34 ? 0.104 : 0, 0.009)
+    this.guidanceSound(s, prev)
     if (prev) {
       if(s.picker){
         // Short, spatially split end stops. Use actual gate position,
@@ -650,6 +717,7 @@ export class MachineAudio {
     this.last = {
       s,
       locked,
+      wireMode: s.guidance?.mode,
       gate:s.gateFraction,runnerGrip:s.palletGripped,tether:s.tethered,cases:s.load?.cases?.length||0,
       brakeHits: w.brakeHits,
       mastHits: s.mastHits,
@@ -679,7 +747,7 @@ export function wireAudio(allowed, view) {
     hornVolume: 'hornValue',
   }
   const prefs = 'reachlab.mix.v1'
-  const flags = ['alarm', 'room']
+  const flags = ['alarm', 'room', 'wireSound']
   function mix() {
     if (engine)
       engine.level(
@@ -692,6 +760,7 @@ export function wireAudio(allowed, view) {
           hiss: +$('hissVolume').value / 100,
           road: +$('roadVolume').value / 100,
           horn: +$('hornVolume').value / 100,
+          wireSound: $('wireSound').checked,
         },
       )
   }
@@ -828,6 +897,8 @@ export function wireAudio(allowed, view) {
           active = true
         }
         if(walker) {
+          engine.stopGuidance()
+          engine.manualWire = null
           engine.fragmentSounds(s, view.cam)
           const step=Math.floor(walker.phase/Math.PI)
           if (step>0 && step!==engine.footstep && walker.speed>.3)

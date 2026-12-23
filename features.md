@@ -1,6 +1,6 @@
 # ReachLab feature guide
 
-[Start driving](readme.md) · [Technical reference](REFERENCE.md) · [Vehicle screenshots from 2.6](screenshots/)
+[Start driving](readme.md) · [Technical reference](REFERENCE.md) · [Warehouse and instrument screenshots](screenshots/)
 
 ## Touch controls
 
@@ -12,7 +12,7 @@ The truck number opens Setup. Tap the speed or lift height to see stability, wei
 | Centre and stop | Tap the steering angle to centre the wheels. Hold **Brake** until stopped. Press travel again to move. |
 | Lift | Hold **Raise** or **Lower**. Tap **Fine** for smaller movements. |
 | Reach truck and Dockstocker | Hold **Shift L**, **Shift R** or a **Tilt** control. The 7500 adds **Reach +** and **Reach −**. Find **Level forks** and compatible clamp actions under **Menu**. |
-| Order picker | **Rack** faces the shelf. **Console** faces the controls. Use the gate and pick buttons at the requested height. Keep **Hold pedal** down with one finger while using **Forks** to enter a light pallet or **Truck** to withdraw. Releasing the pedal lets the grippers close. |
+| Order picker | **Wire** switches automatic steering on and off. **Rack** faces the shelf. **Console** faces the controls. Use the gate and pick buttons at the requested height. Keep **Hold pedal** down with one finger while using **Forks** to enter a light pallet or **Truck** to withdraw. Releasing the pedal lets the grippers close. |
 | Camera | Drag with one finger to look, pinch to zoom and slide two fingers together to lean in the cab. The camera icon opens views, reset, field of view and automatic turning. |
 | Move between trucks | Stop, lower the platform and choose **Menu → Exit cab**. Use **Move**, **Back** and the side arrows. **Jog** toggles running. Tap **Board** at a cab step. |
 | Charging | Hold **Truck** to enter the bay. Hold **Brake** to stop and choose **Menu → Exit cab**. After boarding, use **Forks** to pull clear. |
@@ -22,20 +22,32 @@ Turning the phone, pausing or leaving the app releases held controls. Changing o
 
 ## Operate the 5500
 
-**Order run** selects the 5500, fixed bar forks and a six-line order. The blue and orange rack holds six labelled cartons on separate pallets. Each pick changes the contents of two pallets. A new run restores the original stock. Leaving the cab preserves your progress.
+**Order run** selects the 5500 and six stops in aisle A. Four cartons sit on each source pallet. Take two per stop, one at a time. The extras can replace dropped cartons. A new run restores stock. Leaving the cab preserves progress.
 
-| Pick | Bin | Case | Added | Gross mass |
+| Stop | Bin | Carton | Mass to pick | Gross after both picks |
 | ---: | --- | --- | ---: | ---: |
-| 1 | A01 · 02 | Cobalt | 14 kg | 43 kg |
-| 2 | A01 · 03 | Ochre | 12 kg | 55 kg |
-| 3 | A02 · 03 | Juniper | 18 kg | 73 kg |
-| 4 | A02 · 04 | Copper | 10 kg | 83 kg |
-| 5 | A03 · 05 | Slate | 16 kg | 99 kg |
-| 6 | A03 · 02 | Saffron | 8 kg | 107 kg |
+| 1 | A01 · 02 | Cobalt | 2 × 14 kg | 57 kg |
+| 2 | A01 · 03 | Ochre | 2 × 12 kg | 81 kg |
+| 3 | A02 · 03 | Juniper | 2 × 18 kg | 117 kg |
+| 4 | A02 · 04 | Copper | 2 × 10 kg | 137 kg |
+| 5 | A03 · 05 | Slate | 2 × 16 kg | 169 kg |
+| 6 | A03 · 02 | Saffron | 2 × 8 kg | 185 kg |
+
+**K** or **Wire** switches between automatic and manual steering. Start in Order run to try a centred approach. For other starts, find the [paired grooves](screenshots/wire-grooves.jpg). Approach nearly parallel from the centre of the aisle with space for alignment before the yellow rack protectors. There are 30 straight passes through aisles A–O. The short return cuts at the ends are outside the guided section.
+
+| Console | What to do in ReachLab |
+| --- | --- |
+| Two green triangles flashing | Steer near a groove. The search speed is limited to 1.6 km/h. |
+| Triangles and three yellow bars flashing | Allow both sensors to align. Continue slowly if off centre. Steering is now automatic. |
+| [Five steady lights](screenshots/tech-wire-context.jpg) | The rising tone stops. Control travel and lifting as usual. The guidance controller handles the steering. |
+| End slow | Slowdown markers near the end of the wire reduce outbound speed. |
+| Lost wire | The truck brakes. Release travel, switch back to manual and realign. |
+
+The cab turns towards the nearest shelf when you open the gates while stopped parallel to a rack. You can look around manually. The amber indicator clears when the gates finish closing. The pickup window extends 72 cm either way along the shelf and 49 cm above or below the target height. Existing cartons never move to make room for a new pick. Sudden stops and tilt can shift a box or send it over the edge. Order progress follows the cartons still on the pallet.
 
 Press **Right Arrow** to face the rack and **Left Arrow** to look across the aisle. **Z** brings the controls into view. Use **End** to turn between the mast and fork ends. The cab camera, steering wheel, grip, display, gates, simulated operator mass and overhead guard rise with the deck. The console reads deck height. The Lift meter reads fork height, 114 mm lower.
 
-The prompt measures travel along the aisle and lift relative to the next carton. **W** leads with the power unit. **S** leads with the forks. This mapping stays the same in every view. Release the lift control and stop before opening the gates with **Q**. **E** transfers one carton when the panel turns green. Close the gates to regain travel and lift. **X** toggles the tether when stopped near the floor. ReachLab automatically connects it when boarding. The gates and tether are simplified simulation controls.
+The prompt measures travel along the aisle and lift relative to the next carton. **W** leads with the power unit. **S** leads with the forks. This mapping stays the same in every view. Release the lift control and stop before opening the gates with **Q**. **E** transfers one carton when the panel turns green. Press it again for the second carton. Close the gates to regain travel and lift. **X** toggles the tether when stopped near the floor. ReachLab automatically connects it when boarding. The gates and tether are simplified simulation controls.
 
 The 5500 handle pivots from the right side of the moulded pocket. The thumb rests in a shallow cup that rocks with the lift input. Push it towards the mast for forward travel, or pull it towards the platform for reverse. Use **↑ / ↓** to move the thumb lever. Open **6 → Handle → Isolate** to see the two red finger buttons move with **E** and **Q**.
 
@@ -43,7 +55,7 @@ Open **6 → Display** and steer. The five lights below deck height track the dr
 
 In **6 → Beacon**, the amber lens flashes twice per cycle on the fixed cover even while you are stopped. Raise the cab to see how the guard stays with the power unit. Pausing freezes the flash cycle. Stepping off or losing power turns it off.
 
-**Cab → FOV → Turn with travel direction** starts on for the 5500 unless you saved another preference. As the truck picks up speed forks first, the view turns and tilts down to include both bare tips near the bottom of the frame. The pallet and cartons can block the sightline. Use **End** for a closer look at the load or **Z** for the controls. Automatic turns use ground travel, so the cab waits for the truck to change direction when you brake by reversing the drive.
+The 5500 starts with an 85° lens, a 90 mm shift to the right and turn speeds of 0.3 km/h towards the tractor and 1.5 km/h towards the forks. Each truck remembers its own settings. **Cab → FOV → Turn with travel direction** starts on for the 5500 unless you saved another preference. As the truck picks up speed forks first, the view turns and tilts down to include both bare tips near the bottom of the frame. The pallet and cartons can block the sightline. Use **End** for a closer look at the load or **Z** for the controls. Automatic turns use ground travel, so the cab waits for the truck to change direction when you brake by reversing the drive.
 
 ### Gripping and releasing a pallet
 
@@ -195,13 +207,13 @@ Press **O** to open Setup. The scene sets the initial position, load and task. R
 | Charging | Enter Bay 05 power unit first, step off and check charging progress in F2. |
 | Turn test | Run the same steering and braking sequence with different lift heights or load centres. |
 
-![Reach truck operator view looking between the racks with the mast, steering dial, fork preview and live load readings](screenshots/reach-cab.jpg)
+![The 5500 starting on the guide wire](screenshots/wire-cab.jpg)
 
 ## Compare the operator stations
 
 | ReachWorks 7500-R45TT | ReachWorks 4250-C40TT |
 | --- | --- |
-| [![7500 console, steering disc, joystick, pedal and rear entry](screenshots/reach-controls.jpg)](screenshots/reach-controls.jpg) | [![4250 operator station with crank, joystick and footwell](screenshots/dockstocker-controls.jpg)](screenshots/dockstocker-controls.jpg) |
+| [![7500 cab and fork monitor](screenshots/switch-7500.jpg)](screenshots/switch-7500.jpg) | [![4250 cab and fork monitor](screenshots/switch-4250.jpg)](screenshots/switch-4250.jpg) |
 | Single reach with a 7.645 m lift and 0.577 m reach | Counterbalanced truck with a 4.775 m lift and a tilting mast |
 | The steering disc turns three revolutions from centre to either lock. It can keep spinning at the stop. | The crank stops at either limit. Continued input adds no rotation. Reversing moves the steering immediately. |
 | E and Q operate the reach mechanism. | E and Q depress the two red switches on the shared handle. The carriage stays in place. |
@@ -212,7 +224,7 @@ Press **O** to open Setup. The scene sets the initial position, load and task. R
 
 **Try a tight turn.** Watch **Ground** at the far left of the driving panel. With travel limits enabled, the 4250 changes the cap to 8 km/h from 11° and 5 km/h from 37.5°, in either direction. Each change takes 1.5 simulated seconds. These are adjustable estimates in **Setup → Steering speed limits**. The height limit can reduce speed further.
 
-![4250 steering motor, sprocket, chain and rear tyres in inspection mode](screenshots/dockstocker-steering.jpg)
+![7500 steering assembly in motion in inspection mode](screenshots/tech-steering.jpg)
 
 ## See the working edge
 
@@ -229,7 +241,7 @@ Press **O** to open Setup. The scene sets the initial position, load and task. R
 
 With **Follow pallet edge or fork tips** enabled, the cab view eases back as the fork undersides pass eye level. It makes smaller corrections as the carriage slows. Move the view manually to take over. **Home** or a new lift command that moves the carriage resumes tracking above eye level.
 
-![7500 integrated display with a live fork camera, lift height, load, battery, linear speed gauge and tilt](screenshots/reach-display.jpg)
+![4250 cab, second display and open salt trailer](screenshots/tech-trailer.jpg)
 
 The white triangle fills left to right as ground speed approaches the truck’s unrestricted top speed. Half speed fills half the width. The camera shares this screen by default.
 

@@ -6,10 +6,12 @@ import { createCompactor } from './compactorArt.js'
 import { DockPlates, dockTiles } from './dockPlates.js'
 import { floorTerrain } from './dockSurface.js'
 import { drawFreight, updateStockTank, tankMesh } from './freightArt.js'
+import { CaseArt } from './caseArt.js'
 export { updateTankArt } from './freightArt.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { pi, group, box, cyl, texture, decal, radial, batch, releaseBatch, rng } from './art.js'
 import { floorTexture, steelwork, racking } from './warehouseArt.js'
+import { wireInlays } from './guideArt.js'
 import { ground, drain, warehouse } from './spec.js'
 const gray=0x82909a
 const { west, east, north, south }=warehouse
@@ -113,6 +115,7 @@ export class Depot {
       new T.MeshStandardMaterial({ map: floorTexture(low), roughness: 0.88, metalness: 0.04 }),
     )
     this.floor.receiveShadow = true
+    this.floor.add(wireInlays())
     scene.add(this.floor)
     this.docks = new DockPlates(scene)
     this.pushFrame=pushFrame(scene)
@@ -131,6 +134,7 @@ export class Depot {
     // forks at startup. The truck draws its own detailed copy while attached.
     const groups = new Map()
     this.items = []
+    this.caseDecks = []
     this.transfer = new T.Matrix4()
     // Keep each trailer manifest in its own cullable batch. Moving a
     // pallet off the truck or a shelf expands that batch's live bounds.
@@ -164,23 +168,11 @@ export class Depot {
         parts: [],
       }
       this.items.push(item)
+      if (node.cases) this.caseDecks.push(item)
       section.items.push(item)
       groups.set(node, item)
     }
     for (const b of s.stock) add(b.p, b)
-    // Pre-batch the empty rack decks and each successive order state
-    // only once. A transfer should never rebuild the other 925 pallets.
-    if(s.cfg.spawn==='order' && s.load?.cases?.length===0){
-      const order=s.stock.filter(b=>b.p.source!=null).sort((a,b)=>a.p.source-b.p.source)
-      let mass=29
-      const cases=[]
-      for(const b of order){
-        add({...b.p,mass:29,picked:true,height:.15},null)
-        cases.push(b.p.source)
-        mass+=b.p.mass-29
-        add({...s.load,mass,cases:cases.slice(),height:.45},null)
-      }
-    }
     if (s.load) add(s.load, null)
     this.sections=Array.from(sections.values())
     for(const {root} of this.sections) batch(root, true, (m, batch, i) => {
@@ -252,7 +244,9 @@ export class Depot {
     const unbound = new Set(s.stock)
     const spare = []
     const matches = (item, p) =>
-      item.id === p.id && item.uid === p.uid && item.kind === p.kind && item.mass === p.mass
+      item.id === p.id && item.uid === p.uid && item.kind === p.kind &&
+      // Order decks retain their timber and ID across changes of mass.
+      (item.node.cases ? !!p.cases : !p.cases && item.mass === p.mass)
     for (const item of this.items) {
       if (unbound.delete(item.b)) {
         if (!matches(item, item.b.p)) return false
@@ -293,6 +287,11 @@ export class Depot {
       else this.sim = s
       this.rev = s.revision
     }
+    // Sliding a carton need not move its pallet, wake any other stock,
+    // or change inventory. Read just the case decks on every drawn frame.
+    for (const item of this.caseDecks) item.node.cases.update(item.b?.p.cases)
+    if (s.spills?.length && !this.spills) this.spills = new CaseArt(this.scene)
+    this.spills?.update(s.spills)
     if (changed || this.motion !== s.motion || this.hidden !== hidden) {
       this.motion = s.motion
       this.hidden = hidden

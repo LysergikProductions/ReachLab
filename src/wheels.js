@@ -81,10 +81,11 @@ const springCutIn = 0.8 / 3.6
 const plugForce = 6300
 const plugPower = 15000
 export function setDriveBrake(s, w, u) {
-  if (u.brake || s.tip) {
+  const wireStop = s.guidance?.mode === 'lost'
+  if (u.brake || s.tip || wireStop) {
     if (
       s.powerLoss ||
-      s.cfg.deadman === 'immediate' ||
+      (s.cfg.deadman === 'immediate' && (!wireStop || u.brake || s.tip)) ||
       w.brakeMode === 'locked' ||
       Math.abs(w.tread) <= springCutIn
     ) {

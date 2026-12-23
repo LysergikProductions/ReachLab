@@ -52,9 +52,9 @@ with sync_playwright() as pw:
         tick(.39)
     tick(0)
     tick()
-    assert '5500' in txt('modelTitle') and txt('pickCount')=='0 / 6'
+    assert '5500' in txt('modelTitle') and txt('pickCount')=='0 / 12'
     assert txt('pickLock')=='Gripping'
-    assert '2.9.7' in page.title()
+    assert '2.9.8' in page.title()
     capture('cab')
     press('6')
     click('[data-detail="6"]')

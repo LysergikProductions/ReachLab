@@ -1,7 +1,7 @@
 // Cargo is batched as direct children of one pallet node. Labels share a
 // digit atlas. The tank's local fill plane is carried by its instance colour.
 // These material subclasses survive batch() cloning on the truck and in stock.
-import { orderLines } from './picker.js'
+import { CaseArt } from './caseArt.js'
 import { runnerWidth } from './palletDims.js'
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
@@ -396,41 +396,15 @@ export function drawFreight(g, p, hero, detail, barcode) {
   else if (hero || detail)
     for (let i = 0; i < 8; i++) box(g, i % 2 ? oak : 0xd1a467, 0, 0.1385, (i - 3.5) * 0.153, 1, 0.023, 0.129)
   else box(g, oak, 0, 0.1385, 0, 1, 0.023, 1.2)
-  if(p.cases||p.source!=null){
-    const indices=p.cases??(p.picked?[]:[p.source])
-    for(const i of indices){
-      const line=orderLines[i],x=p.cases?line.slotX:0,z=p.cases?line.slotZ:.391
-      const w=.444,d=.360
-      box(g,0xb27d48,x,.3,z,w,.299,d)
-      box(g,0xd6a266,x,.449,z,w-.003,.004,d-.002)
-      box(g,line.colour,x,.300,z,w+.001,.085,d+.001)
-      box(g,0xe9c78a,x,.452,z,.039,.002,d)
-      box(g,0xe9c78a,x,.419,z+d/2,.039,.064,.001)
-      box(g,0xe9c78a,x,.419,z-d/2,.039,.064,.001)
-      const tag=caseLabel(i)
-      decal(g,tag,x,.304,z+.181,.321,.123)
-      decal(g,tag,x,.304,z-.181,.321,.123,pi)
-      decal(g,tag,x,.454,z,.29,.111,0,-pi/2)
-    }
+  // The pallet timber is batched. The cartons can slide, transfer or
+  // fall independently without any change to that timber.
+  if (p.cases || p.source != null) {
+    g.cases = new CaseArt(g)
+    g.cases.update(p.cases)
     return
   }
   if (ibc) tote(g, p, hero, barcode)
   else if (p.kind === 'drums') drums(g, p, hero, barcode)
   else if (p.kind === 'crate') crate(g, p, hero, barcode)
   else cartons(g, p, hero, detail, barcode)
-}
-
-const caseLabels=[]
-function caseLabel(i){
-  const line=orderLines[i]
-  return caseLabels[i]??=new T.MeshStandardMaterial({map:texture(512,196,(c)=>{
-    c.fillStyle='#fbf7e9';c.fillRect(0,0,512,196)
-    c.fillStyle='#'+line.colour.toString(16).padStart(6,'0')
-    c.fillRect(0,0,18,196)
-    c.fillStyle='#172733';c.font='900 65px Arial'
-    c.fillText(line.bin,36,73)
-    c.font='bold 39px Arial';c.fillText(line.sku.toUpperCase(),37,122)
-    c.font='bold 35px Arial';c.fillText(line.kg+' kg',379,69)
-    for(let j=0;j<92;j++)c.fillRect(39+j*4.7,139,1+(j*7+i*19)%3,37)
-  })})
 }

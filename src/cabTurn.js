@@ -1,6 +1,7 @@
-import { homeEye } from './cab.js'
+import { cabDefaults } from './cabProfiles.js'
+import { homeEye, placeInCab } from './cab.js'
 import { stoppedSpeed } from './coast.js'
-import { DT, DEG } from './spec.js'
+import { DT, DEG, aisleCentres, rackRuns, clamp } from './spec.js'
 
 export const forwardPitch = -0.18
 // A repeatable shoulder position within the manual lean envelope. The
@@ -8,6 +9,16 @@ export const forwardPitch = -0.18
 // field of view. Keep distant objects in sight with a very narrow lens.
 export const rearEye = () => homeEye().set(0.023, 1.68, -0.17)
 export const rearPitch = fov => -DEG * Math.min(fov * 0.5 - 10, 21 - 0.36 * (fov - 77))
+
+// Facing the tractor reverses the chassis X axis. A 90 mm step to the
+// operator's right opens a sight line beside the central lift sheaves.
+// Keep the horizon level and the steering lights in the lower frame.
+export const pickerTractorEye = () => {
+  const eye = homeEye()
+  eye.x -= .09
+  return eye
+}
+export const pickerTractorPitch = -.16
 
 // The operator and fork face rise together. The tip is 1.067 m beyond
 // the heel and the unleaned eye is 148 mm behind it, 1.704 m above.
@@ -20,12 +31,15 @@ export function pickerTipPitch(fov, height = Infinity) {
 }
 
 const ease = t => t * t * (3 - 2 * t)
+const gateStopped = s => s?.picker && s.gateOpen && !s.tip && s.groundSpeed <= stoppedSpeed &&
+  Math.abs(s.omega.y) < .04 && Math.abs(s.act.h) < .015
 
 // The direction latch belongs to the view, never to the truck or forecast.
 // The wheels can turn the other way during a skid or a tight steering turn.
 export class CabTurn {
-  constructor() {
-    this.configure(1.5, 3.0, 0.8)
+  constructor(truck = '7500') {
+    const defaults = cabDefaults(truck)
+    this.configure(defaults.turnForwardSpeed, defaults.turnReverseSpeed, defaults.turnCooldown)
     this.reset()
   }
   configure(forwardKmh, reverseKmh, seconds) {
@@ -39,6 +53,7 @@ export class CabTurn {
   // Signed chassis velocity, in m/s. Zero means keep the current view.
   directionAt(speed, s, fine=false) {
     if (s?.picker) {
+      if (s.guidance?.mode === 'lost') return 0
       // The power unit leads in forward. Keep each threshold reachable
       // with the governed platform raised or the precision modifier held.
       const cap = .8 * Math.min(s.limit ?? Infinity, fine ? .55 : Infinity)
@@ -68,6 +83,26 @@ export class CabTurn {
     // A rack check at rest must allow either travel direction to rearm.
     this.reset(0, Math.abs(s.speed) > stoppedSpeed ? Math.sign(s.speed) : 0)
   }
+  throughGate(view) {
+    const s = view.current
+    if (view.mode !== 'Cab' || !gateStopped(s)) return
+    const heading = -Math.sin(s.yaw())
+    if (Math.abs(heading) < Math.cos(10 * DEG)) return
+    // Measure at the rising operator platform, not the drive wheel. At
+    // the first pick the drive wheel is still outside the rack run.
+    const {x,z} = s.world(placeInCab(homeEye(), s))
+    if (!rackRuns.some(([start,end]) => x >= start && x <= end)) return
+    const aisle = aisleCentres.find(c => Math.abs(z-c) <= 1.755)
+    if (aisle === undefined) return
+    // Look across the nearer gate. Prefer the operator's right on the
+    // centreline. Narrow screens need a little more of the console side
+    // to keep both the raised gate and a case in the frame.
+    const side = (aisle-z) * heading < -.01 ? -1 : 1
+    const span = view.w / view.h * Math.tan(view.cabFov * DEG / 2)
+    const yaw = side * (100 + 11 * clamp((.85 - span) / .43, 0, 1)) * DEG
+    this.glance(s)
+    this.turnTo(view, 0, true, yaw, -.51, homeEye())
+  }
   observe(speed, s, fine=false) {
     // Holding still keeps the last sight line. Ignore chatter near rest.
     // A brief correction during the cooldown must never be queued for
@@ -90,7 +125,7 @@ export class CabTurn {
   flip(view) {
     // From a rack-facing glance the operator normally checks the
     // order pallet next. From the forks, End returns to the console.
-    const facing = this.motion?.direction ?? (Math.cos(view.look) >= (view.current?.picker ? .34 : 0) ? 1 : -1)
+    const facing = this.motion?.direction || (Math.cos(view.look) >= (view.current?.picker ? .34 : 0) ? 1 : -1)
     this.pending = 0
     if (view.autoLook) {
       // End can set up a rear view without ever reaching the reverse
@@ -104,19 +139,26 @@ export class CabTurn {
     if (this.manualGlance && view.autoSight) view.sight?.release()
   }
   begin(view, direction, manual=false) {
-    this.manualGlance = false
     const rear = direction < 0
     const yaw = rear ? Math.PI : 0
+    let target, pitch
+    if (view.current?.picker) {
+      target = rear && !manual ? pickerTractorEye() : homeEye()
+      pitch = manual ? (rear ? -.66 : -1.01) : (rear ? pickerTractorPitch : pickerTipPitch(view.cabFov, view.h))
+    } else {
+      target = rear ? rearEye() : homeEye()
+      pitch = rear ? rearPitch(view.cabFov) : forwardPitch
+    }
+    this.turnTo(view, direction, manual, yaw, pitch, target)
+  }
+  turnTo(view, direction, manual, yaw, pitch, target) {
+    this.manualGlance = false
     // In truck coordinates a positive yaw turns left. For a half-turn
     // go over the left shoulder and come back the same way. From a
     // side glance use the short arc even after several manual rotations.
     const raw = yaw - view.look
     let arc = Math.atan2(Math.sin(raw), Math.cos(raw))
-    if (Math.abs(Math.abs(arc) - Math.PI) < 1e-8) arc = rear ? Math.PI : -Math.PI
-    const target = rear && !view.current?.picker ? rearEye() : homeEye()
-    const pitch = view.current?.picker ?
-      (manual ? (rear ? -.66 : -1.01) : (rear ? -.25 : pickerTipPitch(view.cabFov, view.h))) :
-      rear ? rearPitch(view.cabFov) : forwardPitch
+    if (Math.abs(Math.abs(arc) - Math.PI) < 1e-8) arc = direction < 0 ? Math.PI : -Math.PI
     // End may have lined up the sight before the truck moved.
     if (view.look === yaw && view.tilt === pitch && view.zoom === 1 && view.eye.equals(target)) {
       this.motion = null
@@ -138,6 +180,10 @@ export class CabTurn {
     }
     const m = this.motion
     if (!m) return false
+    if (m.direction === 0 && !gateStopped(view.current)) {
+      this.cancel()
+      return false
+    }
     m.elapsed += Math.max(0, dt)
     if (m.elapsed >= m.duration) {
       view.look = m.yaw

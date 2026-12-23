@@ -108,7 +108,7 @@ const briefs = {
   aisle: 'Start between two racks with the forks pointing down the aisle. Try the cab or overhead view here.',
   drain:
     'Drive straight ahead to cross one side of the sloped drain. Adjust its grade below and compare wheel reactions.',
-  order: 'Collect six cases in aisle A with the 5500. Press Right Arrow to face the rack. Use S for the next bay and W to backtrack. Stop, raise the gates with Q, collect with E, then close the gates with Q.',
+  order: 'Collect two cartons at each of six stops in aisle A. K follows the wire. Stop, press Q to open the gates and face the rack, then E for each carton. Close the gates with Q. Use S for the next bay.',
   trailer: 'Start the 4250 Dockstocker facing your chosen lane at Dock 02. All five trailers start at the height below. With suspension on, their beds move independently.',
   dock: 'Face Dock 02 in your chosen truck. Only the lowered 4250 clears the 3.14 m beam at all five trailers. Press V to watch wheel slip and tyre wetness.',
   turn: 'Automatic 10 s comparison. The model reverses, steers, then brakes. Try a low and a high lift with the same mass. Travel limits start off here. Any driving key takes over.',
@@ -149,7 +149,7 @@ function tipPlan(cfg) {
   $('tipGap').textContent = Math.abs(gap) + ' mm'
   $('tipRelation').textContent = gap > 0 ? 'beyond tips' : gap < 0 ? 'behind tips' : 'level with tips'
 }
-export function setup(onApply, travelPreference) {
+export function setup(onApply, showCabSettings) {
   const dialog = $('config')
   let draft
   // Keep each truck's unsaved settings while switching within Setup.
@@ -421,7 +421,7 @@ export function setup(onApply, travelPreference) {
       b.setAttribute('aria-pressed', String(b.dataset.truck === draft.truck))
     const picker=draft.truck==='5500'
     $('config').classList.toggle('pickerSetup',picker)
-    if(travelPreference)$('autoLook').checked = travelPreference(picker)
+    showCabSettings(draft.truck)
     $('cargoCards').querySelector('[data-kind="drum"]').hidden = picker
     for (const b of $('toolChoice').children) b.hidden = picker && b.dataset.tool !== 'forks'
     for (const id of ['autoSight', 'followForkTilt', 'showForkZero']) $(id).closest('label').hidden = picker

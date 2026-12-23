@@ -1,0 +1,19 @@
+cab ReachWorks 5500-OPC30TT ↑  Raise 0.70 m 0.17 m
+handle ReachWorks 5500-OPC30TT ↑  Raise 0.70 m 0.17 m
+switches ReachWorks 5500-OPC30TT ↑  Raise 0.70 m 0.17 m
+roller ReachWorks 5500-OPC30TT ↑  Raise 0.69 m 0.18 m
+pedal ReachWorks 5500-OPC30TT ↑  Raise 0.68 m 0.20 m
+down ReachWorks 5500-OPC30TT Pedal down  ·  Grippers open 0.20 m
+25 ms after keyup Hold L   ·   Pedal 71%   ·   122 mm gap
+grippers ReachWorks 5500-OPC30TT Tab  ·  Step off 0.09 m
+under-cover ReachWorks 5500-OPC30TT Tab  ·  Step off 0.09 m
+part-way ReachWorks 5500-OPC30TT Opening grippers… 0.09 m
+retracted ReachWorks 5500-OPC30TT Pedal down  ·  Grippers open 0.09 m
+Entry with springs 110 mm runner   ·   34 mm gap   ·   Pushing   ·   0.09 kN
+pushing ReachWorks 5500-OPC30TT Hold L to slide forks in 0.09 m
+Held while moving in 110 mm runner   ·   140 mm gap   ·   Released
+release ReachWorks 5500-OPC30TT Pedal down  ·  Grippers open 0.09 m
+Regripped 110 mm runner   ·   110 mm gap   ·   Gripping
+Drag 110 mm runner   ·   110 mm gap   ·   Gripping   ·   0.09 kN
+drag ReachWorks 5500-OPC30TT Hold L to release 0.09 m
+Browser pedal, handle, empty pallet, push and pull passed

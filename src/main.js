@@ -3,6 +3,7 @@ import { touchDevice } from './touchInput.js'
 import { mountTouch, wireTouch } from './mobile.js'
 import { wireSupport } from './donate.js'
 import {pickerSwitch,collectCase} from './picker.js'
+import {toggleGuidance} from './wireGuidance.js'
 import {pickerPanel} from './pickerPanel.js'
 import {pickerTruck} from './spec.js'
 import {brokenPair} from './flex.js'
@@ -191,10 +192,11 @@ function refreshModel() {
   $('direction').title=sim.picker?'F · power unit first   /   R · forks first   /   N · no longitudinal motion':'F · forks first   /   R · power unit first   /   N · no longitudinal motion'
   $('travelKeys').title=sim.picker?'W · power unit first    S · forks first':'W · forks first    S · power unit first'
   $('travelKeys').innerHTML=sim.picker?'<kbd>W</kbd> Truck <kbd>S</kbd> Forks':'<kbd>W</kbd> <kbd>S</kbd> Travel'
+  $('centreEye').title = sim.picker ? 'Restore tractor view (Home)' : 'Lean with right drag or Alt + middle drag in mouse mode · Alt + wheel for height · Centre the view (Home)'
+  $('centreEye').setAttribute('aria-label', sim.picker ? 'Restore tractor view' : 'Centre eyes')
   $('fovButton').title=sim.picker?'Cab field of view and automatic turns':'Cab field of view, automatic sightlines, head turns and fork camera'
   $('readFwd').previousElementSibling.textContent=sim.picker?'CoG toward forks':'CoG forward'
   $('readAccel').previousElementSibling.textContent=sim.picker?'Forks-first accel.':'Forward accel.'
-  view.applyTravelDefault?.(sim.picker)
   $('sightStatus').hidden=sim.picker
   $('reachMeter').hidden = sim.dock||sim.picker
   $('reachAction').textContent = sim.picker?'Pick / gates':sim.dock ? 'Buttons' : 'Reach'
@@ -418,6 +420,7 @@ function chooseCam(mode) {
   const changed=view.current!==sim
   if(changed){
     view.current=sim
+    view.cabProfiles.activate(sim.cfg.truck)
     view.stableYaw=sim.yaw()
     view.cabPose=null
   }
@@ -625,6 +628,8 @@ function draw() {
       view.mode,
       view.mark,
       view.showCargoCog,
+      sim.guidance?.mode,
+      sim.guidance?.mode==='search'||sim.guidance?.mode==='acquiring'?Math.floor(sim.guidance.elapsed*3):0,
       sim.revision,
       sim.motion,
       fleet.chargeRevision,
@@ -699,7 +704,7 @@ function error(e) {
     (window.self !== window.top ? 'Download the HTML and open it directly in Chrome or Edge. ' : '') +
     (graphics
       ? 'This simulator needs WebGL 2. Check graphics acceleration and restart the browser.'
-      : 'If this repeats, share this message with the simulator version (2.9.7).')
+      : 'If this repeats, share this message with the simulator version (2.9.8).')
   $('error').hidden = false
 }
 function frame(now) {
@@ -884,7 +889,7 @@ function wire() {
   inspector = new Inspector(view)
   displayStrain=wireStrain()
   audio = wireAudio(() => !paused && !modal() && !comparison?.active && !document.hidden, view)
-  showSetup = setup(start, view.travelPreference)
+  showSetup = setup(start, view.cabProfiles.showSetup)
   showCoast = coastSelector('liveCoast', (value) => {
     runConfig.coast = cfg.coast = sim.cfg.coast = value
     rememberCoast(value)
@@ -1043,16 +1048,13 @@ function wire() {
     if(!sim?.picker||walker||modal())return
     if(['rack','opposite','console'].includes(action)){
       if(view.mode!=='Cab')chooseCam('Cab')
-      if(action==='console')view.cabTurn.reset(0,-1)
-      else view.cabTurn.glance(sim)
-      view.look=action==='console'?Math.PI:action==='rack'?Math.PI/2:-Math.PI/2
-      view.tilt=action==='console'?-.66:-.32
-      view.dirty=true
+      view.pickerGlance(action)
       return
     }
     if(paused)return toast('Press P to resume first')
     if(action==='collect'||action==='gate')reachButtons.pulse(sim,action==='collect'?1:-1)
-    const result=action==='collect'?collectCase(sim):pickerSwitch(sim,action)
+    const result=action==='wire'?toggleGuidance(sim):action==='collect'?collectCase(sim):pickerSwitch(sim,action)
+    if(action==='gate' && sim.gateOpen)view.cabTurn.throughGate(view)
     if(result)toast(result)
     view.dirty=true
     resetForecast()
@@ -1127,7 +1129,7 @@ function wire() {
         if (!e.repeat) holdPedal('keyboard', true)
         return
       }
-      const a={KeyQ:'gate',KeyE:'collect',KeyX:'tether',KeyZ:'console',ArrowLeft:'opposite',ArrowRight:'rack'}[k]
+      const a={KeyK:'wire',KeyQ:'gate',KeyE:'collect',KeyX:'tether',KeyZ:'console',ArrowLeft:'opposite',ArrowRight:'rack'}[k]
       if(a){
         e.preventDefault()
         if(!e.repeat){

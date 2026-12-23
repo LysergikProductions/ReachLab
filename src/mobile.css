@@ -65,6 +65,7 @@ body.paused #touchPause { background:var(--teal);color:#0c2423 }
 }
 #touchOrder { display:flex; gap:10px; justify-content:space-between; align-items:center; min-width:min(340px,100%); max-width:100% }
 #touchOrderInfo { font-weight:600; color:#f3f7f9; white-space:pre-wrap }
+#touchGates { display:block;color:#ffce7e }
 #touchCue { color:#7df2dc; font-weight:600; text-align:right }
 #touchWarning { text-align:center; color:#ffcf85; max-width:440px }
 #touchDeck {
@@ -106,6 +107,7 @@ body.paused #touchPause { background:var(--teal);color:#0c2423 }
 #touchDeck #touchBrake.pressed { background:#ff8679!important; color:#440909!important }
 #touchDeck .workGroup { grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); height:var(--rlTools) }
 #touchDeck .workGroup button { border-radius:8px;font-size:12px; font-weight:570; background:#202e39fa; white-space:normal }
+#touchDeck #touchWire[aria-pressed=true] {background:#153734;color:var(--teal);border-color:#64edcf92}
 #touchDeck #touchPick:enabled {opacity:1;transition:none; background:#72ead2; color:#0a2c26 }
 #touchDeck #touchBoard {color:var(--teal)}
 .touchStatus {display:flex;justify-content:space-between;align-items:center;color:#bdcdda;font:11px/18px var(--mono);padding:0 4px; min-height:18px}

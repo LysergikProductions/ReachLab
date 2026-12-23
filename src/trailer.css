@@ -282,11 +282,18 @@ body:not(.cabview):has(#pickPanel:not([hidden])):not(.modelInspect) :is(#toast,#
 #pickPanel[data-ready=yes] #pickCue{color:#64f3d2}
 #pickPanel button{height:27px;padding:0 5px;font-size:11.5px;border-radius:5px;justify-content:flex-start;gap:6px}
 #pickPanel kbd{font:500 11px var(--mono);color:#cad7e4}
+#gateState{margin:6px 0;border-left:3px solid #ffc66a;border-radius:3px;padding:4px 7px;background:#ffbe5224;color:#ffcf7d;font-size:12px;font-weight:650}
 .pickKeys{display:grid;grid-template-columns:1fr 1fr;gap:4px}
 .pickKeys button{background:#283743}
 .pickKeys button:hover{background:#40556b}
 .pickKeys button:disabled{opacity:.46}
 .pickKeys [data-picker=collect]:enabled{background:#45e4c0;color:#091e1a}
+#pickPanel #wireButton{margin-top:5px;width:100%;background:#20303e;color:#cbd9e5;border:1px solid #405365}
+#pickPanel #wireButton:hover{background:#354b5e}
+#wireState{margin-left:auto;color:#aac1d0;font-weight:600;padding-right:3px}
+#wireButton[data-state=sensed] #wireState,#wireButton[data-state=locked] #wireState{color:#70f0cc}
+#wireButton[data-state=search] #wireState,#wireButton[data-state=acquiring] #wireState{color:#ffda82}
+#wireButton[data-state=lost] #wireState{color:#ff957e}
 #pickPanel .pickStatus{border-top:1px solid var(--line);margin-top:8px;padding-top:4px}
 #pickPanel .pickStatus button{font-size:10.5px;color:#b1bfcb;padding:0 2px}
 #pickPanel .pickStatus [aria-pressed=true]{color:#60dfc0}

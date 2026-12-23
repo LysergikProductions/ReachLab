@@ -18,7 +18,7 @@ The [contact tests](../test/pickerDrag.test.js) also check a spinning drive whee
 
 - [Desktop](picker-browser-2.9.5.log) covers all 13 picker inspection views, a 38 mm custom runner, 94 mm order pallet, case pickup, driving, parking, truck changes and automatic camera turns.
 - [Touch](touch-drive-2.9.5.log) covers a two-finger pedal and travel hold, cancellation, rotation, all three trucks and hydraulic commands in emulated mobile Chromium.
-- [Final HTML](picker-pedal-2.9.5.log) checks the handle, roller, [raised](../screenshots/5500-pedal.jpg) and [lowered](../screenshots/5500-pedal-down.jpg) pedal, [spring resistance](../screenshots/5500-pushing.jpg), retraction, regripping and truck-first drag with the same empty pallet. At the first sample 25 ms after key release the pedal was already returning.
+- [Final HTML](picker-pedal-2.9.5.log) checks the handle, roller, [raised](https://github.com/LysergikProductions/ReachLab/blob/096cc583f3d89f604063074b41dea5332bd6683d/screenshots/5500-pedal.jpg) and [lowered](https://github.com/LysergikProductions/ReachLab/blob/096cc583f3d89f604063074b41dea5332bd6683d/screenshots/5500-pedal-down.jpg) pedal, [spring resistance](https://github.com/LysergikProductions/ReachLab/blob/096cc583f3d89f604063074b41dea5332bd6683d/screenshots/5500-pushing.jpg), retraction, regripping and truck-first drag with the same empty pallet. At the first sample 25 ms after key release the pedal was already returning.
 
 Run `python qa/picker-browser.py`, `python qa/touch-drive.py` and `python qa/picker-pedal.py` with Playwright and Chromium installed. These checks use software WebGL. They do not measure performance on physical phones or tablets.
 

@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Reach Lab 2.9.7 • ReachWorks 5500, 7500 &amp; 4250</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Reach Lab 2.9.8 • ReachWorks 5500, 7500 &amp; 4250</title>
 <style>/*CSS*/</style></head>
 <body>
 <section id="boot" role="status" aria-live="polite">
- <div><b>REACH<span>LAB</span> <small>2.9.7</small></b>
+ <div><b>REACH<span>LAB</span> <small>2.9.8</small></b>
  <h1 id="bootStep">Opening the simulator…</h1>
  <p id="bootHelp">If this screen stays here, download the HTML file and open it in desktop Chrome or Edge.</p>
  <noscript>JavaScript is disabled in this window.</noscript>
@@ -82,7 +82,7 @@
  <button id="discToggle" class="on" hidden data-ico="disc" aria-label="Show steering control" aria-pressed="true" title="Toggle steering control (N)"></button><button id="monitor" hidden data-ico="monitor" aria-label="Cycle fork monitor" title="Fork monitor (K)"></button><button id="centreEye" hidden data-ico="eye" aria-label="Centre eyes" title="Lean with right drag or Alt + middle drag in mouse mode · Alt + wheel for height · Centre the view (Home)"></button>
  <button id="fovButton" title="Cab field of view, automatic sightlines, head turns and fork camera" aria-expanded="false" aria-controls="fovPanel" hidden>FOV</button>
  <div class="panel" id="fovPanel" hidden>
-  <div class="head"><label for="fovQuick">Cab field of view</label><div class="space"></div><output for="fovQuick" id="fovQuickValue"></output><button class="resetFov" title="Reset to 77°" data-ico="reset" aria-label="Reset cab field of view"></button></div>
+  <div class="head"><label for="fovQuick">Cab field of view</label><div class="space"></div><output for="fovQuick" id="fovQuickValue"></output><button class="resetFov" title="Reset cab field of view" data-ico="reset" aria-label="Reset cab field of view"></button></div>
   <input type="range" id="fovQuick" min="40" max="105" value="77" step="1">
   <div class="ends"><span>40° · Narrow</span><span>Wide · 105°</span></div>
   <label class="cameraTilt" title="Follow above eye level. Drag to take over, then lift or lower to resume."><input type="checkbox" id="autoSightQuick" checked> Follow pallet edge or fork tips</label>
@@ -125,12 +125,14 @@
  <div class="orderHead"><b id="pickTitle">Order run</b><span id="pickCount"></span></div>
  <div id="pickTask"><strong id="pickSKU"></strong><div id="pickProgress"></div></div>
  <div id="pickCue"></div>
+ <div id="gateState" role="status" hidden></div>
  <div class="pickKeys">
   <button data-picker="gate" title="Raise or lower both sidegates"><kbd>Q</kbd><span id="pickGate"></span></button>
   <button data-picker="collect" title="Transfer one case to the order pallet"><kbd>E</kbd> Collect</button>
   <button data-picker="rack" title="Look through the right sidegate"><kbd class="keyRight">→</kbd> Rack</button>
   <button data-picker="console" title="Face the controls"><kbd>Z</kbd> Console</button>
  </div>
+ <button id="wireButton" data-picker="wire" aria-keyshortcuts="K" aria-pressed="false" title="Switch between manual steering and automatic wire guidance"><kbd>K</kbd> Wire <span id="wireState" aria-live="polite">Manual</span></button>
  <div class="pickStatus">
   <button data-picker="tether" title="Toggle tether at low lift"><kbd>X</kbd><span id="pickTether"></span></button>
   <button data-picker="release" title="Hold this pedal or L to retract the grippers during entry or withdrawal. Let go to grip."><kbd>L</kbd><span id="pickLock"></span></button>
@@ -530,10 +532,10 @@
   </div>
  </details>
  <div id="displayOptions">
-   <label for="cabFov">Cab field of view <small>Vertical · applies immediately</small></label>
+   <label for="cabFov">Cab field of view <small>Vertical · saved per model</small></label>
    <input type="range" id="cabFov" min="40" max="105" value="77" step="1">
    <output id="fovValue" for="cabFov">77°</output>
-   <button class="resetFov" title="Reset to 77°" data-ico="reset" aria-label="Reset cab field of view"></button>
+   <button class="resetFov" title="Reset cab field of view" data-ico="reset" aria-label="Reset cab field of view"></button>
    <label class="cameraTilt"><input type="checkbox" id="autoSight" checked> Follow pallet edge or fork tips <small>Cab only · Starts when the fork undersides clear eye level</small></label>
    <label class="cameraTilt"><input type="checkbox" id="autoLook"> Turn with travel direction <small>Cab only · End turns to the opposite view</small></label>
    <div id="turnTuning">
@@ -629,11 +631,11 @@
  <div class="tiltHelp"><b>↑ / ↓</b>Raise / lower</div><div class="tiltHelp"><b>E / Q</b>Extend / retract · buttons only on 4250</div>
  <div class="tiltHelp"><b>← / →</b>Side shift</div><div class="tiltHelp"><b>Z / X</b>Tips up / down</div>
  <div><b>N</b>Cab steering control on / off</div><div><b>Left drag</b>Look around the cab</div>
- <div><b>Y</b>Toggle steering auto-centre</div><div class="tiltHelp"><b>K</b>Resize fork view / cycle monitor</div>
+ <div><b>Y</b>Toggle steering auto-centre</div><div class="pickerHelp"><b>K</b>Wire guidance / manual</div><div class="tiltHelp"><b>K</b>Resize fork view / cycle monitor</div>
  <div class="pickerHelp"><b>End</b>Look at pallet / console in Cab</div>
  <div><b>Right drag</b>Move eyes in Cab</div><div><b>Alt + wheel</b>Change eye height in Cab</div>
  <div class="tiltHelp"><b>Home</b>Centre eyes / resume tracking</div><div class="tiltHelp"><b>Tap camera</b>Enlarge / restore fork view</div>
- <div class="pickerHelp"><b>Home</b>Centre eyes in Cab</div><div class="pickerHelp"><b>L</b>Hold release pedal</div>
+ <div class="pickerHelp"><b>Home</b>Restore tractor view</div><div class="pickerHelp"><b>L</b>Hold release pedal</div>
  <div><b>F</b>Centre steering</div><div class="tiltHelp"><b>L</b>Level the forks</div>
  <div><b>1</b>Cab · default</div><div><b>2</b>Orbit</div>
  <div><b>3</b>Overhead</div><div class="tiltHelp"><b>4</b>Forks</div>
@@ -655,9 +657,14 @@
  <div class="pickerHelp"><b>R</b>Fork bending and root moment</div><div class="tiltHelp"><b>R</b>Carriage stress and forces</div>
  <div><b>F6</b>Compare physics rates</div><div><b>F3</b>Show or hide FPS and TPS</div><div><b>I</b>Detailed measurements</div><div><b>F11</b>Browser fullscreen</div><div class="tiltHelp"><b>End</b>Turn to rear / front in Cab</div>
  </div>
+ <h3>5500 · Wire guidance</h3>
+ <p>Start in <b>Order run</b> to try the wire under the truck. Each aisle has two narrow grooves, one beside each rack. Drive nearly parallel to either groove. Press <b>K</b> or tap <b>Wire</b> to switch to automatic guidance. Press again to return to manual steering.</p>
+ <p>Two flashing green triangles mean the truck is searching. You can still steer at up to 1.6 km/h. When the three yellow bars also flash, release steering and keep rolling slowly in line with the groove so both sensors can centre. When all five lights stay on and the rising tone stops, steering is automatic. Use <b>W</b> or <b>S</b> to travel and <b>Space</b> to brake. You still control speed, lift and stops.</p>
+ <p>Paired markers slow an outbound truck near the wire end. If the truck loses the signal, it brakes. Release travel and press <b>K</b> to take back manual steering. A steady tone in manual signals a nearby wire after travel begins. Toggle these sounds under <b>Wire guidance tones</b>.</p>
  <h3>5500 · Order run</h3>
+ <p>Stop beside a rack, parallel to it, and press <b>Q</b> to raise the sidegates. The cab turns towards the nearer rack so you can see the open gate and the case labels. You can still look around. The amber gate indicator stays on until the gates are down.</p>
  <p><b>Setup → Order run</b> starts the 5500 in aisle A with a 29 kg pallet. Press <b>→</b> to face the rack, <b>←</b> to look across the aisle or <b>Z</b> to face the console. Press <b>End</b> to switch between the console and the pallet.</p>
- <p>Use <b>↑ / ↓</b> to line up with the indicated shelf. Stop, press <b>Q</b> to raise both gates and <b>E</b> to collect one case. Close the gates with <b>Q</b>. When prompted, use <b>S</b> to reach the next bay or <b>W</b> to backtrack. Travel requires closed gates and a connected tether. <b>X</b> toggles the tether near floor level. Lower the platform before stepping off with <b>Tab</b>.</p>
+ <p>Use <b>↑ / ↓</b> to line up with the indicated shelf. Stop, press <b>Q</b> to raise both gates and <b>E</b> once per carton. Pick two from each pallet. The stacker fits each new box around the ones already on board. Sharp impacts can shift or spill cartons. Return to the bin for a spare if the count drops. Close the gates with <b>Q</b>. When prompted, use <b>S</b> to reach the next bay or <b>W</b> to backtrack. Travel requires closed gates and a connected tether. <b>X</b> toggles the tether near floor level. Lower the platform before stepping off with <b>Tab</b>.</p>
  <p>The centre runner spreads the two curved jaws as you drive in. Springs press the textured faces against the timber. With the pallet on the floor, <b>W</b> can drag it, spin the drive tyre or pull the runner free. Use <b>6 → Clamp</b> to watch the gap and pulling force. Choose <b>Under covers</b> to see how the two springs, pull bars and jaws move. If the springs push an empty pallet away, hold <b>L</b> to retract the grippers while entering with <b>Shift + S</b>. Let go of <b>L</b> once seated. Choose <b>6 → Pedal</b> to watch the linkage. To leave the pallet behind, lower the blades clear of the deck and keep <b>L</b> held while withdrawing with <b>Shift + W</b>. Choose a centre runner width from 32 to 127 mm in Setup. Totes and side-entry blocks stay unclamped. Choose <b>Setup → Open floor</b> to practise with an empty or loaded picker.</p>
  <h3>Walking and changing trucks</h3>
  <p>Stop with <b>Space</b>. Press <b>Tab</b> to step off. Use <b>W A S D</b> to walk, hold <b>Shift</b> for a quicker pace and move the mouse to look around. <b>Esc</b> releases the pointer. You can also drag or use the arrow keys. Stand beside a 5500 sidegate or the rear cab step on the other trucks and press <b>Tab</b> again to board.</p>
@@ -737,18 +744,19 @@
  <input id="mouseRange" type="range" min="80" max="480" step="10" value="200">
  <h3>Cab view</h3>
  <section class="pickerHelp">
+ <p>The 5500 starts with an 85° field of view and a slight lean to the right so you can see past the mast. Press <b>Home</b> to return to this position or <b>Z</b> for a closer look at the console.</p>
  <p><b>Turn with travel direction</b> starts on for the 5500 unless you saved a different preference. As you drive truck first with <b>W</b>, you look toward the power unit. Driving forks first with <b>S</b> turns you toward the aisle and angles the view down. The angle adjusts to your field of view so both bare tips stay near the lower edge. A load can hide them. Stop to hold your last view.</p>
- <p>Switch automatic turns on or off in <b>Cab → FOV</b>. In <b>Setup</b> you can set the speed for each turn and the cooldown between turns. The defaults are <b>1.5 km/h</b> toward the tractor and <b>3.0 km/h</b> toward the forks. If Shift or a raised platform limits travel speed, the turn threshold drops to at most 80% of the speed cap.</p>
+ <p>Switch automatic turns on or off in <b>Cab → FOV</b>. Each model remembers both switch speeds and the cooldown you choose in <b>Setup</b>. The 5500 defaults to <b>0.3 km/h</b> toward the tractor and <b>1.5 km/h</b> toward the forks. If Shift or a raised platform limits travel speed, the turn threshold drops to at most 80% of the speed cap.</p>
  <p>For a closer look at the pallet, press <b>End</b> while facing the console. Press it again to return, or press <b>Z</b> from any angle. These controls also work with automatic turns off. Drag, lean or zoom to take over during a turn.</p>
  </section>
  <section class="tiltHelp">
  <p><b>Follow pallet edge or fork tips</b> is on by default in Cab. Tracking starts when the undersides of both forks rise above the driver’s normal eye level. The view eases back as the forks rise, keeping the pallet edge or bare tips in the upper part of the view and leaving room for the cab display. It makes finer sightline adjustments as the lift slows. When the forks descend below eye level, the tracking view eases back to the aisle. The checkbox stays on.</p>
  <p>Drag to look or lean at any time. Your view holds until you move the carriage with a lift or lower command. Follow resumes only above eye level. <b>Home</b> centres the view and resumes tracking if the forks are high enough. Switch Follow off in Cab → FOV or Setup to keep full control at any height.</p>
  <p>Cab → FOV shows how many points are visible from the selected eye position. The driver stays inside the cab, so a load or beam can still block the view. Automatic turns and the fork monitor have separate settings.</p>
- <p>Choose <b>Turn with travel direction</b> in Cab → FOV or Setup. Setup lets you set each switch speed and the cooldown separately. By default, the camera turns forward at 1.5 km/h going forward and looks back at 3.0 km/h in reverse. At the 2.9 km/h high-lift limit you can still turn manually with End. Stopping keeps your last view. Each turn clears lean and temporary zoom. Looking back, the controls frame the lower edge and the view lines up with the truck. The heading stays square to the fixed axle, even with the steering turned.</p>
+ <p>Choose <b>Turn with travel direction</b> in Cab → FOV or Setup. Each model remembers its own switch speeds and cooldown in Setup. By default, the camera turns forward at 1.5 km/h going forward and looks back at 3.0 km/h in reverse. At the 2.9 km/h high-lift limit you can still turn manually with End. Stopping keeps your last view. Each turn clears lean and temporary zoom. Looking back, the controls frame the lower edge and the view lines up with the truck. The heading stays square to the fixed axle, even with the steering turned.</p>
  <p>Press <b>End</b> to look behind before moving, then press it again to face the forks. This also works with automatic turns off. Look, lean or zoom to take over during a turn. Automatic turns resume on the next direction change.</p>
  </section>
- <p>Click FOV in the Cab toolbar or change Cab field of view in Setup. Your setting applies immediately, including while paused. Wheel zoom is temporary. Outside mouse mode, double-click the scene to return to your chosen field of view.</p>
+ <p>Click FOV in the Cab toolbar or change Cab field of view in Setup. Each model remembers its own field of view and automatic turn preference. Changes to the active cab apply immediately, including while paused. Wheel zoom is temporary. Outside mouse mode, double-click the scene to return to your chosen field of view.</p>
  <p>In Cab with mouse travel off, left-drag to look up at a beam. Right-drag to shift your viewpoint through the guard gaps. Movement follows your view, so looking straight up lets you move sideways and fore or aft.</p>
  <p>Tap <b>A</b> or <b>D</b> for a small correction. Hold either key to ramp smoothly from 12% to the current steering rate in 550 ms. Releasing or changing direction resets the ramp. The first 100 ms feel the same in both directions. Steering toward centre then speeds up gradually. Hold the key through straight ahead to turn the other way at the normal rate. This works in forward and reverse. You can also drag the disc in circles. A soft beep marks full lock. The 4250 crank stops there. The 7500 and 5500 discs keep turning. Reverse by any amount to steer back immediately. The fixed arc shows the steering angle independently of the knob. Hold Shift for finer keyboard steering. Steering starts in Hold (amber). Press <b>Y</b> or click the steering gauge to toggle Auto-centre (cyan). In Hold, release A or D to leave the steering at its current angle. Tap F to return to straight travel.</p>
  <p>While paused, drag to inspect the truck or hold a control while stepping. A new run replaces the current telemetry. Save it first if you want to compare runs.</p></div>
@@ -871,6 +879,7 @@
  <div class="checks">
  <label for="voice">Horn type <select id="voice"><option value="mechanical">Mechanical</option><option value="electronic">Electronic</option></select></label>
  <label><input type="checkbox" id="alarm"> Reverse alarm</label>
+ <label class="pickerHelp"><input type="checkbox" id="wireSound" checked> Wire guidance tones</label>
  <label><input type="checkbox" id="warningSound" checked> Stability chime</label>
  <label><input type="checkbox" id="room" checked> Warehouse reflections</label>
  </div>
@@ -895,7 +904,7 @@
  <h3>Experimental model · independent of Raymond</h3>
  <h3>Order picker model</h3>
  <p>The 5500 uses the 9.296 m OPC30TT mast table. The guard reaches 11.455 m. The two tandem bogies and the centre drive tyre form a triangular support polygon. The 1.524 m dimension reaches the leading roller. The solver averages both contacts 89 mm behind it. Height-based travel limits follow an earlier AC lift control curve, from 10.4 km/h at 1.524 m down to 1.61 km/h at 6.096 m.</p>
- <p>The nominal 1,361 kg at 600 mm is a reference. The model has no verified residual-capacity plate for this configuration. Component masses, steering ratio, stiffness, gate logic, clamp retention and rail changeover are estimates. The 24 V lead-acid pack and charger use scaled cell characteristics. A case transfer updates two composite rigid bodies. There is no simulated climber, fall arrest, individual box sliding or wire guidance.</p>
+ <p>The nominal 1,361 kg at 600 mm is a reference. The model has no verified residual-capacity plate for this configuration. Component masses, steering ratio, stiffness, gate logic, clamp retention and rail changeover are estimates. The 24 V lead-acid pack and charger use scaled cell characteristics. A case transfer updates two composite rigid bodies. There is no simulated climber, fall arrest or individual box sliding. Wire sensor positions, capture timing and tone frequencies are estimates.</p>
  <p>All three trucks use a fixed-step rigid-body model at 60, 120 or 240 TPS. The 7500-R45TT uses a 1.578 m wheelbase, 7.645 m maximum lift and a 2,041 kg nominal load at 600 mm. The 4250-C40TT uses a 1.349 m wheelbase, 4.775 m maximum lift and a 1,814 kg nominal load at 610 mm. Usable capacity varies with the actual configuration, height and load position.</p>
  <p>All three trucks share the simulator’s brake controls. Immediate lock models an observed response. Plug then lock follows the sequence in Raymond publication 1112860 (pp. 8-26 and 7-61–62). The default timeouts are estimates based on contactor timing. Actual control availability depends on the truck. Braking forces, the duration of the mast changeover and the resulting shock are estimates.</p>
  <p>Raymond’s 7500 service manual puts the drive unit at about 80 kg. Its standard carriage entry has inconsistent units, so Setup lets you compare the two readings. The 1,067 × 102 × 44 mm section is from the 7500 specification. A comparable Cascade pair supplies the 7500’s 95.25 kg mass estimate. The model tapers to a 10 mm tip. Elastic bending uses a 210 GPa steel model with a fixed heel. The exact profile, pressure distribution and damping are estimates. Tip readings are relative to the unloaded blade. There is no permanent deformation, damage or prediction of fork failure. Tyre compliance uses industrial polyurethane test data scaled to the wheel dimensions. The 4250’s rubber tyre response is an approximation.</p>

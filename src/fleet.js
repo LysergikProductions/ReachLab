@@ -1,3 +1,5 @@
+import { stepCases } from './caseMotion.js'
+import { manualGuidance } from './wireGuidance.js'
 import { updateGrippers } from './pickerClamp.js'
 import { Quaternion } from 'three'
 import { bayYaw } from './bayLayout.js'
@@ -49,6 +51,7 @@ function spare(first, i, ratio) {
   s.push=first.push
   s.stock=first.stock
   s.fragments=first.fragments
+  s.spills=first.spills
   s.awake=first.awake
   return {id:ident(s,i+1),sim:s}
 }
@@ -159,6 +162,7 @@ export class Fleet {
       s.supportedKg=0
     }
     if(s.picker){
+      s.guidance=manualGuidance()
       s.gateOpen=true
       s.gateFraction=1
       s.tethered=s.releaseHeld=false
@@ -196,6 +200,7 @@ export class Fleet {
     stepDocks(s,rows)
     if(rolling)advancePush(s,rows)
     if(s.fragments.length)advanceFragments(s,rows)
+    if(s.spills.length || s.awake.size)stepCases(s,true)
     separateBlades(s,false)
     this.syncParked()
     // Match Sim.step: wake() uses the start time to apply gravity once
@@ -222,7 +227,7 @@ export class Fleet {
       unplug(this.chargers[s.chargingBay])
       this.chargeRevision++
     }
-    for(const key of ['clock','revision','motion','push','pushMoving','pushRevision','stock','awake',...bedKeys,'fragments']) s[key]=previous[key]
+    for(const key of ['clock','revision','motion','push','pushMoving','pushRevision','stock','awake',...bedKeys,'fragments','spills']) s[key]=previous[key]
     if(s.focusBox && !s.stock.includes(s.focusBox)) s.focusBox=null
     s.near=null
     s.cfg.assist=previous.cfg.assist

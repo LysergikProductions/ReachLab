@@ -6,7 +6,7 @@ import { CabTurn, forwardPitch, rearPitch, rearEye, pickerTipPitch } from '../sr
 import { homeEye, placeInCab } from '../src/cab.js'
 import { Sim } from '../src/physics.js'
 import { View } from '../src/view.js'
-import { DT } from '../src/spec.js'
+import { DT, DEG, aisleCentres, rackRuns } from '../src/spec.js'
 
 function cab() {
   return Object.assign(Object.create(View.prototype), {
@@ -254,6 +254,61 @@ test('Changing one threshold does not change the other', () => {
   assert.equal(c.directionAt(-4.5/3.6), -1)
 })
 
+test('5500 resets and tractor-first returns use the same right shoulder sight line at all heights', () => {
+  const v = cab(), s = v.current = new Sim({spawn:'order'})
+  v.cabTurn = new CabTurn('5500')
+  const expected = homeEye().add(new V(-.09, 0, 0))
+  const check = () => {
+    near(v.eye, expected)
+    close(v.look, Math.PI)
+    close(v.tilt, -.16)
+    close(v.zoom, 1)
+    for (const height of [.083, 3, 9.296]) {
+      s.h = height
+      v.camera(s)
+      // The instrument panel origin is 163 mm in from the 724 mm
+      // console frame. The monitor and steering lights stay in view.
+      const panel = new V(0, 1.333, .724 - .163).applyQuaternion(forkRot(s)).add(face(s))
+      const p = s.world(panel).project(v.cam)
+      assert.ok(p.x < -.08 && p.x > -.2 && p.y < -.6 && p.y > -.76 && Math.abs(p.z) < 1)
+      // Project the operator's right axis. Positive screen X and
+      // identical Y distinguish sideways movement from camera roll.
+      const right = s.world(panel.add(new V(-.08, 0, 0).applyQuaternion(forkRot(s)))).project(v.cam)
+      assert.ok(right.x > p.x)
+      close(right.y, p.y)
+    }
+  }
+  const previous = globalThis.document
+  try {
+    globalThis.document = {getElementById: () => ({})}
+    v.sight = {weight:0, reset(){}}
+    v.autoSight = true
+    v.reset()
+    check()
+    v.pickerGlance('rack')
+    near(v.eye, homeEye())
+    close(v.look, Math.PI/2)
+    v.zoom = 1.5
+    v.resetEye()
+    check()
+    for (const sign of [1, -1]) {
+      for (let i = 0; i < 240; ++i) v.cabTurn.observe(sign, s)
+      assert.ok(v.cabTurn.advance(v, 1))
+      if (sign > 0) near(v.eye, homeEye())
+      else check()
+    }
+    v.pickerGlance('console')
+    near(v.eye, homeEye())
+    close(v.tilt, -.66)
+    v.eye.x += .05
+    v.pickerGlance('opposite')
+    close(v.eye.x, homeEye().x + .05)
+  } finally {
+    if (previous === undefined) delete globalThis.document
+    else globalThis.document = previous
+  }
+})
+
 test('5500 End frames the case locations from either sidegate, then returns to the console',()=>{
   const s=new Sim({spawn:'order'})
   for(const look of [-Math.PI/2,Math.PI/2,Math.PI]){
@@ -280,7 +335,7 @@ test('5500 End frames the case locations from either sidegate, then returns to t
 test('5500 S auto turn frames both real fork tips at every cab lens and platform height', () => {
   const v=cab(), s=v.current=new Sim({truck:'5500',spawn:'open',mass:0})
   assert.equal(s.picker,true)
-  for (const h of [.083,3,9.296]) for(const fov of [40,77,105]) for (const height of [600,720,768,900,1080]){
+  for (const h of [.083,3,9.296]) for(const fov of [40,77,85,105]) for (const height of [600,720,768,900,1080]){
     v.h=height
     v.w=Math.round(height * 16/9)
     s.h=h
@@ -302,8 +357,9 @@ test('5500 S auto turn frames both real fork tips at every cab lens and platform
   }
 })
 
-test('5500 uses the right thresholds for each gear, including creep and high lift', () => {
-  const c=new CabTurn(), s={picker:true,limit:3}
+test('5500 uses custom thresholds for each gear, including creep and high lift', () => {
+  const c=new CabTurn('5500'), s={picker:true,limit:3}
+  c.configure(1.5,3,.8)
   assert.equal(c.directionAt(.6,s),0)
   assert.equal(c.directionAt(-.6,s),-1)
   assert.equal(c.directionAt(.9,s),1)
@@ -329,4 +385,96 @@ test('5500 rack glance at rest rearms travel to either side and respects the coo
     assert.ok(c.advance(v,1))
     close(v.look,sign===1?Math.PI:0)
   }
+})
+
+test('5500 opening the gates frames the raised bar and case label, then yields to a manual look', () => {
+  const v = cab(), c = v.cabTurn, s = v.current = new Sim({spawn:'order'})
+  v.resetPickerEye()
+  s.gateOpen = true
+  s.h = .89
+  c.throughGate(v)
+  assert.ok(c.advance(v, .16))
+  assert.ok(v.look < Math.PI && v.look > 100 * DEG)
+  c.advance(v, .5)
+  near(v.eye, homeEye())
+  v.camera(s)
+  const bar = s.world(new V(-.464,1.546,.53).applyQuaternion(forkRot(s)).add(face(s))).project(v.cam)
+  const label = new V(17.4,2.02,-12.129).project(v.cam)
+  assert.ok(bar.x > -.4 && bar.x < -.3 && bar.y > .2 && bar.y < .3)
+  assert.ok(label.x > 0 && label.x < .2 && Math.abs(label.y) < .15)
+  v.dragBy(5, -12)
+  const pose = [v.look, v.tilt]
+  for (let i = 0; i < 20; i++) c.advance(v, .1)
+  assert.deepEqual([v.look, v.tilt], pose)
+  s.gateOpen = false
+  travel(v, -1)
+  assert.ok(c.advance(v, .6))
+  close(v.look, Math.PI)
+})
+
+test('5500 chooses the nearer rack from either heading and keeps the gate on narrow screens', () => {
+  const v = cab(), c = v.cabTurn, s = v.current = new Sim({spawn:'order'})
+  s.gateOpen = true
+  for (const [w,h] of [[1366,768],[390,844]]) for (const heading of [-1,1]) for (const side of [-1,1]) {
+    v.w=w
+    v.h=h
+    v.resetPickerEye()
+    s.q.setFromAxisAngle(new V(0,1,0), heading * Math.PI/2)
+    s.o.x=rackRuns[1][0]+6
+    s.o.z=aisleCentres.at(-1)+side*.936
+    c.throughGate(v)
+    c.advance(v, .6)
+    v.camera(s)
+    assert.ok(v.cam.getWorldDirection(new V()).z * side > .78)
+    const bar = new V(-.464 * heading * side,1.546,.53).applyQuaternion(forkRot(s)).add(face(s))
+    const p = s.world(bar).project(v.cam)
+    assert.ok(Math.abs(p.x) < .9 && Math.abs(p.y) < .4 && Math.abs(p.z) < 1)
+    s.gateOpen = false
+    travel(v, 1)
+    c.advance(v, .6)
+    close(v.look, 0)
+    s.gateOpen = true
+  }
+})
+
+test('5500 gate turn requires a stopped, parallel cab alongside a real rack and can be interrupted', () => {
+  const v = cab(), c = v.cabTurn, s = v.current = new Sim({spawn:'order'})
+  const skip = () => {
+    c.throughGate(v)
+    assert.equal(c.advance(v, 1), false)
+    assert.equal(c.motion, null)
+  }
+  skip()
+  s.gateOpen=true
+  v.mode='Orbit'
+  skip()
+  v.mode='Cab'
+  const o=s.o.clone(), q=s.q.clone()
+  for (const x of [2,43.4,77]) { s.o.x=x; skip() }
+  s.o.copy(o)
+  s.o.z=-16
+  skip()
+  s.o.copy(o)
+  s.q.setFromAxisAngle(new V(0,1,0), -75*DEG)
+  skip()
+  s.q.copy(q)
+  s.groundSpeed=.06
+  skip()
+  s.groundSpeed=0
+  s.omega.y=.08
+  skip()
+  s.omega.y=0
+  s.act.h=.15
+  skip()
+  s.act.h=0
+  c.throughGate(v)
+  assert.ok(c.advance(v,.08))
+  s.gateOpen=false
+  assert.equal(c.advance(v,.5),false)
+  s.gateOpen=true
+  c.throughGate(v)
+  assert.ok(c.advance(v,.1))
+  v.pickerGlance('opposite')
+  assert.equal(c.advance(v,.6),false)
+  close(v.look,-Math.PI/2)
 })

@@ -159,6 +159,106 @@ test('A one-tick Space tap between audio frames produces one brake thunk', () =>
   assert.equal(started[0].buffer, audio.cues.brake)
 })
 
+// Count positive-going zero crossings in short windows of the rendered
+// mono buffers to check the audible pattern independently of frame timing.
+function pitchAt(voice, seconds) {
+  const data = voice.source.buffer.getChannelData(0)
+  assert.ok(data.every(x => Math.abs(x) <= 1))
+  const first = Math.round(seconds * 24000)
+  let count = 0
+  for (let i = first; i < first + 1200; i++)
+    if (data[i] <= 0 && data[i+1] > 0) count++
+  return count * 20
+}
+test('5500 • over-wire reminder starts with motion, sustains while stopped and clears on pedal or wire loss', () => {
+  const { s, frame, audio } = harness()
+  s.picker = true
+  s.cfg = {deadmanDelay:25}
+  s.guidance = {mode:'off', detected:true}
+  frame()
+  assert.ok(!audio.wireVoice)
+  s.groundSpeed = 1
+  frame()
+  const manual = audio.wireVoice
+  assert.ok(manual.source.loop && manual.amp.value > 0)
+  assert.equal(pitchAt(manual, 0), pitchAt(manual, .05))
+  s.groundSpeed = 0
+  frame()
+  assert.equal(audio.wireVoice, manual)
+  s.deadmanTime = .1
+  frame()
+  assert.ok(!audio.wireVoice && manual.source.stopped && !manual.amp.value)
+  s.deadmanTime = 0
+  s.groundSpeed = 1
+  frame()
+  assert.equal(audio.wireVoice.source.buffer, manual.source.buffer)
+  s.guidance.detected = false
+  frame()
+  assert.ok(!audio.wireVoice)
+})
+test('5500 • rising wire tone spans seeking and alignment without restarting and stops at lock', () => {
+  const { s, frame, audio, started } = harness()
+  s.guidance = {mode:'search'}
+  frame()
+  assert.ok(!audio.wireVoice)
+  s.picker = true
+  frame()
+  const ramp = audio.wireVoice
+  assert.ok(ramp.source.loop && ramp.amp.value > 0)
+  assert.ok(pitchAt(ramp, .1) > pitchAt(ramp, 0))
+  assert.ok(pitchAt(ramp, .39) > pitchAt(ramp, .1))
+  assert.equal(pitchAt(ramp, .5), 0)
+  s.guidance.mode = 'acquiring'
+  frame()
+  assert.equal(audio.wireVoice, ramp)
+  s.guidance.mode = 'locked'
+  frame()
+  assert.ok(!audio.wireVoice && ramp.source.stopped && !ramp.amp.value)
+  assert.equal(started.length, 0)
+  s.guidance.mode = 'lost'
+  frame()
+  const fault = audio.wireVoice
+  assert.ok(!fault.source.loop)
+  assert.ok(pitchAt(fault, .02) > pitchAt(fault, .18))
+  assert.ok(pitchAt(fault, .18) > pitchAt(fault, .34))
+  fault.source.onended()
+  frame()
+  assert.equal(started.length, 1)
+  audio.quiet()
+  audio.level(.5, false)
+  frame()
+  assert.ok(!audio.wireVoice)
+})
+test('5500 • audio respects power, pause, master, guidance switch and a change of trucks', () => {
+  const { s, frame, audio, started } = harness()
+  s.picker = true
+  s.guidance = {mode:'search'}
+  for (const stop of [
+    () => audio.quiet(),
+    () => audio.level(0, true),
+    () => audio.level(.6, true, 1, {wireSound:false}),
+    () => { s.powerLoss = true; frame() },
+    () => { s.guidance.mode = 'off'; frame() },
+    () => audio.update({...s, picker:false}),
+  ]) {
+    frame()
+    const voice = audio.wireVoice
+    assert.ok(voice?.source.loop)
+    stop()
+    assert.ok(!audio.wireVoice && voice.source.stopped)
+    audio.level(.6, false)
+    s.powerLoss = false
+    s.guidance.mode = 'search'
+  }
+  audio.level(.6, false, 1, {wireSound:false})
+  s.guidance.mode = 'lost'
+  frame()
+  audio.level(.6, false)
+  frame()
+  assert.ok(!audio.wireVoice)
+  assert.ok(!started.some(source => source.buffer === audio.wireBuffers.lost))
+})
+
 test('Mechanical cues have independent gain and bounded samples. Muted hits are consumed', () => {
   const { s, frame, audio, started } = harness()
   for (const buffer of Object.values(audio.cues)) {

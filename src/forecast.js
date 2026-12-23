@@ -25,6 +25,7 @@ function copyBox(b) {
   // A forecast collision must be free to change the box's basis and pose
   // without moving any part of the active simulation.
   const copy = palletBox({ ...b.p })
+  if (b.p.cases) copy.p.cases = b.p.cases.map(c=>({...c}))
   copy.q.copy(b.q)
   copy.o.copy(b.o)
   for (let i = 0; i < 3; i++) copy.e[i].copy(b.e[i])
@@ -51,9 +52,12 @@ export function branch(s) {
   if (s.parkBodies) installBodies(b,unpackBodies(packBodies(s)),world)
   else if (world !== fixed) b.fixed = (s.parked || []).concat(world)
   b.pack = { ...s.pack }
+  if (s.guidance) b.guidance = { ...s.guidance }
   b.jaws = s.jaws ? { ...s.jaws } : null
   b.act = { ...s.act }
   b.load = s.load ? { ...s.load } : null
+  if (s.load?.cases) b.load.cases = s.load.cases.map(c=>({...c}))
+  b.spills=s.spills.map(c=>({...c,q:c.q.clone(),v:c.v.clone(),omega:c.omega.clone()}))
   // Copy exact last-tick inertia, including the pre-solve beam strain.
   b.mass = {
     ...s.mass,

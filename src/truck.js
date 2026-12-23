@@ -172,15 +172,21 @@ export class Vehicle {
     this.bend(s.flex,s.picker?activeStress(s):undefined,stressColour)
     this.finish(dock)
     this.gripper(s)
-    if (s.load !== this.p) {
-      this.p = s.load
+    // The order solver may replace the record to update mass and inertia.
+    // The same deck stays on the forks while its cartons change.
+    const sameDeck = this.cases && s.load?.cases && s.load.uid === this.p.uid &&
+      s.load.runnerWidth === this.p.runnerWidth
+    if (s.load !== this.p && !sameDeck) {
+      this.cases = null
       releaseBatch(this.load)
       if (s.load) {
-        cargo(this.load, { ...s.load, x: 0, y: 0, z: 0, yaw: 0 }, true)
+        this.cases = cargo(this.load, { ...s.load, x: 0, y: 0, z: 0, yaw: 0 }, true).cases
         batch(this.load)
       }
     }
+    this.p = s.load
     if (s.load) {
+      this.cases?.update(s.load.cases)
       if (s.load.kind === 'ibc') updateTankArt(this.load, s.load)
       this.load.quaternion.copy(s.flex.deck)
       this.load.position.copy(pocketBase(s.flex))

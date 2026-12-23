@@ -159,6 +159,23 @@ test('5500 • separate lift, traction, pedal, horn, plungers, steering and disc
   near(cab.control.lift.rotation.z,-12.5*DEG)
 }))
 
+test('5500 • AUTO and MAN rocker stays in view on the travel-control side of the brow',()=>station(({head,cab,s,draw,ui})=>{
+  assert.ok(ui.labels.includes('AUTO')&&ui.labels.includes('MAN'))
+  const rocker=cab.wireSwitch, pin=rocker.getWorldPosition(new V())
+  assert.ok(pin.x<cab.stop.getWorldPosition(new V()).x)
+  const eye=new V(-.09,1.704,.148)
+  for(const mode of ['off','search','acquiring','locked','lost','off']){
+    s.guidance={mode}
+    draw()
+    near(rocker.getWorldPosition(new V()).distanceTo(pin),0)
+    for(const end of [-1,1]){
+      const pad=rocker.localToWorld(new V(0,end*.009,.0065))
+      const hit=new Raycaster(eye,pad.sub(eye).normalize()).intersectObject(head)[0]
+      assert.ok(rocker.getObjectById(hit.object.id))
+    }
+  }
+}))
+
 test('5500 • gate arc, retracting tether, clamp gap and display state',()=>station(({cab,s,ui,draw})=>{
   assert.ok(ui.labels.includes('0.20 m'))
   s.speed=2.5

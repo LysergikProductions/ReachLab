@@ -52,13 +52,22 @@ with sync_playwright() as pw:
         tick(.39)
     tick(0)
     tick()
-    assert '5500' in txt('modelTitle') and txt('pickCount')=='0 / 6'
+    assert '5500' in txt('modelTitle') and txt('pickCount')=='0 / 12'
     assert txt('pickLock')=='Gripping'
     assert page.locator('#autoLookQuick').is_checked()
     assert page.locator('#monitor').is_hidden()
     assert page.locator('[data-cam="Forks"]').is_hidden()
     press('4')
+    assert txt('wireState')=='Sensed · A',txt('wireState')
     press('k')
+    assert txt('wireState')=='Aligning · A',txt('wireState')
+    for _ in range(3): tick(.4)
+    assert txt('wireState')=='Locked · A',txt('wireState')
+    hold('a',.5)
+    assert txt('wireState')=='Locked · A'
+    capture('wire-cab')
+    click('#wireButton')
+    assert page.locator('#wireButton').get_attribute('aria-pressed')=='false'
     assert page.locator('[data-cam="Cab"].active').count()==1
     press('3')
     press('c')
@@ -75,17 +84,21 @@ with sync_playwright() as pw:
     assert guide.locator('#gross').text_content()=='107 kg'
     guide.close()
     press('Escape')
-    press('ArrowRight')
+    # Test the automatic rack glance without a manual glance first.
     hold('ArrowUp',1.62)
     assert 'gates' in txt('pickCue')
     press('q')
     tick(.48)
     assert page.locator('[data-picker=collect]').is_enabled()
+    assert page.locator('#gateState').is_visible() and txt('gateState')=='Gates open'
+    tick(.42)
     capture('first-case')
     press('e')
-    assert txt('pickCount')=='1 / 6'
+    assert txt('pickCount')=='1 / 12'
     press('e')
-    assert txt('pickCount')=='1 / 6'
+    assert txt('pickCount')=='2 / 12'
+    press('e')
+    assert txt('pickCount')=='2 / 12'
     press('q')
     tick(.43)
     press('End')
@@ -189,7 +202,7 @@ with sync_playwright() as pw:
             press('4')
             assert page.locator('[data-cam="Forks"].active').count()==1
             press('1')
-    assert txt('pickCount')=='0 / 6'
+    assert txt('pickCount')=='0 / 12'
     press('6')
     click('[data-detail="5"]')
     assert '38 mm runner' in txt('detailMeasure') and '38 mm gap' in txt('detailMeasure')

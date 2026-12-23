@@ -4,7 +4,7 @@ All 749 tests in the [automated suite](tests-2.9.6.log) passed. A [second run of
 
 ## 5500 clamp
 
-Open **6 → Clamp → Under covers** on the 5500 to compare the live mechanism [at rest](../screenshots/5500-under-covers.jpg), [partway through release](../screenshots/5500-part-way.jpg) and [fully open](../screenshots/5500-retracted.jpg). The cover switch only changes what gets drawn.
+Open **6 → Clamp → Under covers** on the 5500 to compare the live mechanism [at rest](https://github.com/LysergikProductions/ReachLab/blob/096cc583f3d89f604063074b41dea5332bd6683d/screenshots/5500-under-covers.jpg), [partway through release](https://github.com/LysergikProductions/ReachLab/blob/096cc583f3d89f604063074b41dea5332bd6683d/screenshots/5500-part-way.jpg) and [fully open](https://github.com/LysergikProductions/ReachLab/blob/096cc583f3d89f604063074b41dea5332bd6683d/screenshots/5500-retracted.jpg). The cover switch only changes what gets drawn.
 
 - [Profile tests](../test/pickerJaw.test.js) exercise all 96 whole-millimetre setup widths from 32 through 127 mm. They compare the contact solution with independently sampled crest positions at three approach angles and check spring extension and bar length through 101 pedal positions.
 - [Cab geometry](../test/pickerCab.test.js) checks the position of each pivot, actual mesh clearance through the steel guides, the tread, and the spring return. [Thumb lever checks](../test/pickerThumb.test.js) probe the dish and bore at all three levels of detail, compare the shared lift motion and verify that the original paddle remains intact.

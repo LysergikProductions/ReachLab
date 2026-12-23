@@ -1,4 +1,4 @@
-# ReachLab 2.9.7 technical reference
+# ReachLab 2.9.8 technical reference
 
 Open **ReachLab.html** in a WebGL 2 browser with JavaScript enabled. The first run starts on the 5500 in aisle A. The [feature guide](features.md) covers all three models and the loading dock. The older 4250 and 7500 static export notes below apply to those vehicles only.
 
@@ -33,10 +33,12 @@ The [reference guide](ReachLab-2.9.1-Reference.html) cross-references Raymond pr
 | Moving cab | The end boots turn with the gates. Pivot supports, deck edge strips and the light brackets under the guard rise with the platform. |
 | Grip | The [5500 handle](src/pickerHandle.js) uses a curved moulding and a side bearing inside the console. It retains the shared roller, horn and finger controls. E and Q operate case pickup and gates. |
 | Travel view | The 5500 uses the rising operator eye for both directions. With a 1.704 m eye height, 148 mm setback and 1,067 mm blade, the target pitch frames the tips up to 78.5% down the view. On short windows it reserves extra space above the speed panel. The platform supplies the local frame, so mast height cancels out. Actual fork flex, perspective and cargo occlusion still apply. |
-| Automatic turn | Trigger speeds default to 1.5 km/h truck first and 3.0 km/h forks first. A 50 ms dwell and 0.8 s cooldown limit chatter. Each threshold is capped at 80% of the available speed under the 5500 height governor or precision control. Saved preferences override the per-model starting state. |
+| Automatic turn | The 5500 starts at 85° with a 90 mm rightward offset. Trigger speeds default to 0.3 km/h truck first and 1.5 km/h forks first. A 50 ms dwell and 0.8 s cooldown limit chatter. Each threshold is capped at 80% of the available speed under the 5500 height governor or precision control. Saved preferences override the per-model starting state. |
 | Drive and contact | One central steering drive and two tandem load-roller groups. The leading roller axis sits 1.524 m forward of the drive. The effective support axis lies between the rollers at 1.435 m. The rear vertices coincide, giving three support points. The unused fourth channel preserves the earlier logging layout. |
-| Height governor | The selected service-manual option reduces the travel request from 10.4 km/h at 1.524 m to 1.609 km/h at 6.096 m. The truck can coast or slide faster than the requested speed. The model does not include automatic aisle guidance. |
-| Source stock and cases | Six extra rack pallets carry individually labelled cases. The current target follows a fixed manifest. Source and destination centres and principal inertias use mass-weighted positions and the parallel axis theorem. Stock keeps one conservative box above each deck. The transfer is instantaneous. Individual cartons have no independent sliding or hand animation. |
+| Height governor | The selected service-manual option reduces the travel request from 10.4 km/h at 1.524 m to 1.609 km/h at 6.096 m. The truck can coast or slide faster than the requested speed. Wire acquisition and end magnets can request a lower speed. |
+| Source stock and cases | Four cartons on each of six extra rack pallets. Two are required per stop. Source and destination mass, centres and principal moments are recomputed after each pick. Transfers are instantaneous. Sliding and ejection use individual cartons. The pallet uses a conservative outer envelope in the main collision solver. |
+| Gate glance | Within 10° of parallel, opening the gates at rest in a rack run selects the nearer rack face. The normal landscape view uses a 100° glance and a downward pitch of about 29°. |
+| Aisle guidance | A virtual receiver at each end measures the same straight run. The controller steers the actual drive wheel. Wheel slip, load and collision dynamics still determine the path. [Guidance and carton model](verification/release-2.9.8.md) |
 | Gates and tether | The simulation allows gate changes at rest. A 0.32 s stroke and an open gate inhibit motion. Tether changes and stepping off require low forks, at most 0.19 m. The two sides operate together. Tether and pedal behaviour represent model choices. There is no fall dynamics model. |
 | Pallet clamp | Both [welded jaws](src/pickerGripper.js) follow the [same profile](src/pickerJaw.js) used by the [contact solver](src/pickerClamp.js). It finds the first corner and the side contact on each jaw separately, including skew. A finite forward reaction can push a light pallet ahead during entry. Once both jaws contact the runner, spring pressure and texture set the available axial grip. A free pallet and the truck exchange equal and opposite impulses at the pads. A carried pallet uses the same force budget when checking static equilibrium. |
 | Mechanical release | Hold L, the desktop pedal button or the touch pedal throughout withdrawal or entry. Lifting off removes cable tension on the next physics step, even if the runner has not moved. In the 5500 CSV, `stringer_gripped` replaces `stringer_locked`. New columns report the estimated axial capacity, signed runner force (positive when pulling), entry resistance limit and pedal fraction. The force sample is from the last independent-body solve. A pallet condensed into the truck inertia has no separate impulse row. |
@@ -48,7 +50,7 @@ The nominal 1,361 kg catalogue value does not establish residual capacity at 9.2
 
 ### Reproduce the picker checks
 
-Run `npm ci`, `npm run build` and `npm test`. The focused suite is `node --test test/picker*.test.js`. The order test drives the truck using the regular controls at 60, 120 and 240 TPS. It checks the 281 kg combined inventory, case placement, gate interlocks, set-down and truck changes. Separate tests exercise a floor pickup, charger, worker snapshot, CSV fields, stage overlap, chain length and motion of the cab controls. With Playwright for Python and Chromium installed, `python qa/picker-browser.py` drives the standalone build. Set `CHROMIUM` to select a custom browser executable. The CSV adds platform height, gate stroke, tether, lock and order count to the existing 5500 run data.
+Run `npm ci`, `npm run build` and `npm test`. The focused suite is `node --test test/picker*.test.js`. The order test drives the truck using the regular controls at 60, 120 and 240 TPS. It checks the 515 kg combined inventory, case placement, gate interlocks, set-down and truck changes. Separate tests exercise a floor pickup, charger, worker snapshot, CSV fields, stage overlap, chain length and motion of the cab controls. With Playwright for Python and Chromium installed, `python qa/picker-browser.py` drives the standalone build. Set `CHROMIUM` to select a custom browser executable. The CSV adds platform height, gate stroke, tether, lock and order count to the existing 5500 run data.
 
 ## Shared warehouse and fleet
 
@@ -246,6 +248,8 @@ Use **Cab → FOV** or **Setup** to change **Hide preview at**. The 3.0 km/h def
 
 ## Automatic cab view
 
+[Cab profiles](src/cabProfiles.js) store FOV, automatic turn, forward and reverse trigger speeds and cooldown by truck. The 7500 and 4250 start at 77° and 1.5/3.0 km/h forward/reverse. Their previous shared settings carry over. On the 5500 the previous on/off and cooldown choices carry over, with new lens and speed defaults. Home and a return to tractor travel restore the offset. Z centres the closer console view. The forks-first view still frames the bare tips.
+
 **Follow pallet edge or fork tips** starts as both fork undersides clear the normal eye line. Follow blends in over 255 mm. The operator gradually leans back as the forks rise, up to a nominal 68 mm at full lift. The view leaves space below the working edge for the display. Narrow fields of view give priority to the tips or edge.
 
 The camera favours a steady posture while lifting and makes finer corrections through gaps in the guard as motion slows. New visibility checks retain the current head and gaze velocity. The mast, guard and load can still block the view. Drag to look or lean manually. That pose holds until an operator lift or lower command moves the carriage, or **Home** resets the view. Disable Follow in **Cab → FOV** or **Setup** to stay in manual control.
@@ -366,7 +370,7 @@ The keyboard input queue in src/steeringKeys.js integrates the ramp over the act
 
 ## Explore the 7500
 
-- Press **1** for Cab, **2** for Orbit, **3** for Overhead, **4** for Forks on the 7500 and 4250 and **5** for Blades. The default Cab uses the original resting eye position and a 77° field of view. Steering starts with auto-centring off. Press **Y** to change it or **F** to centre.
+- Press **1** for Cab, **2** for Orbit, **3** for Overhead, **4** for Forks on the 7500 and 4250 and **5** for Blades. The 7500 and 4250 use the original resting eye position and a 77° field of view. Steering starts with auto-centring off. Press **Y** to change it or **F** to centre.
 - Press **6** with the 7500 active to see the underside. Press it again to cycle through the baseleg, joystick, body, complete truck, console, footwell and display. The first three views offer **Isolate**. Use **Esc** to return to the warehouse in Orbit.
 - Drag to turn the inspection camera, right-drag to pan, scroll to zoom and double-click to reset the angle and framing. Press **U** for a clear view.
 - The warehouse and load are hidden during inspection. The simulation keeps running until you press **P** to pause. Use **A** and **D** with the simulation running to watch the drive unit, centre rocker, steering links and caster turn together.

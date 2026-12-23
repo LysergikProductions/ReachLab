@@ -1,3 +1,5 @@
+import { stepCases } from './caseMotion.js'
+import { manualGuidance, readGuide, guided, steerOnWire, wireLimit } from './wireGuidance.js'
 import { runnerContact } from './pickerClamp.js'
 import { bayPose, localBays } from './bayLayout.js'
 import { configurePicker, startPicker, pickerSpeed, pickerInputs, updateGrippers } from './picker.js'
@@ -196,6 +198,7 @@ export class Sim {
     resetHoist(this)
     resetContactSound(this)
     this.powerLoss = this.lowerOnly = this.pack.depleted
+    if(this.picker)this.guidance=manualGuidance()
     this.deadmanTime = this.deadmanTicks = 0
     this.act = { h: 0, reach: 0, shift: 0, tilt: 0 }
     this.clock = 0
@@ -203,6 +206,7 @@ export class Sim {
     this.fallen = false
     this.events = []
     this.fragments = []
+    this.spills = []
     this.lastImpact = -1
     this.legLeftN = this.legRightN = this.legImpactSpeed = this.legHitCount = 0
     this.lastLegTouch = -Infinity
@@ -366,6 +370,7 @@ export class Sim {
     resetHoist(this)
     resetContactSound(this)
     this.powerLoss = this.lowerOnly = this.pack.depleted
+    if(this.picker)this.guidance=manualGuidance()
     this.deadmanTime = this.deadmanTicks = 0
     resetMast(this)
     this.contact = this.hint = ''
@@ -601,7 +606,8 @@ export class Sim {
     if (this.tip) u = {}
     const mass = payloadKg(this) + this.toolKg
     // No operator input must not turn the tiller during a deadman stop.
-    if (!this.powerLoss && this.deadmanTime <= steerDelay && (!u.brake || u.encoder || u.steer || u.keyParts || u.center))
+    if (this.picker && guided(this)) steerOnWire(this, u)
+    else if (!this.powerLoss && this.deadmanTime <= steerDelay && (!u.brake || u.encoder || u.steer || u.keyParts || u.center))
       this.steering(u)
     else this.steerHold = 0
     // Preserve handle response, including the faster return to neutral.
@@ -946,6 +952,8 @@ export class Sim {
     if(this.picker){
       this.gateFraction=move(this.gateFraction,+this.gateOpen,DT/.32)
       u=pickerInputs(this,u)
+      readGuide(this,u)
+      if (this.guidance.mode === 'lost') u = {...u, drive:0}
     }
     // Space represents taking the foot OFF the pedal. The horn is
     // independent. Keep raw input intact for recording and prediction.
@@ -1012,6 +1020,7 @@ export class Sim {
     this.omega.copy(this.L).sub(m.rel.clone().applyQuaternion(this.q)).applyMatrix3(this.inv)
     this.v.y -= G * DT
     this.limit = this.picker ? pickerSpeed(this) : this.dock ? stepTurnLimit(this) : (payloadKg(this) + this.toolKg > 680 ? 12.1 : 12.9) / 3.6
+    if (this.picker) this.limit = Math.min(this.limit, wireLimit(this.guidance))
     const governed = this.cfg.limits && (this.reach > 0.03 || this.h > 0.6)
     if (governed && !this.picker) this.limit = Math.min(this.limit, (this.h > this.spec.collapsed ? 2.9 : 5.6) / 3.6)
     // Height governs launch slew. The steering cap has its own ramp in stepTurnLimit.
@@ -1243,7 +1252,13 @@ export class Sim {
     // that cost on every object in a densely packed trailer.
     const rapidImpact = this.awake.size > 0 && this.awake.size <= 2 && (this.load || this.awake.size > 1) &&
       Math.abs(this.speed) > 0.6 && contacts.some(c => c.stock && !c.beam)
-    const passes = rapidImpact ? 65 : guide?.pressure ? 40 :
+    // At rest a small residual between the three tyre impulses can yaw
+    // the picker off its wire over a long dwell. Converge that solve
+    // more closely (65/33/17 sweeps at 60/120/240 TPS). Keep the usual
+    // budget for travel, lift, external contacts and unloaded wheels.
+    const idleOnWire = this.picker && guided(this) && !u.drive && !changing &&
+      this.groundSpeed < .025 && firstHull === 3 && contacts.length === firstHull
+    const passes = idleOnWire ? 1 + Math.round(3840 * DT) : rapidImpact ? 65 : guide?.pressure ? 40 :
       this.awake.size ? Math.min(45, 21 + 4 * this.awake.size) : 13
     const steelRows=bladeRows(this,contacts)
     this.solveContacts(contacts, rolling?Math.max(passes,92):passive?Math.max(passes,guide?.parked?80:35):passes)
@@ -1357,6 +1372,7 @@ export class Sim {
       this.lastDeckVelocity = null
       this.demand.lerp(measured, 1 - Math.exp(-DT / 0.016))
     }
+    if(this.load?.cases?.length || this.spills.length || this.awake.size) stepCases(this)
     this.lastV.copy(this.v)
     separateBlades(this)
     this.clock += DT

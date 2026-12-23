@@ -102,6 +102,7 @@ export function restore(data) {
   const s = { __proto__: Sim.prototype, ...data }
   s.push=unpackPush(data.push)
   s.fragments=unpackFragments(data.fragments||[])
+  s.spills=(data.spills||[]).map(c=>({...c,q:quaternion(c.q),v:vector(c.v),omega:vector(c.omega)}))
   if(data.parkBodies)installBodies(s,unpackBodies(data.parkBodies),s.dockBed?trailerWorld(...bedKeys.map(k=>s[k])):fixed)
   else if (data.fixed === 'fleet') {
     const methods=Object.getPrototypeOf(rack[0])

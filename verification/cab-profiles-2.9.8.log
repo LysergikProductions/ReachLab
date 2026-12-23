@@ -1,0 +1,6 @@
+Default FOV, auto-turn settings, direction labels and Cancel passed
+5500 custom FOV, forward, reverse and cooldown 91 0.4 1.1 0
+7500 custom FOV, forward, reverse and cooldown 79 2.2 3.1 0.9
+4250 custom FOV, forward, reverse and cooldown 72 1.8 2.6 1.2
+Reload, independent quick edits and both FOV reset buttons passed
+Legacy settings preserved on 7500 and 4250. 5500 keeps the toggle and cooldown with its own FOV and speeds.
