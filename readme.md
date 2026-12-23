@@ -1,4 +1,4 @@
-# ReachLab 2.9.8
+# ReachLab 2.9.9
 
 Pick a mixed order from a warehouse rack with the ReachWorks 5500. Unload trailers with the 4250 Dockstocker or put freight away with the 7500 single reach. All three trucks share one warehouse, and the physics, instruments, audio and 3D models run offline.
 
@@ -13,7 +13,15 @@ Pick a mixed order from a warehouse rack with the ReachWorks 5500. Unload traile
 | [CarriageLab 02.1](https://lysergikproductions.com/carriagemodel/) | Change reach, tilt and side shift. Compare the stress and deflection estimates up to twice the selected rated load. | [Carriage model](carriagemodel/index.html) |
 | [7500 joystick](https://lysergikproductions.com/joystickmodel/) | Rotate the handle, operate the switches, compare the source photographs and see the control axes. | [Joystick viewer](joystickmodel/index.html) |
 
-## New in 2.9.8
+## Travel controls in 2.9.9
+
+On all three trucks, ease off the lever to coast down to the new speed. You can also release travel, then reapply it below your rolling speed. The motor picks up the load as the truck reaches the requested speed.
+
+**Move past neutral to plug.** More opposite input gives stronger braking. On the keyboard, try **Shift** with the opposite travel key for a light plug, then release Shift for full plugging. On touchscreens, use **Fine**. Keep the opposite command held to reverse.
+
+[Stopping times and controls checks](verification/release-2.9.9.md) · [How the controller works](REFERENCE.md#coasting-and-plugging)
+
+## Order picking in 2.9.8
 
 **Press K** or tap **Wire** on the 5500 in Order run. The truck starts over the wire in aisle A. Watch the [five lights on the console](screenshots/tech-wire.jpg). When they stay on, manual steering is inhibited. Use W and S to travel and Space to brake. Press K again for manual steering. Each [wide aisle](screenshots/aisle-a.jpg) has one track beside each rack.
 

@@ -118,7 +118,7 @@ export function limitDrive(s, w) {
   const p = s.pack
   // A slipping wheel can already be accelerating in reverse while the
   // chassis is still going forwards. Limit that powered phase as well.
-  if ((w.brakeMode !== 'drive' && w.brakeMode !== 'plug') ||
+  if ((w.brakeMode !== 'drive' && w.brakeMode !== 'plug' && w.brakeMode !== 'coast') ||
       w.tread * w.target < 0 || Math.abs(w.target) <= Math.abs(w.tread)) return
   const watts = Math.max(0, p.budget - p.aux - p.hydraulics) / (s.dock ? 2 : 1)
   const v = (Math.abs(w.tread) + 0.012) / 0.86

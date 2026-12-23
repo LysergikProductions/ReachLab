@@ -1,4 +1,4 @@
-# ReachLab 2.9.8 technical reference
+# ReachLab 2.9.9 technical reference
 
 Open **ReachLab.html** in a WebGL 2 browser with JavaScript enabled. The first run starts on the 5500 in aisle A. The [feature guide](features.md) covers all three models and the loading dock. The older 4250 and 7500 static export notes below apply to those vehicles only.
 
@@ -253,6 +253,16 @@ Use **Cab → FOV** or **Setup** to change **Hide preview at**. The 3.0 km/h def
 **Follow pallet edge or fork tips** starts as both fork undersides clear the normal eye line. Follow blends in over 255 mm. The operator gradually leans back as the forks rise, up to a nominal 68 mm at full lift. The view leaves space below the working edge for the display. Narrow fields of view give priority to the tips or edge.
 
 The camera favours a steady posture while lifting and makes finer corrections through gaps in the guard as motion slows. New visibility checks retain the current head and gaze velocity. The mast, guard and load can still block the view. Drag to look or lean manually. That pose holds until an operator lift or lower command moves the carriage, or **Home** resets the view. Disable Follow in **Cab → FOV** or **Setup** to stay in manual control.
+
+## Coasting and plugging
+
+On the 7500, 4250 and 5500, easing off sets a lower travel target immediately. The [drive controller](src/physics.js) starts a renewed request from the speed already attained, even when the handle is still returning. At tight steering angles the rear pivot travels mostly sideways, so the controller uses path speed for its magnitude and signed longitudinal speed for direction.
+
+A lower same-direction request uses the selected coast limit until the truck catches the target. [The wheel solver](src/wheels.js) retains that target throughout the coast. Torque falls as the wheel approaches it, then the motor can supply just enough power to hold speed. A complete release still targets zero. Only full releases start the distance meter. The HUD and drive-state field also show partial coasts.
+
+For a normalised opposite request of magnitude *a*, the estimated total retarding force limit is **C + a × (10,300 N − C)**. C is the current coast force limit, bounded at 10,300 N for the low-speed handoff. The calculation uses the commanded input after the mouse response curve or USB calibration. Shift and touch Fine scale it by the ratio of fine travel speed (up to 0.55 m/s) to the current speed cap. A full opposite command without Fine retains the previous maximum. The linear response is a simulation assumption. The [measurements](verification/release-2.9.9.md) show how stopping time varies with traction, direction and load.
+
+The 4250 divides effort between its drives after projecting travel into each wheel’s rolling direction. The 4250 and 5500 use 4,300, 3,000 and 1,850 N for Short, Medium and Long. Their brief 7,400 N Short return phase continues to decay even with the lever held partway. Automatic speed limits retain braking authority above the cap, with a 0.025 m/s allowance for small path-speed differences on turns during partial roll-off. Deadman, power loss, tip and wire-loss stops take priority.
 
 ## 7500 coast settings
 

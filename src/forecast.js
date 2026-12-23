@@ -164,6 +164,8 @@ export function point(s) {
     rpmCursor: s.rpmCursor,
     speed: s.speed,
     tractionRef: s.tractionRef, groundSpeed: s.groundSpeed,
+    coastLeft: s.wheels[0].coastHandle, coastRight: s.wheels[1].coastHandle,
+    coastRear: s.wheels[3].coastHandle,
     turnCap: s.turnCap, turnFrom: s.turnFrom, turnTarget: s.turnTarget, turnTime: s.turnTime,
     mass: s.mass.mass,
     x: s.o.x,
@@ -231,6 +233,8 @@ export function agrees(expected, s) {
       expected.rpmCursor === s.rpmCursor &&
       expected.speed === s.speed &&
       expected.tractionRef === s.tractionRef && expected.groundSpeed === s.groundSpeed &&
+      expected.coastLeft === s.wheels[0].coastHandle && expected.coastRight === s.wheels[1].coastHandle &&
+      expected.coastRear === s.wheels[3].coastHandle &&
       expected.turnCap === s.turnCap && expected.turnFrom === s.turnFrom &&
       expected.turnTarget === s.turnTarget && expected.turnTime === s.turnTime &&
       expected.mass === s.mass.mass

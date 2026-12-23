@@ -34,7 +34,7 @@ import { resetMast, stepSway, stageSpeed, finishStage, mastExtension } from './m
 import { resetHoist, metered, resistTilt, seatGoal, guideRows, slide, settleGuide } from './hoist.js'
 import { free, stable, supports, results, tryStick, carried } from './bearing.js'
 import { ForkFlex, drop, pocketBase, bladeEnd, plasticDrop } from './flex.js'
-import { CoastMeter, coastForces, coastLimit, validCoast, stoppedSpeed } from './coast.js'
+import { CoastMeter, coastForces, fineSpeed, returnRate, validCoast, stoppedSpeed } from './coast.js'
 import { clearPose, remember } from './recovery.js'
 import { buildWheels, swivel, dockDriveAngle, spinSpeed, finishWheel, setDriveBrake } from './wheels.js'
 import { Vector3 as V, Quaternion, Matrix3, Euler } from 'three'
@@ -79,6 +79,7 @@ const mm = (value) => Math.round(1000 * value)
 const cross = (a, b) => new V().crossVectors(a, b)
 const yawQ = (a) => new Quaternion().setFromAxisAngle(up, a)
 const contactOffset = -0.003
+const handleRate = 2.5 // full travel fractions per second
 // On a flat spawn, solve for tyre deflections which balance weight and
 // both static moments. This avoids dropping the raised assembly onto its
 // tyres when comparing different mast heights. A lightly loaded support
@@ -612,7 +613,7 @@ export class Sim {
     else this.steerHold = 0
     // Preserve handle response, including the faster return to neutral.
     // The height/reach governor acts downstream on propulsion only.
-    this.handle = u.brake ? 0 : move(this.handle, u.drive || 0, DT * (u.drive ? 2.5 : 4.3))
+    this.handle = u.brake ? 0 : move(this.handle, u.drive || 0, DT * (u.drive ? handleRate : returnRate))
     const scale = u.fine ? 0.23 : 1
     const share = Math.min(mass / this.spec.cap, 1)
     const speed = hoistRate(this, mass, u.lift < 0)
@@ -791,9 +792,17 @@ export class Sim {
     this.L.addScaledVector(row.t, d)
   }
   travelTarget(u, governed) {
-    const cap = u.fine ? Math.min(0.55, this.limit) : this.limit
-    const request = this.handle * cap
+    const cap = u.fine ? Math.min(fineSpeed, this.limit) : this.limit
     const sign = Math.sign(u.drive || 0)
+    // A returning lever must neither power past a reduced command nor
+    // brake towards a stale, lower command when reapplied on the roll.
+    // Keep the launch slew from rest and through an actual reversal.
+    // At lock most of the steering pivot's motion is sideways.
+    const moving = sign * this.speed > 0 && this.groundSpeed > stoppedSpeed
+    const attained = moving ? this.groundSpeed : 0
+    const pickup = moving ? attained + handleRate * cap * DT : 0
+    const request = sign ? sign * Math.min(Math.abs(u.drive) * cap,
+      Math.max(sign * this.handle * cap, pickup)) : 0
     // Coasting, stopping, and plugging retain the normal torque paths.
     // A reversal must not store up a full launch while still plugging.
     if (!governed || !sign || u.brake || this.tip || sign * request <= 0 ||
@@ -805,7 +814,7 @@ export class Sim {
     // geometry. The tyre solver still determines actual speed and slip.
     // A fresh request starts at the speed already attained. Reductions
     // in demand or a lower speed cap take effect without an extra delay.
-    const from = Math.max(0, sign * (this.tractionRef ?? this.speed))
+    const from = Math.max(attained, sign * (this.tractionRef ?? this.speed))
     this.tractionRef = sign * Math.min(sign * request, from + 0.55 * cap * DT)
     return this.tractionRef
   }
@@ -862,17 +871,11 @@ export class Sim {
     const mult = this.dock && front ? projection : Math.hypot(Math.sin(angle), projection)
     const wanted = pathTarget * mult
     const braking = u.brake || this.tip
-    // Only a released travel command selects a coast profile. Full
-    // braking, opposite travel and a lower non-zero target take priority.
-    const released = !u.drive
-    let force
-    if (braking) force = 0
-    else if (released) force = coastLimit(this, w)
-    else if (Math.abs(this.handle) < 0.02) force = Math.abs(w.rolling) < 0.12 ? 11500 : coastForces.short
-    else force = 7400
+    const force = Math.abs(this.handle) < 0.02
+      ? (Math.abs(w.rolling) < 0.12 ? 11500 : coastForces.short) : 7400
     // Releasing fine control and travel together must never apply power
     // from the returning handle at the newly raised speed cap.
-    w.target = braking || released ? 0 : wanted
+    w.target = braking || !u.drive ? 0 : wanted
     w.maxP = w.powered ? force * DT : 0
     // Drive feedback is a force per velocity error. The solver works in
     // impulses. Keep the 2.3.0 force law and slip per newton at all rates.

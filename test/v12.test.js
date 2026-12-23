@@ -208,7 +208,13 @@ test('60 offset approaches with a turn during engagement all back out without re
       run(s, 0.5, { steer: -1, drive: 0.5, lift: 1 })
       run(s, 1.3)
       const z = s.o.z
-      run(s, 2.5, { drive: -0.2, center: 1 })
+      // A 20% plug now takes up to 1.12 s in these approaches. Give
+      // each truck the same 2.5 s of withdrawal after it turns around.
+      const reverse = { drive: -0.2, center: 1 }
+      const start = s.clock
+      while (s.speed > .025 && s.clock - start < 1.5) s.step(reverse)
+      assert.ok(s.speed <= .025, '20% plug failed to arrest the approach')
+      run(s, 2.5, reverse)
       run(s, 1)
       assert.ok(
         !s.tip && s.lifted === 0 && s.peak < 1 && s.o.z > z + 0.6,

@@ -2,7 +2,7 @@
 // Length in m, force in N, rotational inertia in kg m². See MODEL.md
 // for specimen data and assumptions behind the elastic and spin models.
 import { cornersFor, clamp, DT, G } from './spec.js'
-import { stoppedSpeed, retainingHold } from './coast.js'
+import { coastLimit, fineSpeed, returnRate, stoppedSpeed, retainingHold } from './coast.js'
 export const drive = 3
 export const driveIndex = s => s.dock ? 0 : drive
 export function buildWheels(cfg) {
@@ -61,6 +61,7 @@ export function buildWheels(cfg) {
       longSlip: null,
       driveForce: 0,
       brakeMode: 'neutral',
+      coastHandle: 0,
       brakeTorque: 0,
       brakeHits: 0,
       angularSpeed: 0,
@@ -80,9 +81,14 @@ const springCutIn = 0.8 / 3.6
 // the controller, so the drive can still slide on slick concrete.
 const plugForce = 6300
 const plugPower = 15000
+const fullPlugForce = 10300
+// Small differences between path and tread speed are normal in a turn.
+// Do not classify them as an automatic speed-limit intervention.
+const overspeedMargin = 0.025 // m/s
 export function setDriveBrake(s, w, u) {
   const wireStop = s.guidance?.mode === 'lost'
   if (u.brake || s.tip || wireStop) {
+    w.coastHandle = 0
     if (
       s.powerLoss ||
       (s.cfg.deadman === 'immediate' && (!wireStop || u.brake || s.tip)) ||
@@ -99,7 +105,13 @@ export function setDriveBrake(s, w, u) {
     }
     return
   }
+  // Carry the Short profile's brief handle-return phase across changes
+  // between release, partial demand and plug. Holding a small command
+  // must not restart it or keep the higher return torque indefinitely.
+  const returning = Math.max(0, w.coastHandle - DT * returnRate)
   if (!u.drive) {
+    w.coastHandle = returning
+    w.maxP = coastLimit(s, w, returning) * DT
     const stopped = Math.max(Math.abs(w.rolling), Math.abs(w.tread)) <= stoppedSpeed
     w.brakeMode = stopped || retainingHold(s, w) ? 'neutral' : 'coast'
     return
@@ -107,10 +119,29 @@ export function setDriveBrake(s, w, u) {
   // The input ramp can still point the old way when a reversal is
   // requested. Brake to zero until the ramp allows reverse torque.
   if (u.drive * w.target < 0) w.target = 0
-  if (Math.sign(u.drive) * w.rolling < -stoppedSpeed) {
+  const speed = Math.sign(u.drive) * w.rolling
+  if (speed < -stoppedSpeed) {
+    w.coastHandle = returning
     w.brakeMode = 'plug'
-    w.maxP = 10300 * DT
-  } else w.brakeMode = 'drive'
+    // Blend the extra opposing effort continuously from neutral. Apply
+    // this before the 4250 torque split, battery and tyre constraints.
+    const base = Math.min(fullPlugForce, coastLimit(s, w, returning))
+    // Shift gives digital controls the same smaller command as a lever
+    // requesting the fine travel speed at the current truck limit.
+    const scale = u.fine && s.limit > fineSpeed ? fineSpeed / s.limit : 1
+    const amount = Math.min(1, Math.abs(u.drive) * scale)
+    w.maxP = (base + amount * (fullPlugForce - base)) * DT
+  } else if ((u.fine || Math.abs(u.drive) < 1) && speed > stoppedSpeed &&
+      speed > Math.abs(w.target) && s.groundSpeed <= s.limit + overspeedMargin) {
+    // Keep the new target in the implicit motor solve so it can catch
+    // the roll. Automatic overspeed control retains its own authority.
+    w.coastHandle = returning
+    w.brakeMode = 'coast'
+    w.maxP = coastLimit(s, w, returning) * DT
+  } else {
+    w.coastHandle = Math.abs(s.handle)
+    w.brakeMode = 'drive'
+  }
 }
 const shrink = (p, bound) => Math.sign(p) * Math.max(0, Math.abs(p) - bound)
 // Eliminate wheel angular speed from the coupled wheel/body impulse solve.

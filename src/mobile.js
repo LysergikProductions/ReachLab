@@ -30,7 +30,7 @@ export function mountTouch() {
   el('controls').insertAdjacentHTML('afterbegin', `
     <section id="touchHelp">
       <h3>Touch controls</h3>
-      <p>Use your left thumb to steer and your right to drive. Hold a travel button to move. Release to coast, or hold Brake to stop. Tap the angle to centre the wheels. Fine toggles slow travel, steering and lift.</p>
+      <p>Use your left thumb to steer and your right to drive. Hold a travel button to move. Release to coast, or hold Brake to stop. Tap the angle to centre the wheels. Fine slows travel, steering and lift. Turn it on while driving to coast down to the lower speed. Press the opposite direction for a light plug with Fine on or a full plug with Fine off. Keep holding to reverse.</p>
       <p>Drag the scene to look around. Pinch to zoom. Drag two fingers together to lean in the cab. Use the camera button for views and the truck number for Setup. Tap the speed or lift reading for instruments.</p>
       <p class="pickerHelp">Tap Wire in Order run to follow the aisle. Tap again for manual steering. Hold Raise until the prompt asks for the gates. Stop and open the gates to face the shelf. Tap Pick once per carton, twice per stop, then close the gates. Truck travels power unit first. Forks takes you to the next bay.</p>
       <p class="pickerHelp">If a light pallet slides away, hold the pedal with your left thumb and drive Forks with your right. Lift your thumb to grip the runner. To leave a pallet behind, set it down and hold the pedal while driving Truck until the runner clears.</p>

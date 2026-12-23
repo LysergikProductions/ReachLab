@@ -50,6 +50,11 @@ with sync_playwright() as pw:
     def contact(event,*keys):
         pts = [dict(id=i+1,**point('[data-hold='+key+']')) for i,key in enumerate(keys)]
         cdp.send('Input.dispatchTouchEvent', dict(type='touch'+event,touchPoints=pts))
+        # Chromium can acknowledge cancellation before pointercancel runs.
+        # Wait for the real input state before advancing the manual clock.
+        if event in ('Cancel','End'):
+            page.wait_for_function("!document.querySelector('#touchHud [data-hold].pressed')",
+                                   polling=20, timeout=5000)
     def hold(sec,*keys,cancel=False):
         contact('Start',*keys)
         assert page.locator('#touchHud .pressed').count()==len(keys),keys
@@ -157,9 +162,23 @@ with sync_playwright() as pw:
         rotate(320,568)
         rotate(667,375)
         rotate(844,390)
+        contact('Start','KeyW')
+        tick(1.15)
+        contact('End')
         tap('#touchFine')
         assert page.locator('#touchFine').get_attribute('aria-pressed')=='true'
+        contact('Start','KeyW')
+        tick(.1)
+        assert txt('dirtext')=='Coasting' and float(txt('touchSpeed'))>2
+        contact('End')
+        contact('Start','KeyS')
+        tick(.1)
+        assert txt('dirtext')=='Plugging'
+        contact('End')
         tap('#touchFine')
+        hold(1.6,'Space')
+        assert float(txt('touchSpeed'))<.2
+        print(model,'touch Fine roll-down, plug and brake passed',flush=True)
         hold(1.12,'KeyW','KeyD','ArrowUp',cancel=True)
         capture('drive-'+model)
         assert txt('touchGear')=='F' and float(txt('touchSpeed'))>0

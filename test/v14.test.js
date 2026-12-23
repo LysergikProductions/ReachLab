@@ -65,8 +65,8 @@ test('release order holds in both directions and responds to payload', () => {
     }
   }
 })
-test('changing coast has no effect on powered travel, explicit braking or a commanded reversal', () => {
-  for (const u of [{ brake: true }, { drive: -1 }, { drive: 0.15 }]) {
+test('changing coast has no effect on acceleration, explicit braking or full plugging', () => {
+  for (const u of [{ brake: true }, { drive: -1 }, { drive: 0.9 }]) {
     const results = modes.map((mode) => {
       const s = cruise(mode)
       const activeSpeed = s.speed

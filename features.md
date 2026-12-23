@@ -220,6 +220,10 @@ Press **O** to open Setup. The scene sets the initial position, load and task. R
 
 **Count the turns.** In Cab, hold **Shift + A** past **LOCK**. On the 5500 and 7500 the disc keeps spinning while the yellow axle marker stays put. Reverse to **Shift + D** and the marker moves immediately. Count the spinner passes to the opposite lock. The defaults are three turns for the 5500 and six for the 7500. The 4250 crank stops at both limits. Each truck saves its own steering ratio.
 
+**Ease off the throttle.** In any truck on the open floor, hold **W** until Ground reaches 6 km/h. Keep holding W and add **Shift**. Watch **Coasting** change to **Driving** as the truck settles near 2 km/h. You can do the same with **Fine** on touchscreens or by easing back a mouse or USB lever.
+
+**Control plugging.** On another run, switch from W to **Shift + S** while rolling. Release Shift for a stronger plug. The farther an analogue command goes past neutral, the greater the opposing torque. Return to neutral to coast again, or keep the opposite command held to reverse. Use **Shift + V** to watch the battery response.
+
 **Compare coasting.** Choose **7500 → Open floor → Start empty** in Setup. Press **V** and select **Medium**. On a clear stretch of floor, release **W** or **S** at 6 km/h. Leave the controls alone until **Last coast** shows the time and distance. Expect about 5.9 seconds and 4.9 metres. Try **Short** and **Long** from the same speed. Allow at least 11 metres of clear floor after release for Long. **Space** or another travel input interrupts the measurement.
 
 **Try a tight turn.** Watch **Ground** at the far left of the driving panel. With travel limits enabled, the 4250 changes the cap to 8 km/h from 11° and 5 km/h from 37.5°, in either direction. Each change takes 1.5 simulated seconds. These are adjustable estimates in **Setup → Steering speed limits**. The height limit can reduce speed further.

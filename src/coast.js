@@ -1,7 +1,9 @@
 // Drive-tread force limits in N. The 4250 and 5500 retain their
-// previous profiles. A non-zero drive command uses its own return path.
+// previous profiles. Partial roll-off shares the neutral return curve.
 export const coastForces = Object.freeze({ short: 4300, medium: 3000, long: 1850 })
 export const stoppedSpeed = 0.025
+export const returnRate = 4.3
+export const fineSpeed = 0.55 // m/s
 export const validCoast = (value) => Object.hasOwn(coastForces, value)
 
 // The old Medium feel is the reference for 7500 Short. Medium is fitted
@@ -20,14 +22,14 @@ export function retainingHold(s, wheel) {
     Math.max(Math.abs(wheel.rolling), Math.abs(wheel.tread)) < 0.12
 }
 
-export function coastLimit(s, wheel) {
+export function coastLimit(s, wheel, returning = Math.abs(s.handle)) {
   const speed = Math.abs(wheel.rolling)
   if (speed <= stoppedSpeed || retainingHold(s, wheel)) return 11500
   const mode = s.cfg.coast
   if (!s.dock && !s.picker) return reachCoastForces[mode]
   if (mode === 'short') {
     if (speed < 0.12) return 11500
-    if (Math.abs(s.handle) >= 0.02) return 7400
+    if (returning >= 0.02) return 7400
   }
   return coastForces[mode]
 }

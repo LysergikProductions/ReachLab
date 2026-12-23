@@ -1,6 +1,6 @@
 import { cabDefaults } from './cabProfiles.js'
 import { homeEye, placeInCab } from './cab.js'
-import { stoppedSpeed } from './coast.js'
+import { fineSpeed, stoppedSpeed } from './coast.js'
 import { DT, DEG, aisleCentres, rackRuns, clamp } from './spec.js'
 
 export const forwardPitch = -0.18
@@ -56,7 +56,7 @@ export class CabTurn {
       if (s.guidance?.mode === 'lost') return 0
       // The power unit leads in forward. Keep each threshold reachable
       // with the governed platform raised or the precision modifier held.
-      const cap = .8 * Math.min(s.limit ?? Infinity, fine ? .55 : Infinity)
+      const cap = .8 * Math.min(s.limit ?? Infinity, fine ? fineSpeed : Infinity)
       if (speed > 0 && speed >= Math.min(cap, this.reverseThreshold)) return 1
       if (speed < 0 && -speed >= Math.min(cap, this.forwardThreshold)) return -1
       return 0

@@ -50,7 +50,8 @@ for(const truck of ['7500','4250']){
     const s=truckAtSpeed(truck,.95)
     let returned=false, draw=false
     const w=s.wheels.find(w=>w.powered)
-    for(let i=0;i<450;i++){
+    // Partial plugging takes longer than the previous full-force reversal.
+    for(let i=0;i<720;i++){
       s.step({drive:-.3})
       const p=s.pack
       if(!p.plugActive)break

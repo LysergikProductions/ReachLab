@@ -86,15 +86,18 @@ test('7500 · a short W or S tap moves less with reach extended, normal travel r
   run(s,48,{drive:1})
   assert.ok(s.speed>.25 && s.tractionRef===null)
 })
-test('7500 · lowering an analogue command takes effect without a second ramp', () => {
+test('7500 · the governor coasts to a lower request and resumes from actual speed', () => {
   const s=run(start({extension:.4}),530,{drive:.7,mouse:true})
   run(s,60,{drive:.15,mouse:true})
   close(s.tractionRef,s.limit*.15)
-  const v=s.tractionRef
+  const v=s.groundSpeed
+  assert.ok(v>s.tractionRef && s.wheels[3].brakeMode==='coast')
   s.step({drive:1,mouse:true})
   close(s.tractionRef,v+s.limit*.55*DT)
+  assert.ok(s.wheels[3].driveForce>=0)
   s.step({drive:1,fine:true})
-  assert.ok(s.tractionRef <= v+.01)
+  close(s.tractionRef,.55)
+  assert.equal(s.wheels[3].brakeMode,'coast')
 })
 test('4250 · a loaded steer tyre keeps guidance, partial unloading fades it, open gaps remove it', () => {
   const s=start({truck:'4250'})
