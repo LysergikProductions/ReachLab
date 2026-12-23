@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en-CA">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#101214">
+  <meta name="description" content="Play ReachLab, a desktop forklift simulator from Lysergik Productions. Drive three different trucks in a shared 3D warehouse.">
+  <title>Lysergik Productions — ReachLab</title>
+  <link rel="icon" href="./mark.svg" type="image/svg+xml">
+  <meta property="og:title" content="ReachLab by Lysergik Productions">
+  <meta property="og:description" content="Unload trailers, stack pallets and pick orders in a 3D warehouse. Play in your desktop browser.">
+  <meta property="og:image" content="https://lysergikproductions.com/reachlab-7500.jpg">
+  <style>
+    *{box-sizing:border-box}
+    :root{color-scheme:dark;--ink:#101214;--accent:#ffac50;--dim:#c0c5c9;--border:#ffffff29}
+    body{margin:0;background:var(--ink);color:#faf9f4;font-family:Arial,Helvetica,sans-serif;min-height:100vh;min-height:100svh;display:flex;flex-direction:column}
+    a{color:inherit;text-underline-offset:.28em}
+    a:focus-visible{outline:3px solid #fff;outline-offset:5px}
+    header,footer{display:flex;align-items:center;justify-content:space-between;gap:1.25rem;flex-wrap:wrap}
+    .wrap{width:min(88%,1360px);margin-inline:auto}
+    header{padding-block:clamp(1.25rem,4vh,2.75rem)}
+    .brand{display:flex;align-items:center;font-weight:700;gap:.72rem;font-size:clamp(1rem,2vw,1.25rem);letter-spacing:-.045em}
+    .brand img{width:2.45rem;height:2.45rem}
+    main{position:relative;isolation:isolate;display:grid;align-items:center;flex:1;min-height:clamp(32rem,62vh,48rem);border-block:1px solid var(--border);background:#15181b}
+    .scene{position:absolute;inset:0 0 0 25%;z-index:-1}
+    .scene img{display:block;width:100%;height:100%;object-fit:cover;object-position:60% 50%}
+    .scene:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#15181b 0%,#15181bf8 9%,#15181bbb 24%,#15181b05 52%),linear-gradient(0deg,#0c11172e,transparent 40%)}
+    .copy{padding-block:clamp(3rem,7vw,7rem)}
+    .eyebrow{display:flex;gap:1rem;align-items:center;color:var(--accent);font:600 .8rem/1.5 ui-monospace,monospace;text-transform:uppercase;letter-spacing:.13em}
+    .eyebrow:before{content:"";width:2rem;height:2px;background:currentColor}
+    h1{font-size:clamp(3.9rem,8.3vw,8.75rem);line-height:1.05;letter-spacing:-.077em;margin:.13em 0 .19em -.05em}
+    p{margin:0;color:#e0e3e5;font-size:clamp(1.05rem,1.5vw,1.32rem);line-height:1.54;max-width:min(33vw,23rem);text-wrap:pretty}
+    .launch{display:inline-flex;align-items:center;justify-content:center;gap:1.7rem;min-height:3.5rem;padding:.95rem 1.45rem;margin:2rem 0 1.1rem;background:var(--accent);color:#17130d;font-weight:bold;border-radius:.5rem;text-decoration:none;font-size:1.08rem}
+    .launch:hover{background:#ffc486}
+    .controls,footer{color:var(--dim);font-size:.9rem;line-height:1.5}
+    footer{padding-block:1.7rem;gap:.6rem 1.3rem}
+    footer a{text-decoration:none;display:inline-flex;align-items:center;gap:.35rem;padding-block:.3rem}
+    footer a:hover{color:white;text-decoration:underline}
+    @media(max-width:800px){
+      main{display:flex;flex-direction:column;align-items:stretch;justify-content:center;min-height:auto}
+      .scene{position:relative;inset:auto;aspect-ratio:16/9;max-height:43vh}
+      .scene img{position:absolute;object-position:62% 55%}
+      .scene:after{background:linear-gradient(0deg,#15181b,transparent 24%)}
+      .copy{padding:1.15rem 0 2.4rem}
+      .eyebrow{font-size:.72rem}
+      h1{font-size:clamp(3.1rem,15vw,5.5rem)}
+      p{max-width:26rem;font-size:1.05rem}
+      .launch{margin:1.4rem 0 .85rem}
+      footer{padding-block:1rem;font-size:.83rem}
+    }
+    @media(max-width:420px){.launch{display:flex}}
+  </style>
+</head>
+<body>
+  <header class="wrap"><div class="brand"><img src="./mark.svg" alt="">Lysergik Productions</div></header>
+  <main>
+    <div class="scene"><img src="./reachlab-7500.jpg" alt="A red 7500 reach truck lifting a pallet of cartons inside the ReachLab warehouse." width="1600" height="900" fetchpriority="high"></div>
+    <div class="copy wrap">
+      <div class="eyebrow">Forklift simulator</div>
+      <h1>ReachLab</h1>
+      <p>Unload a trailer, stack pallets and pick orders. Switch between three trucks in one 3D warehouse.</p>
+      <a class="launch" href="./reachlab/">Play ReachLab <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h17m-7-7 7 7-7 7"/></svg></a>
+      <div class="controls">Desktop browser · Keyboard and mouse</div>
+    </div>
+  </main>
+  <footer class="wrap"><span>ReachLab 2.9.2</span><a href="https://github.com/LysergikProductions/ReachLab/tree/7a223a557e51129fd7df2e55877595ac7ba3c571">Source on GitHub <span aria-hidden="true">↗</span></a></footer>
+</body>
+</html>
