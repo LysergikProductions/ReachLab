@@ -1,0 +1,13 @@
+TPS load_kg direction steps result
+60 0 forks 273 identical
+60 0 truck 273 identical
+60 1100 forks 291 identical
+60 1100 truck 292 identical
+120 0 forks 545 identical
+120 0 truck 546 identical
+120 1100 forks 582 identical
+120 1100 truck 583 identical
+240 0 forks 1090 identical
+240 0 truck 1092 identical
+240 1100 forks 1164 identical
+240 1100 truck 1167 identical

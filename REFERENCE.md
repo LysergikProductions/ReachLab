@@ -1,4 +1,4 @@
-# ReachLab 2.9.6 technical reference
+# ReachLab 2.9.7 technical reference
 
 Open **ReachLab.html** in a WebGL 2 browser with JavaScript enabled. The first run starts on the 5500 in aisle A. The [feature guide](features.md) covers all three models and the loading dock. The older 4250 and 7500 static export notes below apply to those vehicles only.
 
@@ -250,15 +250,29 @@ Use **Cab → FOV** or **Setup** to change **Hide preview at**. The 3.0 km/h def
 
 The camera favours a steady posture while lifting and makes finer corrections through gaps in the guard as motion slows. New visibility checks retain the current head and gaze velocity. The mast, guard and load can still block the view. Drag to look or lean manually. That pose holds until an operator lift or lower command moves the carriage, or **Home** resets the view. Disable Follow in **Cab → FOV** or **Setup** to stay in manual control.
 
+## 7500 coast settings
+
+Releasing the travel control sets the motor speed target to zero. [The coast profile](src/coast.js) limits the retarding force at the drive tread. Tyre resistance, wheel slip and the truck’s moving mass determine the resulting path and time. The 5500 and 4250 keep their previous coast settings.
+
+| 7500 profile | Force limit at the drive tread | Basis |
+| --- | ---: | --- |
+| Short | 3,000 N | Reuses the 2.9.6 Medium response, including the handle return. |
+| Medium | 710 N | Calibrated to a reported 5.6–6.1 s from 6 km/h to a stop with empty forks. |
+| Long | 50 N | Estimate for a near-free roll. Tyre resistance accounts for most of the slowing. |
+
+At or below 0.025 m/s the drive restores the 11,500 N holding limit. Once the 7500 is holding at rest, brief disturbances below 0.12 m/s at the tread and wheel contact retain that limit. This keeps the truck from switching into Long coast when a stationary operator extends a pallet against another load. The tyres can still slip. Powered travel, plugging and the deadman brake have separate torque controls.
+
+The [measurement runs](verification/release-2.9.7.md) include both directions at 60, 120 and 240 physics steps per second. Press **V** to compare results in the simulator. The coast meter stops timing at 0.09 km/h, just before **Ground** rounds to 0.0 km/h.
+
 ## 4250 steering speed limits
 
 The 4250 reads the actual rear wheel angle and the **Ground** value at the far left of the driving panel. Ground speed measures horizontal motion at the rear steering pivot. The drive-wheel tread speeds can differ greatly in a tight turn, even reversing on the inside wheel.
 
 | Wheel angle either way | Default ground speed cap |
 | --- | ---: |
-| Below 15° | 12.9 km/h |
-| From 15° to below 45° | 8.0 km/h |
-| 45° and above | 4.0 km/h |
+| Below 11° | 12.9 km/h |
+| From 11° to below 37.5° | 8.0 km/h |
+| 37.5° and above | 5.0 km/h |
 
 The two angles and reduced speeds are simulator estimates. Change them in **Setup → Steering speed limits**. Each crossing starts a 1.5-second eased transition from the current limit, including when straightening or reversing a turn before the last transition ends. The lower of the height and steering limits applies in both travel directions. The drive and tyre model still determines actual acceleration and braking, so brief overshoot and small speed differences can occur. Turning off **Travel limits by height and steering** disables both limits for experiments. The 7500 retains its own travel controls.
 

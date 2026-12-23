@@ -1,16 +1,24 @@
-# ReachLab 2.9.6
+# ReachLab 2.9.7
 
 Pick six cases from a warehouse rack with the ReachWorks 5500. Unload trailers with the 4250 Dockstocker or put freight away with the 7500 single reach. All three trucks share one warehouse, and the physics, instruments, audio and 3D models run offline.
 
 [Open ReachLab](ReachLab.html) · [5500 reference drawings and photographs](ReachLab-2.9.1-Reference.html) · [Feature guide](features.md) · [Technical reference](REFERENCE.md)
 
-## New in 2.9.6
+## New in 2.9.7
+
+Try the **7500** on **Open floor** with empty forks. Press **V**, select a coast setting and release travel at 6 km/h. On level concrete, **Short** stops in about 2 seconds and feels like Medium in 2.9.6. The new **Medium** takes about 5.9 seconds, in line with a timed empty run. **Long** rolls for about 13 seconds with a little motor braking. Load and floor conditions affect the result.
+
+The **4250 Dockstocker** now eases towards 8 km/h at 11° of steering and 5 km/h at 37.5° in either direction. Each transition takes 1.5 seconds. Both angles are adjustable to 0.1° in Setup.
+
+See the [coast measurements and steering checks](verification/release-2.9.7.md).
+
+## 5500 controls in 2.9.6
 
 The 5500 has [curved steel jaws](screenshots/5500-grippers.jpg) with smooth heels and three staggered rows of teeth. Open **6 → Clamp → Under covers** to see the [return springs and pull bars](screenshots/5500-under-covers.jpg). Watch a stringer spread the jaws one at a time or hold **L** to pull both clear. The contact model uses the same curved edge you see on screen.
 
 **6 → Pedal** shows the [recessed release](screenshots/5500-pedal.jpg) at the bottom of the console. **6 → Handle** shows the [concave thumb lever](screenshots/5500-grip.jpg) moving with **↑ / ↓**. The 4250 and 7500 keep their original paddles.
 
-The Dockstocker’s steering speed cap now eases towards 8 km/h at 15° and 4 km/h at 45° in either direction. Each transition takes 1.5 s. See the [build checks](verification/release-2.9.6.md) and [modelling notes](PICKER-CHASSIS.md#pallet-clamp).
+See the [2.9.6 build checks](verification/release-2.9.6.md) and [modelling notes](PICKER-CHASSIS.md#pallet-clamp).
 
 ## Trying the grippers
 

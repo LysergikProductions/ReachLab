@@ -22,7 +22,7 @@ The [reference notes](../PICKER-CHASSIS.md#pallet-clamp) identify which dimensio
 
 ## 4250 steering speed limits
 
-The [boundary tests](../test/dockSpeed.test.js) cover steering left and right, forward and reverse drive, the 1.5-second transitions and user-defined limits. The [72 driving runs](4250-ground-speed.log) use 60, 120 and 240 steps per second with a low, unloaded carriage. The steering cap is 12.875 km/h below 15°, 8 km/h from 15° to below 45° and 4 km/h at 45° or more. After settling, the largest observed difference between the requested cap and simulated ground speed was 0.088 km/h.
+The [boundary tests](../test/dockSpeed.test.js) cover steering left and right, forward and reverse drive, the 1.5-second transitions and user-defined limits. The [72 driving runs](https://github.com/LysergikProductions/ReachLab/blob/01cf4ae9e10f4f9bdc38ee0f68a3345a2bd2aba4/verification/4250-ground-speed.log) use 60, 120 and 240 steps per second with a low, unloaded carriage. The steering cap is 12.875 km/h below 15°, 8 km/h from 15° to below 45° and 4 km/h at 45° or more. After settling, the largest observed difference between the requested cap and simulated ground speed was 0.088 km/h.
 
 ## Standalone browser checks
 

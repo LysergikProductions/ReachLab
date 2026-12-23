@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Sim } from '../src/physics.js'
-import { coastForces, stoppedSpeed } from '../src/coast.js'
+import { reachCoastForces, stoppedSpeed } from '../src/coast.js'
 import { def, DT } from '../src/spec.js'
 import { drive as poweredWheel } from '../src/wheels.js'
 import { sample, csv } from '../src/telemetry.js'
@@ -18,7 +18,7 @@ function cruise(coast, sign = 1, mass = 1100) {
   return run(s, 2.2, { drive: (sign * 8) / (mass > 680 ? 12.1 : 12.9) })
 }
 function coastToRest(s) {
-  const end = s.clock + 10
+  const end = s.clock + 20
   do {
     s.step({})
     assert.ok(!s.contact && !s.tip && s.clock < end)
@@ -33,7 +33,7 @@ test('Medium is the initial and fallback coast selection', () => {
   for (const mode of modes) assert.equal(new Sim({ coast: mode }).cfg.coast, mode)
 })
 test('flat ground release at 8 km/h gives three distinct distances with a 1,100 kg pallet', () => {
-  const expected = [2.448, 3.566, 5.167]
+  const expected = [3.566, 9.302, 17.331]
   modes.forEach((mode, i) => {
     const s = cruise(mode)
     near(s.speed * 3.6, 8, 0.03)
@@ -42,7 +42,7 @@ test('flat ground release at 8 km/h gives three distinct distances with a 1,100 
     assert.ok(!r.active && !r.partial)
     assert.equal(r.profile, mode)
     near(r.distance, expected[i], 0.02)
-    near(r.elapsed, [2.24, 3.19, 4.61][i], 0.015)
+    near(r.elapsed, [3.19, 8.30, 15.46][i], 0.015)
     near(r.distance, start - s.o.z, 0.002)
     run(s, 0.6)
     assert.ok(s.groundSpeed < 0.002)
@@ -55,7 +55,12 @@ test('release order holds in both directions and responds to payload', () => {
     for (const mass of [0, 2041]) {
       const lengths = modes.map((mode) => coastToRest(cruise(mode, sign, mass)).distance)
       assert.ok(lengths[0] < lengths[1] && lengths[1] < lengths[2])
-      if (lighter) assert.ok(lengths.every((value, i) => value > lighter[i]))
+      if (lighter) {
+        assert.ok(lengths[0] > lighter[0] && lengths[1] > lighter[1])
+        // With only 50 N of motor drag, shifting weight onto the
+        // small front rollers increases rolling loss per unit of mass.
+        assert.ok(lengths[2] < lighter[2])
+      }
       lighter = lengths
     }
   }
@@ -77,17 +82,21 @@ test('neutral controls real motor effort and the wheel contact still limits dece
   for (const mode of modes) {
     const s = run(cruise(mode), 0.35),
       w = s.wheels[poweredWheel]
-    near(w.driveForce, -coastForces[mode], 1)
+    near(w.driveForce, -reachCoastForces[mode], 1)
     assert.equal(w.target, 0)
     assert.ok(s.wheels.every((wheel, i) => i === poweredWheel || wheel.driveForce === 0))
   }
-  const dry = cruise('medium')
-  const slick = cruise('medium')
-  slick.cfg.mu = 0.15
-  run(dry, 0.45)
-  run(slick, 0.45)
-  assert.ok(slick.speed > dry.speed + 0.05)
-  assert.ok(slick.wheels[poweredWheel].tread < slick.speed)
+  // The 2.9.6 Medium effort now applies in Short. With the new
+  // Medium torque a much slicker surface is needed to saturate grip.
+  for (const [mode,mu,seconds] of [['short',.15,.45],['medium',.02,1]]) {
+    const dry = cruise(mode)
+    const slick = cruise(mode)
+    slick.cfg.mu = mu
+    run(dry, seconds)
+    run(slick, seconds)
+    assert.ok(slick.speed > dry.speed + 0.05)
+    assert.ok(slick.wheels[poweredWheel].tread < slick.speed)
+  }
 })
 test('releasing Shift and travel together never commands a burst at the higher speed cap', () => {
   for (const mode of modes) {

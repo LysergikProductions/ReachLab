@@ -1,9 +1,36 @@
-// The 7500 manual names three release settings but provides no curves.
-// These are estimated tangential force limits (N) at the drive tread.
-// Short retains the 1.3.1 force limits during and after handle return.
+// Drive-tread force limits in N. The 4250 and 5500 retain their
+// previous profiles. A non-zero drive command uses its own return path.
 export const coastForces = Object.freeze({ short: 4300, medium: 3000, long: 1850 })
 export const stoppedSpeed = 0.025
 export const validCoast = (value) => Object.hasOwn(coastForces, value)
+
+// The old Medium feel is the reference for 7500 Short. Medium is fitted
+// to 5.6–6.1 s from 6 km/h on empty forks. Long adds only about a tenth
+// of the empty truck’s default rolling resistance as motor drag.
+export const reachCoastForces = Object.freeze({
+  short: coastForces.medium, medium: 710, long: 50
+})
+
+// A pallet pressing back against the extending carriage can briefly move
+// the drive contact faster than 0.025 m/s. While already holding at rest,
+// give the reach truck the same low-speed margin as handle take-up.
+// This never engages during a coast or constrains chassis motion.
+export function retainingHold(s, wheel) {
+  return !s.dock && !s.picker && wheel.brakeMode === 'neutral' &&
+    Math.max(Math.abs(wheel.rolling), Math.abs(wheel.tread)) < 0.12
+}
+
+export function coastLimit(s, wheel) {
+  const speed = Math.abs(wheel.rolling)
+  if (speed <= stoppedSpeed || retainingHold(s, wheel)) return 11500
+  const mode = s.cfg.coast
+  if (!s.dock && !s.picker) return reachCoastForces[mode]
+  if (mode === 'short') {
+    if (speed < 0.12) return 11500
+    if (Math.abs(s.handle) >= 0.02) return 7400
+  }
+  return coastForces[mode]
+}
 
 // Measure actual horizontal rear-axle path length, including turns. The
 // meter observes the solver and never feeds a requested distance back in.

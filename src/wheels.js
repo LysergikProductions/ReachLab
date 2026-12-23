@@ -2,7 +2,7 @@
 // Length in m, force in N, rotational inertia in kg m². See MODEL.md
 // for specimen data and assumptions behind the elastic and spin models.
 import { cornersFor, clamp, DT, G } from './spec.js'
-import { stoppedSpeed } from './coast.js'
+import { stoppedSpeed, retainingHold } from './coast.js'
 export const drive = 3
 export const driveIndex = s => s.dock ? 0 : drive
 export function buildWheels(cfg) {
@@ -99,7 +99,8 @@ export function setDriveBrake(s, w, u) {
     return
   }
   if (!u.drive) {
-    w.brakeMode = Math.max(Math.abs(w.rolling), Math.abs(w.tread)) > stoppedSpeed ? 'coast' : 'neutral'
+    const stopped = Math.max(Math.abs(w.rolling), Math.abs(w.tread)) <= stoppedSpeed
+    w.brakeMode = stopped || retainingHold(s, w) ? 'neutral' : 'coast'
     return
   }
   // The input ramp can still point the old way when a reversal is

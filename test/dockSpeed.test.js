@@ -18,7 +18,7 @@ test('4250 • two symmetric thresholds, 1.5 seconds per cap transition at all t
     for(const hz of [60,120,240]) for (const side of [-1,1]) {
       setPhysicsRate(hz)
       const s=dock()
-      for(const [a,target] of [[14.99,max],[15,8],[15.01,8],[44.99,8],[45,4],[45.01,4],[87,4],[44.99,8],[15,8],[14.99,max]]) {
+      for(const [a,target] of [[10.99,max],[11,8],[11.01,8],[37.49,8],[37.5,5],[37.51,5],[87,5],[37.49,8],[11,8],[10.99,max]]) {
         const from = s.turnCap*3.6
         s.steer=side*a*DEG
         for(let i=1;i<=hz*rampSeconds;++i) {
@@ -34,9 +34,9 @@ test('4250 • two symmetric thresholds, 1.5 seconds per cap transition at all t
   } finally {setPhysicsRate(initial)}
 })
 
-test('4250 • forward and reverse travel cross both 15° and 45° thresholds on either side',()=>{
+test('4250 • forward and reverse travel cross both 11° and 37.5° thresholds on either side',()=>{
   for(const drive of [-1,1]) for(const side of [-1,1]){
-    for(const [angle,before,after] of [[15,max,8],[45,8,4]]){
+    for(const [angle,before,after] of [[11,max,8],[37.5,8,5]]){
       const s=dock()
       s.steer=side*(angle-.01)*DEG
       run(s,TPS*rampSeconds)
@@ -57,7 +57,7 @@ test('4250 • forward and reverse travel cross both 15° and 45° thresholds on
 
 test('4250 • crossing a second threshold or unwinding mid-ramp retargets from the current limit',()=>{
   const s=dock()
-  for(const [deg,next] of [[24,8],[58,4],[42,8],[0,max]]) {
+  for(const [deg,next] of [[24,8],[58,5],[35,8],[0,max]]) {
     const before=s.turnCap*3.6
     s.steer=deg*DEG
     for(let i=0;i<TPS*rampSeconds/2;i++)stepTurnLimit(s)
@@ -86,9 +86,9 @@ test('4250 • the 1.5-second ramp is measured in physics time, including while 
   near(s.limit*3.6,8)
   s.steer=-65*DEG
   run(s,TPS*rampSeconds/2)
-  near(s.limit*3.6,6)
+  near(s.limit*3.6,6.5)
   run(s,TPS*rampSeconds/2)
-  near(s.limit*3.6,4)
+  near(s.limit*3.6,5)
   assert.ok(s.recover())
   near(s.steer,0)
   near(s.turnCap*3.6,max)
@@ -97,16 +97,16 @@ test('4250 • the 1.5-second ramp is measured in physics time, including while 
 
 test('4250 • Ground feedback is independent of tread slip, RPM and signed fore-aft speed',()=>{
   const s=dock()
-  s.limit=s.turnCap=4/3.6
+  s.limit=s.turnCap=5/3.6
   for(const side of [-1,1]){
     const request=side*s.limit
     s.wheels[0].tread=10
     s.wheels[1].tread=-8
     s.driveRpmSMA=400
     s.speed=side*.02
-    s.groundSpeed=3.99/3.6
+    s.groundSpeed=4.99/3.6
     near(governGroundSpeed(s,request),request)
-    s.groundSpeed=4.6/3.6
+    s.groundSpeed=5.6/3.6
     assert.ok(Math.abs(governGroundSpeed(s,request)) < s.limit)
     assert.equal(Math.sign(governGroundSpeed(s,request)),side)
     near(governGroundSpeed(s,request*.5),request*.5)
@@ -119,11 +119,11 @@ test('4250 • full throttle follows the ground-speed cap even when the inside f
     s.steer=angle*DEG
     run(s,TPS*rampSeconds+30)
     run(s,TPS*3,{drive})
-    const expected=Math.abs(angle)>=45?4:8
+    const expected=Math.abs(angle)>=37.5?5:8
     near(s.limit*3.6,expected)
     near(s.groundSpeed*3.6,expected,.13)
     assert.equal(Math.sign(s.speed),drive)
-    if(expected===4){
+    if(expected===5){
       assert.ok(s.wheels[0].tread*s.wheels[1].tread<0)
       assert.ok(Math.abs(s.speed)*3.6<.4)
     }

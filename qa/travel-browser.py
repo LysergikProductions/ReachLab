@@ -1,0 +1,96 @@
+"""Check turn limits, fractional angle entry and coasting in the offline build."""
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+import os, re
+
+root = Path(__file__).resolve().parents[1]
+build = Path(os.getenv('REACHLAB', root / 'ReachLab.html')).resolve()
+errors, remote = [], []
+with sync_playwright() as pw:
+    browser = pw.chromium.launch(executable_path=os.getenv('CHROMIUM'), args=[
+        '--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader'])
+    page = browser.new_page(viewport={'width':1280,'height':800})
+    page.set_default_timeout(150000)
+    page.context.set_offline(True)
+    page.on('pageerror',lambda exc: errors.append(exc.stack))
+    page.on('request',lambda req: remote.append(req.url) if req.url.startswith(('http:','https:')) else None)
+    page.add_init_script("""
+      let frames=[],ms=1000
+      performance.now=()=>ms
+      window.requestAnimationFrame=f=>frames.push(f)
+      window.next=dt=>{ms+=dt*1000;for(const f of frames.splice(0))f(ms)
+        if(!document.querySelector('#error').hidden)throw Error(document.querySelector('#error').textContent)}
+    """)
+    page.goto(build.as_uri()+'#low')
+    page.wait_for_function("document.body.dataset.ready || !document.querySelector('#error').hidden",polling=100)
+    def tick(dt=.04):
+        page.evaluate('dt=>next(dt)',dt)
+        assert not errors, errors
+    def click(selector):
+        page.locator(selector).evaluate('e=>e.click()')
+    def text(name):
+        return page.locator('#'+name).text_content()
+    def setup(truck):
+        page.keyboard.press('o')
+        click('[data-truck="'+truck+'"]')
+        click('[data-loc="open"]')
+        if page.locator('#startEmpty').is_enabled():
+            click('#startEmpty')
+    def apply(truck):
+        click('#apply')
+        tick(.15)
+        assert truck in text('modelTitle')
+    def turn_defaults():
+        inputs=page.locator('#num-turnAngle1,#num-turnSpeed1,#num-turnAngle2,#num-turnSpeed2')
+        assert inputs.evaluate_all('items=>items.every(e=>e.validity.valid)')
+        assert inputs.evaluate_all('items=>items.map(e=>e.valueAsNumber)')==[11,8,37.5,5]
+        assert '37.5°' in text('turnSummary')
+    def edit(value):
+        page.locator('#num-turnAngle2').evaluate("""(e,v)=>{
+          e.value=v;e.dispatchEvent(new Event('input'));e.dispatchEvent(new Event('change'))
+        }""",value)
+    tick(0)
+    tick()
+    setup('4250')
+    turn_defaults()
+    edit(40.5)
+    assert '40.5°' in text('turnSummary')
+    click('#turnReset')
+    turn_defaults()
+    edit(37.5)
+    apply('4250')
+    page.keyboard.press('o')
+    turn_defaults()
+    print('4250 applied, reopened and reset',text('turnSummary'),flush=True)
+    apply('4250')
+    page.keyboard.down('d')
+    tick(.45)
+    tick(.40)
+    page.keyboard.up('d')
+    for _ in range(6):tick(.42)
+    print('4250 tight turn cap',text('limit'),flush=True)
+    assert float(text('limit'))==5
+    for key in ['w','s']:
+        setup('7500')
+        click('#coast [data-coast="medium"]')
+        apply('7500')
+        if page.locator('#wheelView').get_attribute('aria-expanded')!='true':
+            page.keyboard.press('v')
+        tick(.15)
+        page.keyboard.down(key)
+        tick(.42)
+        tick(.42)
+        tick(.204)
+        page.keyboard.up(key)
+        tick(.10)
+        print('7500',key,'release',text('coastReadout'),flush=True)
+        for _ in range(15):tick(.44)
+        reading=text('coastReadout')
+        print('7500',key,text('coastStatus'),reading,'ground',text('speed'),flush=True)
+        speed,distance,elapsed=map(float,re.findall(r'\d+\.?\d*',reading))
+        assert abs(speed-6)<=.05 and 5.6<=elapsed<=6.1 and 4.7<distance<5.2
+        assert 'Last coast' in text('coastStatus') and 'Medium' in text('coastStatus')
+        assert float(text('speed'))==0
+    assert not errors and not remote,(errors,remote)
+    print('Offline travel controls passed')
+    browser.close()

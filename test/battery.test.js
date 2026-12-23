@@ -63,7 +63,7 @@ test('Lowering uses gravity. A disengaged battery draws no current and re-enabli
 })
 test('Coulomb counting follows actual current. Regeneration returns energy. A locked drive never regenerates', () => {
   for (const locked of [true, false]) {
-    const s = new Sim({ charge: 70, deadman: 'immediate', mass: 0 })
+    const s = new Sim({ charge: 70, deadman: 'immediate', mass: 0, coast: 'short' })
     run(s, 295, { drive: 1 })
     const p = s.pack,
       start = p.charge
@@ -74,6 +74,18 @@ test('Coulomb counting follows actual current. Regeneration returns energy. A lo
     close(p.watts, p.volts * p.amps)
     if (locked) assert.ok(p.amps > 0 && p.amps < 10)
     else assert.ok(p.amps < 0 && p.volts > p.ocv && p.charge > start)
+  }
+})
+test('Medium recovers charge at travel speed, while Long returns less power than the auxiliaries draw', () => {
+  for (const coast of ['medium', 'long']) {
+    const s = new Sim({ charge: 70, mass: 0, coast })
+    run(s, 295, { drive: 1 })
+    const p = s.pack, start = p.charge, polarization = p.polarization
+    s.step()
+    assert.ok(p.motorWatts < 0)
+    close(p.volts, p.ocv - polarization - p.amps * p.r)
+    if (coast === 'medium') assert.ok(p.amps < 0 && p.charge > start)
+    else assert.ok(p.amps > 0 && p.watts < p.aux && p.charge < start)
   }
 })
 test('A battery in a prediction evolves independently, and physical recovery does not replace the battery', () => {

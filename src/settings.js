@@ -166,10 +166,10 @@ export function setup(onApply, travelPreference) {
       ? turnAngle1 + '° → ' + turnSpeed1 + ' km/h  ·  ' + turnAngle2 + '° → ' + turnSpeed2 + ' km/h'
       : 'Off · Enable travel limits below'
     $('turnSummary').classList.toggle('inactive', !draft.limits)
-    // The paired angle and speed inputs bound one another. Leave a full
-    // input step between them, even with a fractional speed setting.
-    $('num-turnAngle1').max = turnAngle2 - 1
-    $('num-turnAngle2').min = turnAngle1 + 1
+    // Keep a full input step between thresholds, including fractional
+    // wheel angles such as the 37.5° tight turn setting.
+    $('num-turnAngle1').max = (turnAngle2 - 0.1).toFixed(1)
+    $('num-turnAngle2').min = (turnAngle1 + 0.1).toFixed(1)
     $('num-turnSpeed1').min = (turnSpeed2 + 0.1).toFixed(1)
     $('num-turnSpeed2').max = (turnSpeed1 - 0.1).toFixed(1)
     for (const id of turnFields) {
@@ -184,7 +184,7 @@ export function setup(onApply, travelPreference) {
     input.oninput = () => {
       if (!Number.isFinite(input.valueAsNumber)) return
       const n = clamp(input.valueAsNumber, +input.min, +input.max)
-      draft[id] = +n.toFixed(input.step === '1' ? 0 : 1)
+      draft[id] = +n.toFixed(1)
       showTurnLimits(id)
     }
     input.onchange = () => showTurnLimits()

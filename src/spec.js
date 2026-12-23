@@ -120,7 +120,7 @@ export const def = {
   tilt: 0,
   limits: true,
   // Estimated 4250 steering bands. Angles in degrees, Ground speeds in km/h.
-  turnAngle1: 15, turnSpeed1: 8, turnAngle2: 45, turnSpeed2: 4,
+  turnAngle1: 11, turnSpeed1: 8, turnAngle2: 37.5, turnSpeed2: 5,
   mu: 0.68,
   palletMu: 0.4,
   forkMu: 0.3,

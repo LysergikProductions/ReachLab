@@ -32,7 +32,7 @@ import { resetMast, stepSway, stageSpeed, finishStage, mastExtension } from './m
 import { resetHoist, metered, resistTilt, seatGoal, guideRows, slide, settleGuide } from './hoist.js'
 import { free, stable, supports, results, tryStick, carried } from './bearing.js'
 import { ForkFlex, drop, pocketBase, bladeEnd, plasticDrop } from './flex.js'
-import { CoastMeter, coastForces, validCoast, stoppedSpeed } from './coast.js'
+import { CoastMeter, coastForces, coastLimit, validCoast, stoppedSpeed } from './coast.js'
 import { clearPose, remember } from './recovery.js'
 import { buildWheels, swivel, dockDriveAngle, spinSpeed, finishWheel, setDriveBrake } from './wheels.js'
 import { Vector3 as V, Quaternion, Matrix3, Euler } from 'three'
@@ -861,15 +861,8 @@ export class Sim {
     const released = !u.drive
     let force
     if (braking) force = 0
-    else if (released) {
-      // Request zero motor speed immediately, but limit retarding torque.
-      // Below the neutral indication threshold restore the holding torque.
-      const speed = Math.abs(w.rolling)
-      const short = this.cfg.coast === 'short'
-      if (speed <= stoppedSpeed || (short && speed < 0.12)) force = 11500
-      else if (short && Math.abs(this.handle) >= 0.02) force = 7400
-      else force = coastForces[this.cfg.coast]
-    } else if (Math.abs(this.handle) < 0.02) force = Math.abs(w.rolling) < 0.12 ? 11500 : coastForces.short
+    else if (released) force = coastLimit(this, w)
+    else if (Math.abs(this.handle) < 0.02) force = Math.abs(w.rolling) < 0.12 ? 11500 : coastForces.short
     else force = 7400
     // Releasing fine control and travel together must never apply power
     // from the returning handle at the newly raised speed cap.

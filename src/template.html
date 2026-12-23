@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Reach Lab 2.9.6 • ReachWorks 5500, 7500 &amp; 4250</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Reach Lab 2.9.7 • ReachWorks 5500, 7500 &amp; 4250</title>
 <style>/*CSS*/</style></head>
 <body>
 <section id="boot" role="status" aria-live="polite">
- <div><b>REACH<span>LAB</span> <small>2.9.6</small></b>
+ <div><b>REACH<span>LAB</span> <small>2.9.7</small></b>
  <h1 id="bootStep">Opening the simulator…</h1>
  <p id="bootHelp">If this screen stays here, download the HTML file and open it in desktop Chrome or Edge.</p>
  <noscript>JavaScript is disabled in this window.</noscript>
@@ -513,11 +513,11 @@
     <tbody>
      <tr><th scope="row">Straight</th><td>0</td><td id="turnFullSpeed"></td></tr>
      <tr><th scope="row">Medium turn</th>
-      <td><input type="number" id="num-turnAngle1" aria-label="Medium turn from angle in degrees" min="1" step="1"></td>
+      <td><input type="number" id="num-turnAngle1" aria-label="Medium turn from angle in degrees" min="1" step="0.1"></td>
       <td><input type="number" id="num-turnSpeed1" aria-label="Medium turn cap in km/h" max="12.8" step="0.1"></td>
      </tr>
      <tr><th scope="row">Tight turn</th>
-      <td><input type="number" id="num-turnAngle2" aria-label="Tight turn from angle in degrees" max="87" step="1"></td>
+      <td><input type="number" id="num-turnAngle2" aria-label="Tight turn from angle in degrees" max="87" step="0.1"></td>
       <td><input type="number" id="num-turnSpeed2" aria-label="Tight turn cap in km/h" min="0.5" step="0.1"></td>
      </tr>
     </tbody>
@@ -719,11 +719,11 @@
  <p>Press <b>V</b> to see how drive-wheel rpm changes the A/D rate. The teal curve shows how fast you can turn further after holding a key for 550 ms. The amber curve shows the 30% higher rate when steering back toward centre. Both slow down as the drive wheels spin faster. Full lock stays at ±87.1°. Hold Shift for 35% of either rate.</p>
  <p>The speed input is the average of the last second of absolute drive-wheel rpm. At 240 TPS this uses 240 samples. The 4250 averages its two drive wheels. For average speed <i>r</i> in rpm, the normal rate is <b>1.6 × (0.25 + 0.75 / (1 + (r / 100)²))</b> rad/s. Mouse steering, USB steering and auto-centring keep their existing response.</p>
  <h3>Precision travel</h3>
- <p>With <b>Travel limits by height and steering</b> enabled, the 4250 limits ground speed according to the angle of its rear wheels. The estimated defaults are <b>8 km/h from 15°</b> and <b>4 km/h from 45°</b> in either direction. Crossing a threshold while turning or straightening starts a 1.5-second transition from the current cap. Tune these values in <b>Setup → Steering speed limits</b>. Compare <b>Speed cap</b> with the <b>Ground</b> reading at the far left. Grip and inertia affect how quickly the truck responds.</p>
+ <p>With <b>Travel limits by height and steering</b> enabled, the 4250 limits ground speed according to the angle of its rear wheels. The estimated defaults are <b>8 km/h from 11°</b> and <b>5 km/h from 37.5°</b> in either direction. Crossing a threshold while turning or straightening starts a 1.5-second transition from the current cap. Tune these values in <b>Setup → Steering speed limits</b>. Compare <b>Speed cap</b> with the <b>Ground</b> reading at the far left. Grip and inertia affect how quickly the truck responds.</p>
  <p>With travel limits enabled, raising the forks or extending the reach slows acceleration as well as top speed. Tap W or S for short corrections. Hold Shift for finer control. Mouse Y uses the same speed limits.</p>
  <p>On the 4250, the front wheels drive and the rear pair steers. As the rear pair unloads, the difference between the front motor targets fades. If both rear tyres lift, they can still swivel while the two front motors receive the same speed target. Momentum and uneven grip can still turn the truck.</p>
  <h3>Coasting, plugging and braking</h3>
- <p>Release travel to coast. Choose Short, Medium or Long in Setup or press V to compare them during a run. Medium is the default. Longer coasts use less motor braking. The simulator remembers your choice when browser storage is available.</p>
+ <p>Release travel to coast. Choose Short, Medium or Long in Setup or press V to compare them during a run. Medium is the default. Longer coasts use less motor braking. On the 7500, Short has the feel of the previous Medium setting. With empty forks on level concrete, Medium is tuned for 5.6–6.1 seconds from 6 km/h to a stop. On Long, tyre resistance does most of the slowing. Press <b>V</b> to see the actual time and distance. The simulator remembers your choice when browser storage is available.</p>
  <p>Command the opposite direction while moving to plug. The motor applies opposing torque. Watch for <b>Plug slip</b> when the tread turns against the direction of travel. Signed rpm shows which way the drive wheel is turning.</p>
  <p><b>Shift + V</b> highlights plugging in the voltage trace and holds the last event’s minimum voltage, peak drop from resting voltage and peak discharge current. These peaks include all battery loads. Wheel torque is positive forks first and sums both drives on the 4250. Drive power includes motor losses. A negative value shows available regeneration before battery limits. Braking can return energy while the wheel still turns the old way. Motor losses draw power near zero speed and driving a slipping wheel in reverse can pull voltage down further.</p>
  <p>Hold Space to simulate lifting your foot off the deadman pedal. <b>Plug then lock</b> uses motor braking first. Near 0.8 km/h of wheel speed, the spring brake takes over. With <b>Immediate lock</b> the motor cuts out and the powered wheels lock right away. The truck can skid with the powered wheels at 0 rpm. Both modes override the coast setting.</p>

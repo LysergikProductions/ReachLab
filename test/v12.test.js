@@ -95,17 +95,22 @@ test('a pallet pressed against the dry dock stops the truck and releases when re
   assert.ok(s.o.x > start + 0.75 && s.lifted === 0 && s.peak < 1)
   close(b.p.x, -16.595, 0.003)
 })
-test('extension can nudge a pallet with the load and retract freely', () => {
-  const s = new Sim({ height: 0.22 })
-  const b = stock(s, s.o.x, 0, 4.88)
-  run(s, 3, { extend: 1 })
-  close(s.reach, truck.reach, 0.001)
-  assert.ok(b.p.z < 4.53)
-  const rest = b.p.z
-  run(s, 3, { extend: -1 })
-  close(s.reach, 0, 0.001)
-  close(rest, b.p.z, 0.002)
-})
+for (const coast of ['short', 'medium', 'long']) {
+  test('extension can nudge a pallet with the load and retract freely on ' + coast + ' coast', () => {
+    const s = new Sim({ height: 0.22, coast })
+    const b = stock(s, s.o.x, 0, 4.88)
+    const start = s.o.z
+    run(s, 3, { extend: 1 })
+    close(s.reach, truck.reach, 0.001)
+    assert.ok(b.p.z < 4.53)
+    // The truck yields under load, but remains in neutral hold.
+    assert.ok(s.o.z > start && s.o.z - start < 0.03)
+    const rest = b.p.z
+    run(s, 3, { extend: -1 })
+    close(s.reach, 0, 0.001)
+    close(rest, b.p.z, 0.002)
+  })
+}
 test('a pushed shelf load can lose support, rotate and settle on the concrete', () => {
   const s = new Sim({ height: 1.95 })
   // Aisle A, outer row. Keep the original 3.7 m approach.
