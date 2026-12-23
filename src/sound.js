@@ -608,7 +608,7 @@ export class MachineAudio {
           this.cue('body',.098,.14,-.56,1.32)
           this.cue('steel',.071,.11,.55,s.gateOpen?1.58:1.29)
         }
-        if(s.palletLocked!==prev.latch)this.cue('steel',.12,.18,.02,s.palletLocked?1.13:1.42)
+        if(s.palletGripped!==prev.runnerGrip)this.cue('steel',.12,.18,.02,s.palletGripped?1.13:1.42)
         if(s.tethered!==prev.tether)this.cue('steel',.055,.075,.31,1.78)
         if((s.load?.cases?.length||0)>prev.cases)this.cue('body',.105,.13,s.load.lateral,1.42)
       }
@@ -650,7 +650,7 @@ export class MachineAudio {
     this.last = {
       s,
       locked,
-      gate:s.gateFraction,latch:s.palletLocked,tether:s.tethered,cases:s.load?.cases?.length||0,
+      gate:s.gateFraction,runnerGrip:s.palletGripped,tether:s.tethered,cases:s.load?.cases?.length||0,
       brakeHits: w.brakeHits,
       mastHits: s.mastHits,
       floorHits: s.floorHits,

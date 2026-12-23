@@ -113,8 +113,24 @@ function steerDirection() {
 function fineSteering() {
   return keys.has('ShiftLeft') || keys.has('ShiftRight')
 }
+// A keyboard, a pointer and a thumb can overlap. Only the last release
+// takes the foot off the pedal. The command is part of the forecast
+// snapshot, so invalidate the old trajectory only when it changes.
+const pedalHolds = new Set()
+function holdPedal(source, down = false) {
+  if (down && (!sim?.picker || walker || paused || modal() || comparison?.active || document.hidden || sim.tip)) return
+  if (source === undefined) pedalHolds.clear()
+  else if (down) pedalHolds.add(source)
+  else pedalHolds.delete(source)
+  const held = pedalHolds.size > 0
+  if (sim?.picker && sim.releaseHeld !== held) {
+    sim.releaseHeld = held
+    predictor.reset()
+  }
+}
 function clearKeys() {
   touchControls?.clear()
+  holdPedal()
   keys.clear()
   reachButtons.reset()
   steeringKeys.reset()
@@ -133,6 +149,7 @@ function pause(value) {
   paused = value
   if (paused) {
     touchControls?.clear()
+    holdPedal()
     if(walker) clearKeys()
     steeringKeys.reset(steerDirection(), fineSteering())
     if (sim && Math.sign(sim.steerHold) !== steerDirection()) sim.steerHold = 0
@@ -166,7 +183,7 @@ function refreshModel() {
   $('pickPanel').hidden=!sim.picker
   $('forkTiltRow').hidden=sim.picker
   $('sideKey').innerHTML='<kbd class="keyLeft">←</kbd><kbd class="keyRight">→</kbd> '+(sim.picker?'Look':'Shift')
-  $('tiltKey').innerHTML=sim.picker?'<kbd>L</kbd> Release':'<kbd>Z</kbd><kbd>X</kbd> Tilt'
+  $('tiltKey').innerHTML=sim.picker?'<kbd>L</kbd> Hold pedal':'<kbd>Z</kbd><kbd>X</kbd> Tilt'
   $('readRear').previousElementSibling.textContent=sim.picker?'Centre drive':'Rear L / R'
   $('autoSightQuick').closest('label').hidden=sim.picker
   document.body.classList.toggle('pickerActive',!!sim.picker)
@@ -544,7 +561,7 @@ function draw() {
   // still track the fixed-step solver independently of graphics speed.
   const key =
     [
-      sim.jawLeft||0,sim.jawRight||0,sim.releaseTravel||0,sim.clampZ||0,beaconOutput(sim), sim.mastDX||0, sim.mastDZ||0,sim.gateFraction||0,+!!sim.tethered,+!!sim.palletLocked,sim.revision,
+      sim.jawLeft||0,sim.jawRight||0,sim.releaseTravel||0,sim.clampZ||0,beaconOutput(sim), sim.mastDX||0, sim.mastDZ||0,sim.gateFraction||0,+!!sim.tethered,+!!sim.palletGripped,sim.revision,
       sim.operatorInput?.lift||0, sim.operatorInput?.extend||0, sim.operatorInput?.side||0, sim.operatorInput?.tilt||0, sim.operatorInput?.joystick ?? 0,
       +!!sim.deadmanTime, +$('horn').classList.contains('active'),
       sim.o.x,
@@ -682,7 +699,7 @@ function error(e) {
     (window.self !== window.top ? 'Download the HTML and open it directly in Chrome or Edge. ' : '') +
     (graphics
       ? 'This simulator needs WebGL 2. Check graphics acceleration and restart the browser.'
-      : 'If this repeats, share this message with the simulator version (2.9.4).')
+      : 'If this repeats, share this message with the simulator version (2.9.5).')
   $('error').hidden = false
 }
 function frame(now) {
@@ -1040,7 +1057,19 @@ function wire() {
     view.dirty=true
     resetForecast()
   }
-  for(const el of document.querySelectorAll('[data-picker]'))el.onclick=()=>pickerAction(el.dataset.picker)
+  for(const el of document.querySelectorAll('[data-picker]:not([data-picker=release])'))el.onclick=()=>pickerAction(el.dataset.picker)
+  const pedal = $('pickLock').closest('button')
+  pedal.style.touchAction = 'none'
+  pedal.addEventListener('contextmenu', e => e.preventDefault())
+  pedal.addEventListener('pointerdown', e => {
+    if (e.button !== 0) return
+    e.preventDefault()
+    pedal.setPointerCapture(e.pointerId)
+    holdPedal(e.pointerId, true)
+  })
+  for (const event of ['pointerup', 'pointercancel', 'lostpointercapture'])
+    pedal.addEventListener(event, e => holdPedal(e.pointerId))
+  window.addEventListener('pagehide', () => holdPedal())
   window.addEventListener('keydown', (e) => {
     if (!modal() && view.mode === 'Cab' && (e.key === 'Alt' || e.code === 'AltLeft')) e.preventDefault()
     if (
@@ -1093,7 +1122,12 @@ function wire() {
     }
     if(k==='Escape' && wayfinding.expanded){wayfinding.toggle();return}
     if(sim.picker&&!e.altKey){
-      const a={KeyQ:'gate',KeyE:'collect',KeyL:'release',KeyX:'tether',KeyZ:'console',ArrowLeft:'opposite',ArrowRight:'rack'}[k]
+      if (k === 'KeyL') {
+        e.preventDefault()
+        if (!e.repeat) holdPedal('keyboard', true)
+        return
+      }
+      const a={KeyQ:'gate',KeyE:'collect',KeyX:'tether',KeyZ:'console',ArrowLeft:'opposite',ArrowRight:'rack'}[k]
       if(a){
         e.preventDefault()
         if(!e.repeat){
@@ -1103,9 +1137,9 @@ function wire() {
         return
       }
     }
-    // A held look or strafe key must be released before it can move a
-    // hydraulic function or steer the truck after boarding.
-    if (e.repeat && !keys.has(k) && (k.startsWith('Arrow') || k==='KeyA' || k==='KeyD')) {e.preventDefault();return}
+    // A held look, pedal or strafe key must be released before it can
+    // operate the hydraulics or steer a different truck after boarding.
+    if (e.repeat && !keys.has(k) && (k.startsWith('Arrow') || k==='KeyA' || k==='KeyD' || k==='KeyL')) {e.preventDefault();return}
     if (k === 'End' && view.mode === 'Cab') {
       e.preventDefault()
       if (!e.repeat && !sim.tip) view.cabTurn.flip(view)
@@ -1158,7 +1192,7 @@ function wire() {
     if (e.repeat) return
     if (k === 'Digit6' || k === 'Numpad6') {
       if (view.mode !== 'Orbit') chooseCam('Orbit')
-      setDetail(view,view.detail===(sim.picker?11:10)?0:!sim.dock&&!sim.picker&&view.detail===7?10:view.detail+1)
+      setDetail(view,view.detail===(sim.picker?12:10)?0:!sim.dock&&!sim.picker&&view.detail===7?10:view.detail+1)
     }
     if (k==='Escape' && view.detail>=0) setDetail(view,-1)
     if (k === 'Digit5' || k === 'Numpad5') switchBlades()
@@ -1197,6 +1231,7 @@ function wire() {
     }
   })
   window.addEventListener('keyup', (e) => {
+    if (e.code === 'KeyL') holdPedal('keyboard')
     if (keys.delete(e.code) && !walker) recordSteering(e)
   })
   window.addEventListener('blur', () => {
@@ -1232,6 +1267,7 @@ setTimeout(() => {
     wire()
     if (touch) touchControls = wireTouch({
       view, inspector, gauges:()=>gauges, icon:ico, release:releaseControls,
+      pedal:down=>holdPedal('touch',down),
       blocked:()=>paused || modal() || comparison.active,
       state:()=>({sim, walker, paused})
     })

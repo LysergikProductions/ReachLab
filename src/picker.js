@@ -4,7 +4,7 @@
 import { Vector3 as V } from 'three'
 import { clamp, pickerTruck as P } from './spec.js'
 import { face, forkRot, massProps } from './inertia.js'
-export { updateLatch } from './pickerClamp.js'
+export { updateGrippers } from './pickerClamp.js'
 import { palletBox, nearby, overlap, truckBoxes } from './geometry.js'
 
 export const orderLines=[
@@ -48,8 +48,11 @@ export function startPicker(s) {
   s.gateFraction=0
   s.gateOpen=false
   s.tethered=true
-  s.palletLocked=false
-  s.releasedUID=null
+  s.palletGripped=false
+  s.gripN=s.dragN=s.releaseTravel=0
+  s.gripUID=null
+  s.entryN=0
+  s.releaseActive=s.releaseHeld=false
   if(s.cfg.spawn==='order'){
     Object.assign(s.load,{uid:'order-5500',cases:[],height:.15,inertiaH:.15})
     for(const [i,line] of orderLines.entries()){
@@ -67,8 +70,7 @@ export function pickerSpeed(s) {
 }
 export function pickerInputs(s,u){
   if(s.gateOpen||s.gateFraction>0||!s.tethered)return {brake:true}
-  const held=!s.load && !s.pickup?.airborne && (s.palletLocked || (s.releasedUID!=null && s.releaseTravel<1))
-  return {...u,brake:u.brake || (held && !u.lift && !!u.drive),drive:held?0:u.drive,extend:0,tilt:0,side:0}
+  return {...u,extend:0,tilt:0,side:0}
 }
 const stopped=s=>s.groundSpeed<.035&&Math.abs(s.omega.y)<.04&&Math.abs(s.act.h)<.015&&!s.tip
 export function pickerSwitch(s,key) {
@@ -81,16 +83,6 @@ export function pickerSwitch(s,key) {
     if(s.h>.19)return 'Lower the platform before disconnecting'
     s.tethered=!s.tethered
     return s.tethered?'Tether connected':'Connect tether to enable motion'
-  }
-  if(key==='release'){
-    if(!s.palletLocked)return 'No stringer captured'
-    if(s.load || s.supportedKg>4 || s.pickup?.airborne)return 'Set down the pallet and lower the blades first'
-    s.releaseLeft=s.jawLeft
-    s.releaseRight=s.jawRight
-    s.releasedUID=s.lockUID
-    s.lockUID=null
-    s.palletLocked=false
-    return 'Pallet released · W to withdraw'
   }
 }
 export function orderStatus(s){
@@ -114,7 +106,7 @@ export function orderStatus(s){
   const msg=!aligned?'Line up beside rack A' : Math.abs(travel)>.32 ?
     (travel>0?'S  ·  Forks first ':'W  ·  Truck first ')+Math.abs(travel).toFixed(2)+' m' :
     Math.abs(lift)>.185?(lift>0?'↑  Raise ':'↓  Lower ')+Math.abs(lift).toFixed(2)+' m':
-    !stopped(s)?'Stop to collect':!s.tethered?'X  ·  Connect tether':!s.palletLocked?'Seat the pallet against the clamp':
+    !stopped(s)?'Stop to collect':!s.tethered?'X  ·  Connect tether':!s.palletGripped?'Seat the pallet against the clamp':
     !s.gateOpen?'Q  ·  Raise gates':s.gateFraction<1?'Opening gates…':'E  ·  Collect '+target.sku
   return {stock,count,target,travel,lift,msg,ready:msg.startsWith('E ')}
 }

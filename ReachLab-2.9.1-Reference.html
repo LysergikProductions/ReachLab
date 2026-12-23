@@ -380,10 +380,11 @@ footer a{white-space:nowrap}
 </svg>
 <h3>Operator’s view <a class="cite" href="#docA">A</a> <a class="cite" href="#docD">D</a></h3>
 <p>ReachLab pairs the flat steering disc with the same grip as the 7500 and 4250. Push toward the mast with <b>W</b> to lead with the truck. Pull with <b>S</b> to lead with the forks. The lift roller faces the steering disc.</p>
+<p>In ReachLab, the steering LEDs show the drive tyre angle on either side of centre. Green means under 5°, yellow covers 5° to 30° and red means over 30°. The amber beacon flashes twice per cycle.</p>
 <p>The gates are 1,016 mm high. ReachLab inhibits motion with the gates raised or the tether disconnected. Raymond lists the connection monitor as optional, with behaviour that depends on the installed system. <a class="cite" href="#docI">I</a></p>
 </article>
 <article class="panel">
-<svg viewBox="0 0 440 190" role="img" aria-label="Plan detail of the clamp showing opposite rotating cams capturing a centre stringer between the red forks.">
+<svg viewBox="0 0 440 190" role="img" aria-label="Plan view of two rounded grippers projecting from steel shoes. The textured rims press against a 48 mm centre stringer between the forks.">
 <rect width="440" height="190" rx="7" fill="#edf1ef"/>
 <g transform="translate(220,34) scale(.52)">
 <path fill="#cd2835" d="M-330 -17H-228V300H-330ZM228 -17H330V300H228Z"/>
@@ -393,18 +394,19 @@ footer a{white-space:nowrap}
 <rect x="-24" y="14" width="48" height="286" fill="#c49963"/>
 <path d="M-16 21L-11 89L-15 102V300M16 17L8 84V210L14 218V300" stroke="#a07842" stroke-width="2.5" fill="none"/>
 <g id="cam">
-<path d="M-184 3H-64V207L-129 279H-176L-184 272Z" fill="#52636e" stroke="#2c3a43" stroke-width="4"/>
-<path d="M-160 260L-146 276H-128L-64 204V186Z" fill="#607680"/>
-<path d="M-71 83C-42 70 -25 65 -24 89C-24 131 -44 161 -81 169H-102V91Z" fill="#18242d" stroke="#647780" stroke-width="3"/>
-<circle cx="-95" cy="119" r="13" fill="#697f89" stroke="#16242c" stroke-width="5"/>
-<path d="M-149 48V176" stroke="#778992" stroke-width="7" stroke-linecap="round"/>
+<circle cx="-70.5" cy="102" r="44.25" fill="#574d45" stroke="#27343b" stroke-width="4.5"/>
+<circle cx="-70.5" cy="102" r="44.25" fill="none" stroke="#adbbba" stroke-width="4.5" stroke-dasharray="3.2 2.59"/>
+<path d="M-182 4H-72V223Q-72 228 -76 232L-121 273Q-126 277 -133 277H-169Q-182 277 -182 263Z" fill="#52636e" stroke="#2c3a43" stroke-width="4"/>
+<path d="M-177 23V263Q-177 272 -169 272H-133Q-128 272 -124 269L-78 227" fill="none" stroke="#738994" stroke-width="3"/>
+<path d="M-178 5H-76V16H-178Z" fill="#34464f"/><path d="M-176 15H-78" stroke="#85999f" stroke-width="4" stroke-linecap="round"/>
 </g>
 <use href="#cam" transform="scale(-1 1)"/>
 </g>
 </svg>
 <h3>Stringer clamp <a class="cite" href="#docA">A</a> <a class="cite" href="#docB">B</a></h3>
-<p>Two cams turn against the pallet’s centre stringer. The clamp is 368 mm wide and 279 mm deep, with its top level with the forks. The standard specification covers 32–51 mm stringers. A wider option accommodates up to 127 mm.</p>
-<p>The simulator checks the pallet type, seating and alignment. A centred stringer can lock. A block pallet lacks a continuous centre stringer, so the lock stays open. The diagram shows the jaw shape schematically.</p>
+<p>The 368 × 279 mm clamp sits flush with the forks. The standard version accepts 32–51 mm stringers. ReachLab models the wider option for stringers up to 127 mm.</p>
+<p>A centre runner can push the grippers apart, but a light pallet may slide away. Hold <b>L</b> to press the right-foot pedal down and retract the grippers. Enter with <b>S</b>. Once seated, let go of <b>L</b> so the springs press the textured rims against the runner.</p>
+<p>To withdraw, set the pallet down, lower the forks and hold <b>L</b> while driving truck first with <b>W</b>. Otherwise the truck can drag the pallet or the runner can slip free, depending on traction and floor friction.</p>
 </article>
 </div>
 </section>

@@ -370,12 +370,11 @@ function localDemand(s, p) {
   // oppose sliding toward the heel only when the pallet is already there.
   const fx = a.x + a.y * f.crossSlope
   const fz = a.z + a.y * f.slope
-  // The teeth resist motion toward the fork tips. They give no extra
-  // lateral traction, or resistance against seating farther on the forks.
+  // A runner between the two textured pads has a finite axial force
+  // budget, independent of pallet weight. The fork faces carry the rest.
   const pull=seated?Math.max(0,fz):fz
-  const hold=s.picker && s.palletLocked && s.lockUID===p.uid && pull>0
-    ? Math.max(0,.84-s.cfg.forkMu)*w : 0
-  return { x, u, y: a.y, ratio: Math.hypot(fx, pull-Math.min(hold,Math.max(0,pull))) / w }
+  const hold=s.picker && s.gripN && s.gripUID===(p.uid??p.id)?s.gripN/p.mass:0
+  return { x, u, y: a.y, ratio: Math.hypot(fx, Math.max(0,Math.abs(pull)-hold)) / w }
 }
 export function stable(s, p, margin = 0) {
   if (s.flex.clamp) return p.kind === 'drum'

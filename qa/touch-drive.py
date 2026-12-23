@@ -123,9 +123,21 @@ with sync_playwright() as pw:
     tap('#touchGate')
     tick(.43)
     hold(2.6,'ArrowDown')
-    tap('#touchRelease')
+    contact('Start','KeyW')
+    tick(.68)
+    assert txt('touchGear')=='F' and float(txt('touchSpeed'))>.4
+    assert txt('pickLock')=='Gripping'
+    contact('End')
+    hold(.9,'Space')
+    contact('Start','KeyL','KeyW')
+    tick(.6)
+    assert txt('touchGear')=='F' and float(txt('touchSpeed'))>.4
     assert txt('pickLock')=='Released'
     capture('release')
+    contact('Cancel')
+    tick(.45)
+    assert page.locator('#touchRelease').get_attribute('aria-pressed')=='false'
+    assert txt('pickLock')=='Ready'
     print('Order workflow passed',flush=True)
     for model in ('5500','7500','4250'):
         select(model)

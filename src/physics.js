@@ -1,5 +1,6 @@
+import { runnerContact } from './pickerClamp.js'
 import { bayPose, localBays } from './bayLayout.js'
-import { configurePicker, startPicker, pickerSpeed, pickerInputs, updateLatch } from './picker.js'
+import { configurePicker, startPicker, pickerSpeed, pickerInputs, updateGrippers } from './picker.js'
 import { pickerPivot } from './inertia.js'
 import { nearFragments,fragmentRows,advanceFragments } from './fragment.js'
 import { separateBlades } from './separation.js'
@@ -304,7 +305,7 @@ export class Sim {
     resetMast(this)
     this.bearingShare = 0
     this.flex = new ForkFlex(this.load, this.tilt, cfg.attachment, this.dock, this.picker)
-    if(this.picker)updateLatch(this,true)
+    if(this.picker)updateGrippers(this,true)
     if (crackPreset(cfg)) seedCrack(this.flex.right,cfg.crackMM)
     // A low custom start with full extension and negative tilt can
     // still put the rear runner over a leg as the heel swings aft.
@@ -1236,6 +1237,7 @@ export class Sim {
     const beams = supports(this, things, boxes, rel, contacts)
     if(this.fragments.length)fragmentRows(this,contacts,looseSteel?boxes:[],a=>looseSteel.get(a).clone())
     const rolling=pushContacts(this,contacts)
+    const runner=this.picker && runnerContact(this,contacts,rel,hinge)
     wakeParkStock(this)
     if (this.awake.size) stockContacts(this, contacts)
     const passive=parkedRows(this,contacts)
@@ -1252,6 +1254,7 @@ export class Sim {
       this.awake.size ? Math.min(45, 21 + 4 * this.awake.size) : 13
     const steelRows=bladeRows(this,contacts)
     this.solveContacts(contacts, rolling?Math.max(passes,92):passive?Math.max(passes,guide?.parked?80:35):passes)
+    if(this.picker)this.dragN=runner?-runner.t.p/DT:0
     for (const a of contacts)
       if (a.w) {
         const r = a.longitudinal
@@ -1379,7 +1382,7 @@ export class Sim {
       this.focusBox.o.distanceToSquared(this.world(face(this))) > 6.25
     )
       this.focusBox = null
-    if(this.picker)updateLatch(this)
+    if(this.picker)updateGrippers(this)
     this.measure()
     this.coastMeter.afterStep(this)
     remember(this)

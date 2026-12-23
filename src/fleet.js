@@ -1,3 +1,4 @@
+import { updateGrippers } from './pickerClamp.js'
 import { Quaternion } from 'three'
 import { bayYaw } from './bayLayout.js'
 import { fragmentRows,advanceFragments } from './fragment.js'
@@ -157,7 +158,13 @@ export class Fleet {
       s.borne=null
       s.supportedKg=0
     }
-    if(s.picker){s.gateOpen=true;s.gateFraction=1;s.tethered=false}
+    if(s.picker){
+      s.gateOpen=true
+      s.gateFraction=1
+      s.tethered=s.releaseHeld=false
+      s.releaseTravel=s.dragN=0
+      updateGrippers(s,true)
+    }
     s.operatorInput={}
     s.handle=s.steerHold=0
     s.centring=false

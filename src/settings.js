@@ -115,8 +115,8 @@ const briefs = {
 }
 const pickerBriefs = {
   open: 'Hold W to travel truck first or S to go forks first. Use ↑ and ↓ to move the platform and forks together. Press End to look toward the forks or the controls.',
-  pick: 'Hold Shift + S to enter the floor pallet forks first. Stop with the pallet fully seated. Check the clamp indicator, then lift with ↑.',
-  rack: 'Hold Shift + ↓ to set down the pallet and lower the blades clear of the deck. Press L to release the clamp if locked. Hold Shift + W to withdraw the forks.',
+  pick: 'Hold Shift + S to enter the floor pallet forks first. Try Bare 29 kg. If the pallet slides ahead, hold L while entering, then let go to grip. Use W to drag or hold L + W to withdraw.',
+  rack: 'Hold Shift + ↓ to set down the pallet and lower the blades clear of the deck. Hold L to retract the grippers while withdrawing with Shift + W.',
   push: 'Two floor pallets sit beyond the carried load. Hold Shift + S to push the first into the second. Compare different floor pallet masses and grip.',
   charging: 'Bay 05 · Approach power unit first with Shift + W. Stop with Space at the bay prompt, then press Tab to step off and connect. F2 shows charging current and time remaining.',
   drain: 'Drive forks first with S to cross one side of the sloped drain. Adjust its grade below and compare wheel reactions.',
@@ -531,6 +531,10 @@ export function setup(onApply, travelPreference) {
       $('waterMass').textContent = (draft.fill * 10).toLocaleString('en-CA') + ' L'
       $('waterCog').textContent = Math.round((draft.cargoY + 0.127) * 1000) + ' mm'
     }
+    const bare=draft.spawn==='pick' && draft.truck==='5500' && draft.kind==='cartons' && draft.mass===29
+    if(bare)$('lotSummary').textContent='Bare pallet · 29 kg'
+    for(const key of ['depth','cargoY','lateral'])
+      for(const prefix of ['slide-','num-'])$(prefix+key).disabled=bare
     if (draft.testSide){tipPlan(draft); describeTipTest()}
     for (const b of $('loads').children) b.classList.toggle('active', +b.dataset.kg === draft.mass)
     let str =
@@ -600,7 +604,7 @@ export function setup(onApply, travelPreference) {
     $('runnerInputs').hidden = !picker || trailer || tank || draft.spawn==='mixed' || !!draft.testSide
     $('toolNote').hidden = !(picker || drum || extended)
     $('toolNote').textContent = picker
-      ? 'Fixed forks · The clamp locks automatically on a seated centre stringer. Set the pallet down before pressing L to release. Totes and side-entry blocks stay unclamped.'
+      ? 'Fixed forks · Springs press the grippers against the runner. Hold L to retract them during entry or withdrawal. Totes and side-entry blocks stay unclamped.'
       : drum
       ? 'The 68 kg gripper holds one drum at a time. A drum resting on top is free to move. Palletised pairs travel together on forks.'
       : 'The sleeves add 50 kg and project 433 mm past the original tips. Watch for contact beyond the far side of the pallet.'
@@ -626,7 +630,9 @@ export function setup(onApply, travelPreference) {
     $('num-crackMM').closest('.inputline').parentElement.hidden=draft.attachment!=='forks'
     $('tipSetup').hidden = !tip
     $('hydro').hidden = tip || drum
+    const bareOption = draft.spawn==='pick' && draft.truck==='5500' && draft.kind==='cartons'
     $('loads').querySelector('[data-kg="0"]').hidden = draft.spawn === 'pick'
+    $('barePallet').hidden=!bareOption
     for (const b of $('testSide').children)
       b.setAttribute('aria-pressed', String(b.dataset.side === draft.testSide))
     const depthLabel = tip ? 'Load centre from entry face' : 'Load centre from heel'

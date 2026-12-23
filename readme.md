@@ -1,18 +1,16 @@
-# ReachLab 2.9.4
+# ReachLab 2.9.5
 
 Pick six cases from a warehouse rack with the ReachWorks 5500. Unload trailers with the 4250 Dockstocker or put freight away with the 7500 single reach. All three trucks share one warehouse, and the physics, instruments, audio and 3D models run offline.
 
 [Open ReachLab](ReachLab.html) · [5500 reference drawings and photographs](ReachLab-2.9.1-Reference.html) · [Feature guide](features.md) · [Technical reference](REFERENCE.md)
 
-## New in 2.9.4
+## New in 2.9.5
 
-The **5500** still takes three turns from lock to lock by default. Hold **A** or **D** at full lock and the cab wheel and overlay keep spinning. Reverse the input and the drive tyre responds immediately. Below the height display, the centre LED is green below 10°. The next LED on either side lights yellow at 10° and the outer one lights red at 50°.
+Try **5500 → Setup → Pickup → Cartons → Bare 29 kg**. Hold **Shift + S** and watch the empty pallet slide ahead of the [spring-loaded grippers](screenshots/5500-grippers.jpg). Hold **L** while driving in to [retract the pads](screenshots/5500-release.jpg). Let go of **L** and the [foot pedal](screenshots/5500-pedal.jpg) returns immediately. Each spring presses its pad against the runner. With heavier freight the runner can spread the pads on its own.
 
-Open **6 → Clamp** to see the [spring-loaded jaws](screenshots/5500-clamp.jpg) spread around the runner. Pick a centre runner width from 32 to 127 mm in **Setup**. Once the load is supported, lower the blades and press **L** to [open the jaws](screenshots/5500-release.jpg). They reset as you withdraw.
+With the pallet resting on the floor, **W** can [drag the pallet](screenshots/5500-clamp.jpg). If the tyres run out of traction the drive wheel spins. If the timber slips through the grippers the truck pulls free. To leave the pallet behind, hold **L** throughout withdrawal with **Shift + W**. On a touch screen, keep **Hold pedal** pressed with one finger while moving with another.
 
-The [amber beacon](screenshots/5500-beacon.jpg) pulses on the fixed cover while the 5500 is powered. Press **6 → Beacon** for the close-up. When a second truck raises the parked picker, the [mast now rises with the platform](screenshots/5500-external-lift.jpg) after the carriage reaches its stops.
-
-Press **6 → Platform** to inspect the gate pivots, rubber end caps and deck edges. The [charging bays](screenshots/charging-row.jpg) now run parallel to the dock wall, leaving a clear lane on the rack side.
+Press **6** and choose **Pedal**, **Clamp** or **Handle**. The [5500 handle](screenshots/5500-grip.jpg) pivots from inside the moulded right-hand recess and retains the lift roller. The drive tyre angle shows green below 5°, yellow from 5° through 30° and red above 30°, even at rest. The [amber beacon](screenshots/5500-beacon.jpg) now flashes twice per cycle. See the [checks](verification/release-2.9.5.md) and [modelling assumptions](PICKER-CHASSIS.md).
 
 ## Play on a phone or tablet
 
@@ -30,7 +28,7 @@ The layout is selected when the page opens. Desktop windows and touchscreen lapt
 
 The 5500 starts beside the first bay in aisle A with a 29 kg empty pallet. Press **Right Arrow** to face the rack. Hold **Up Arrow** until the prompt changes to **Q · Raise gates**. Stop, open the gates with **Q** and take the Cobalt case with **E**. The scale and balance display respond to the extra 14 kg. Close the gates with **Q**.
 
-Keep following the prompt through the remaining five cases. **S** moves forks first to the next bay. **W** leads with the power unit. Use **Shift** for finer adjustments. Once you have all six cases, turn to the pallet with **End** or inspect it in **2 · Orbit**. The complete order weighs 107 kg. Lower it onto the floor and press **L** to release the stringer. Hold **W** to withdraw.
+Keep following the prompt through the remaining five cases. **S** moves forks first to the next bay. **W** leads with the power unit. Use **Shift** for finer adjustments. Once you have all six cases, turn to the pallet with **End** or inspect it in **2 · Orbit**. The complete order weighs 107 kg. Lower it onto the floor. Keep **L** pressed while withdrawing with **W**.
 
 The 5500 turns the cab view with travel by default unless you have already saved a preference. To see the tips, choose **O → Open floor → Start empty**, start the run and hold **S**. A pallet can hide the steel. **End** looks farther down at the pallet. Adjust automatic turning in **Cab → FOV**.
 
@@ -126,7 +124,7 @@ All five trailers, the stock, truck positions and batteries stay in the same run
 | Brake by releasing the simulated deadman pedal | Space |
 | Raise or lower the forks | ↑ / ↓ |
 | Face rack, other side or console on the 5500 | → / ← / Z |
-| Open or close gates, pick case, release landed pallet, toggle tether | Q / E / L / X |
+| Open or close gates, pick case, retract grippers, toggle tether | Q / E / hold L / X |
 | Side shift or tilt on the 7500 and 4250 | ← / → · Z / X |
 | Extend or retract on the 7500 | E / Q |
 | Make fine movements | Hold Shift |

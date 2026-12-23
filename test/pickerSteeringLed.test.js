@@ -4,7 +4,7 @@ import {Group} from 'three'
 import {PickerCab} from '../src/pickerCab.js'
 import {DEG, pickerTruck} from '../src/spec.js'
 
-test('5500 • five steering lamps follow the tyre at ±10° and ±50° and go dark without power',()=>{
+test('5500 • five steering lamps show yellow from 5° through 30° on either side and go dark without power',()=>{
   // Capture the actual circular lamp fills in the changing display texture.
   const before=globalThis.document, fills=[]
   let circle=false
@@ -30,16 +30,16 @@ test('5500 • five steering lamps follow the tyre at ±10° and ±50° and go d
     }
     check(0,2,green)
     for(const side of [-1,1]){
-      check(side*9.999,2,green)
-      check(side*10,2+side,yellow)
-      check(side*49.999,2+side,yellow)
-      check(side*50,2+2*side,red)
+      check(side*4.999,2,green)
+      check(side*5,2+side,yellow)
+      check(side*30,2+side,yellow)
+      check(side*30.001,2+2*side,red)
       const count=fills.length
       s.discAngle=side*13*Math.PI
       check(side*pickerTruck.steerLimit/DEG,2+2*side,red)
       assert.equal(fills.length,count)
-      check(side*49.999,2+side,yellow)
-      check(side*9.999,2,green)
+      check(side*30,2+side,yellow)
+      check(side*4.999,2,green)
     }
     s.powerLoss=true
     check(0)

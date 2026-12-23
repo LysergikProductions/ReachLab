@@ -73,28 +73,38 @@ test('5500 stress colours use the actual blade gauge, load arm and independent r
   assert.deepEqual(full.lower,empty.lower)
 })
 for(const hz of [60,120,240]){
-  test('Auto-lock, pick up 850 kg, land, release, withdraw at '+hz+' TPS',()=>{
+  test('Grip, pick up 850 kg, land, drag, release, withdraw at '+hz+' TPS',()=>{
     setPhysicsRate(hz)
     const s=new Sim({truck:'5500',spawn:'pick',mass:850,height:.083})
     run(s,.5)
-    assert.equal(s.palletLocked,false)
-    for(let i=0;i<4*TPS&&!s.palletLocked;i++)s.step({drive:.18})
+    assert.equal(s.palletGripped,false)
+    for(let i=0;i<4*TPS&&!s.palletGripped;i++)s.step({drive:.18})
     run(s,.6,{brake:true})
-    assert.equal(s.palletLocked,true)
+    assert.equal(s.palletGripped,true)
     run(s,1,{lift:1})
     run(s,.6)
     assert.equal(s.load?.mass,850)
-    assert.match(pickerSwitch(s,'release'),/Set down/)
+    assert.ok(s.palletGripped && s.releaseTravel===0)
     run(s,1.8,{lift:-1})
     run(s,.8)
     assert.equal(!!s.load,false)
-    assert.equal(s.palletLocked,true)
-    const z=s.o.z
-    run(s,.8,{drive:-1})
-    near(z,s.o.z,.01)
-    assert.match(pickerSwitch(s,'release'),/released/)
+    assert.equal(s.palletGripped,true)
+    const p=s.stock.find(b=>b.p.uid===s.gripUID).p
+    const z=s.o.z, start=p.z, height=p.y, capacity=s.gripN
+    run(s,1.6,{drive:-1})
+    assert.ok(s.o.z-z>.25 && s.palletGripped)
+    near(s.o.z-z,p.z-start,.005)
+    near(p.y,height,.001)
+    assert.ok(s.dragN>2400 && s.dragN<capacity)
+    near(s.gripN,capacity,.2)
+    run(s,.9,{brake:true})
+    s.releaseHeld=true
+    run(s,.2)
+    assert.ok(!s.palletGripped && s.releaseTravel===1)
+    const left=p.z, truck=s.o.z
     run(s,2.5,{drive:-.24})
-    assert.ok(s.o.z-z>1.25&&!s.palletLocked)
+    assert.ok(s.o.z-truck>1.25&&!s.palletGripped)
+    near(p.z,left,.004)
   })
   test('Drive the six-line A order, land and change trucks at '+hz+' TPS',()=>{
     setPhysicsRate(hz)
@@ -104,7 +114,7 @@ for(const hz of [60,120,240]){
     run(fleet,.1)
     const m0=s.load.mass+s.stock.filter(b=>b.p.source!=null).reduce((a,b)=>a+b.p.mass,0)
     assert.equal(m0,281)
-    assert.equal(s.palletLocked,true)
+    assert.equal(s.palletGripped,true)
     collectCase(s)
     assert.deepEqual(s.load.cases,[])
     let mass=29,x=0,z=0
@@ -185,7 +195,7 @@ test('Worker snapshot preserves order, gate inhibit, centred steering and stock 
   assert.equal(orderStatus(s).stock.p.mass,43)
   const [cols,row]=csv([runSample(copy,{})]).trim().split('\r\n').map(line=>line.split(','))
   assert.equal(cols.length,row.length)
-  for(const k of ['gate_fraction','order_cases','tethered','stringer_locked'])assert.equal(row[cols.indexOf(k)],'1')
+  for(const k of ['gate_fraction','order_cases','tethered','stringer_gripped'])assert.equal(row[cols.indexOf(k)],'1')
   near(+row[cols.indexOf('platform_m')],copy.h+.114)
 })
 test('The parked 5500 charges at its own voltage and reconnects on boarding',()=>{

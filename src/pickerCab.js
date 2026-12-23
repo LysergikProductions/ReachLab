@@ -5,11 +5,10 @@
 import * as T from 'three'
 import { group, mesh, box, roundBox, cyl, rod, decal, texture, pi } from './art.js'
 import { bakeTrim } from './trim.js'
-import { installGrip } from './handle.js'
-import { mountingSeat } from './dockHandle.js'
+import { pickerHandle } from './pickerHandle.js'
 import { pickerKnob } from './tiller.js'
 import { logo } from './coachwork.js'
-import {camAngle,arm,tooth,rest,open} from './pickerClamp.js'
+import {camAngle,stud,depth,arm,tooth,rest,open} from './pickerClamp.js'
 import {runnerWidth} from './palletDims.js'
 import { DEG, pickerTruck } from './spec.js'
 const mm = .001
@@ -97,9 +96,10 @@ function finish(g){
   prune(g)
   return g
 }
+const releaseHinge=[0,132,310], releaseRaised=58*DEG
 function footwell(g){
   // The top surface stands 114 mm above the forks. The two arm sockets
-  // and the centre locking shoes sit below the bolted nosing.
+  // and the centre clamp shoes sit below the bolted nosing.
   block(g,guard,0,48,362,991,110,724,4)
   block(g,graphite,0,-14.5,360,818,35,705,4)
   for(const s of [-1,1]){
@@ -131,12 +131,19 @@ function footwell(g){
   mat.map.wrapS=mat.map.wrapT=T.RepeatWrapping
   mat.map.repeat.set(5,3)
   decal(g,mat,0,.114,.414,.932,.575,0,-pi/2)
-  // Sloped kick panel, cutout for the clamp release, textured tread.
+  // A transverse hinge sits at the operator end of the release pedal.
+  // Leave the space under the console lip clear for the folding tread.
   block(g,edge,0,172,99,910,159,123,3).rotation.x=-.44
-  block(g,seam,0,157,172,132,97,18,7).rotation.x=-.44
-  block(g,well,0,137,187,96,43,27,4).rotation.x=-.44
-  round(g,powder,0,131,208,6,121,'x')
-  for(const x of [-55,55])block(g,well,x,123,207,8,23,28,3)
+  const bracket=part(g,'Release pedal mounting',...releaseHinge)
+  block(bracket,dark,0,-16,-58,114,5,139,2)
+  round(bracket,powder,0,0,0,6,114,'x')
+  for(const side of [-1,1]){
+    block(bracket,graphite,side*47,-7,-2,12,19,27,3)
+    round(bracket,dark,side*47,0,0,11,12,'x')
+    round(bracket,pin,side*54,0,0,8,3,'x')
+    hex(bracket,powder,side*57,0,0,5,4)
+    for(const z of [-111,-25])round(bracket,powder,side*47,-13,z,4,2,'y')
+  }
   round(g,seam,-97,115,411,87,5,'y')
   round(g,powder,-97,117,411,81,4,'y')
 }
@@ -146,91 +153,67 @@ function deadman(g) {
   for(let i=-6;i<=6;i++)block(p,guard,0,6.5,10*i,2*Math.sqrt(70**2-100*i*i),1.6,5)
   return finish(p)
 }
-function lockingShoes(g){
-  // Lower wear plates, side cheeks and pivot studs. Leave room between
-  // the two plates for the moving eccentric and its return spring.
+function clampShoes(g){
+  // The release linkage and spring sit inside each shoe. Leave a slot
+  // through the inner wall for the full sweep of the gripper.
+  const lip=open/mm, steel=material(0x424548,.4,.37)
+  const profile=[[lip+2,-3],[182,-3],[182,263],[182,277,169,277],
+    [133,277],[126,277,121,272],[lip+4,230],[lip+2,228,lip+2,223]]
+  const plate=outline(profile)
+  const cheek=outline([...profile,[lip+2,189],[172,189],[172,22],[lip+2,22]])
   for(const sign of [-1,1]){
     const fixed=part(g,'Clamp shoe',0,0,724)
-    const shoe=outline([[75,-6],[179,-6],[179,262],[179,274,169,274],
-      [134,274],[125,274,118,267],[82,233],[75,229,75,222]])
     fixed.scale.x=sign
-    casting(fixed,guard,shoe,7,-31,3,0,0,true)
-    casting(fixed,powder,outline([[75,177],[181,177],[181,263],[181,277,162,277],
-      [127,277],[72,226]]),31,0,2,0,0,true)
-    block(fixed,edge,131,7,1,101,19,10,4)
-    block(fixed,guard,177,-16,91,14,32,174,3)
-    block(fixed,edge,158,-4,93,23,8,165,2)
-    round(fixed,nickel,120,-16,129,10,32,'y')
-    round(fixed,powder,120,-2,129,16,4,'y')
-    round(fixed,pin,120,.7,129,9,1,'y')
-    round(fixed,nickel,120,1,129,6,1,'y')
-    for(const [x,z] of [[157,20],[157,155],[114,208],[154,249]]){
-      round(fixed,pin,x,-.3,z,6,2,'y')
-      round(fixed,nickel,x,1,z,3.6,1,'y')
-    }
-    round(fixed,pin,139,-16,25,5,32,'y')
-    round(fixed,nickel,139,-1,25,3.5,3,'y')
-    round(fixed,graphite,131,-17,166,9,24,'y')
-    round(fixed,pin,131,-4,166,5,2,'y')
+    casting(fixed,steel,plate,7,0,2,0,0,true)
+    casting(fixed,edge,cheek,26,-6,1,0,0,true)
+    casting(fixed,steel,plate,7,-31,2,0,0,true)
+    block(fixed,edge,127,7,1,104,19,10,4)
+    block(fixed,powder,127,2,6,102,6,7,2)
   }
 }
-function jaws(g) {
-  const turns=12, wire=[]
-  for(let i=0;i<=turns*10;i++){
-    const a=i*pi/5
-    wire.push(new T.Vector3(.004*Math.cos(a),i/(turns*10)*.1,.004*Math.sin(a)))
+
+function knurl(){
+  // Stagger the diamond peaks around the circumference. The peaks, not
+  // the recessed steel between them, touch the stringer at radius tooth.
+  const vertices=[], pitch=2*pi/64
+  const point=(a,y,r)=>[r*Math.cos(a),y*mm,r*Math.sin(a)]
+  for(let row=-1;row<=1;row++)for(let i=0;i<64;i++){
+    const a=(i+row/2)*pitch, y=4*row, valley=tooth-.002
+    const tip=point(a,y,tooth)
+    const ring=[point(a-pitch/2,y,valley),point(a,y+4,valley),
+      point(a+pitch/2,y,valley),point(a,y-4,valley)]
+    for(let j=0;j<4;j++)vertices.push(...tip,...ring[j],...ring[(j+1)%4])
   }
-  const coil=new T.TubeGeometry(new T.CatmullRomCurve3(wire),turns*10,.00094,6)
-  const axis=new T.Vector3(0,1,0), tip=new T.Vector3(),delta=new T.Vector3()
+  const geo=new T.BufferGeometry()
+  geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
+  geo.computeVertexNormals()
+  return geo
+}
+function jaws(g){
+  const grip=knurl(), steel=material(0x51453f,.4,.37), r=tooth/mm-2
   return [-1,1].map(sign=>{
-    const pivot=part(g,'Automatic pallet clamp • '+(sign<0?'left':'right'),sign*120,-8,853)
-    const insert=part(pivot,'Eccentric cam')
-    insert.scale.x=sign
-    casting(insert,powder,outline([[23,-7],[15,-15],[-78,-17],[-98,-15,-103,-3],
-      [-103,18,-84,19],[-47,17],[15,13],[23,6]]),21,0,1,0,0,true)
-    // Raked edges roll over the timber going in. A steep trailing flank
-    // catches it in the opposite direction. Match the support curve used
-    // by contactGap, including the rear teeth used on wide runners.
-    const edgeAt=(a,r)=>[-arm*1000-r*Math.cos(a),r*Math.sin(a)]
-    const rim=[]
-    for(let j=-5;j<=10;j++){
-      const a=j*pi/18
-      rim.push(edgeAt(a,1000*tooth),edgeAt(a+.036,19.6))
-    }
-    rim.push([-85,0])
-    casting(insert,nickel,outline(rim),19,-1,0,0,0,true)
-    round(insert,edge,-80,-1,0,13,1.5,'y')
-    round(insert,graphite,-80,-.1,0,8,1.3,'y')
-    for(const x of [-64,-37])round(insert,nickel,x,0,0,3,2,'y')
-    round(insert,nickel,19,0,0,4,3,'y')
-    finish(pivot)
-    const spring=mesh(g,coil,nickel,0,0,0)
-    spring.name='Tension spring'
-    const anchor=new T.Vector3(sign*.139,-.005,.749)
-    const pulley=new T.Vector3(sign*.131,-.01,.890)
-    const cable=cyl(g,pin,0,0,0,.0016,1,'y','metal')
-    const place=(node,from,to,length)=>{
-      delta.subVectors(to,from)
-      node.scale.y=delta.length()/length
-      node.position.lerpVectors(from,to,.5)
-      node.quaternion.setFromUnitVectors(axis,delta.normalize())
-    }
-    pivot.userData.follow=angle=>{
-      pivot.rotation.y=-sign*angle
-      tip.set(sign*(.120+.019*Math.cos(angle)),-.005,.853+.019*Math.sin(angle))
-      place(spring,anchor,tip,.1)
-      spring.position.copy(anchor)
-      place(cable,pulley,tip,1)
-    }
-    return pivot
+    const pivot=part(g,'Spring gripper • '+(sign<0?'left':'right'),sign*stud/mm,-19,724+depth/mm)
+    const pad=part(pivot,'Rounded gripper',-sign*arm/mm)
+    spindle(pad,steel,0,0,0,[[0,-10],[r-1.5,-10],[r,-8.5],
+      [r,8.5],[r-1.5,10],[0,10]],64).rotation.x=0
+    mesh(pad,grip,nickel,0,0,0)
+    return finish(pivot)
   })
 }
 
 function releasePedal(frame){
-  const p=part(frame,'Clamp release pedal',0,131,208)
-  block(p,edge,0,-2,22,78,9,51,3)
-  block(p,boot,0,3,25,73,4,41,2)
-  for(let i=0;i<5;i++)block(p,rise,0,5,10+7*i,65,2,2)
+  const p=part(frame,'Clamp release pedal',...releaseHinge)
+  // The toe points towards the console. Its top face turns upwards as
+  // the operator presses the tread down to the deck with the right foot.
+  round(p,dark,0,0,0,10,80,'x')
+  for(const side of [-1,1]){
+    block(p,graphite,side*29,-4,-25,12,11,50,2)
+    block(p,edge,side*29,-7,-40,13,7,26,2).rotation.x=.21
+  }
+  block(p,pin,0,-3.5,-73,99,6,78,3)
+  block(p,boot,0,2,-73,96,8,75,3)
+  for(let j=-3;j<=3;j++)block(p,graphite,0,6.4,-73+9*j,85,2.5,3)
+  p.rotation.x=releaseRaised
   return finish(p)
 }
 function gate(g,sign) {
@@ -265,6 +248,40 @@ function gate(g,sign) {
   hex(p,nickel,sign*30,0,0,13,2)
   hex(p,pin,sign*31,0,0,6,.7)
   return finish(p)
+}
+// The opening narrows behind the raked lip. The straight section of
+// the right wall carries the control spindle. The back is a service cover.
+function controlPocket(g){
+  const profile=(d,right)=>outline([[-55+1.5*d,1201-d],[-67+1.5*d,1256-d,-11+1.5*d,1256-d],
+    [right-60,1256-d],[right,1256-d,right,1196-d],[right,976+d],
+    [right,946+d,right-37,946+d],[93+.7*d,946+d],[57+.7*d,946+d,39+.7*d,976+d]])
+  const rows=[
+    [5,379,0,9],[9,371,0,10],[10,351,0,11],[12,343,0,13],
+    [14,339,0,16],[15,337,.08,18],[19,337,.65,22],
+    [24,336,1,22],[29,333,1,13],[34,328,1,7],[41,321,1,3],[49,313,1,0]
+  ]
+  const coords=[],index=[]
+  for(const [i,[d,x,t,r]] of rows.entries()){
+    const loop=profile(d,x).getPoints(10)
+    loop.pop()
+    const n=loop.length
+    for(const [j,p] of loop.entries()){
+      const z=(246-.165*(p.y-1077)-r)*(1-t)+(144+r)*t
+      coords.push(p.x*mm,p.y*mm,z*mm)
+      if(!i)continue
+      const a=(i-1)*n+j,b=(i-1)*n+(j+1)%n
+      index.push(a,a+n,b,b,a+n,b+n)
+    }
+  }
+  const geo=new T.BufferGeometry()
+  geo.setAttribute('position',new T.Float32BufferAttribute(coords,3))
+  geo.setIndex(index)
+  geo.computeVertexNormals()
+  mesh(g,geo,guard,0,0,0)
+  casting(g,seam,profile(32,330),13,144,2)
+  casting(g,well,profile(51,311),10,145,3)
+  for(const x of [153,272])screw(g,x,1011,146,4.2)
+  return profile(0,381)
 }
 // Moulded lower body, magazine pocket, raked control panel and grab handle.
 function consoleBody(g){
@@ -314,12 +331,9 @@ function consoleBody(g){
   // Front = 246 mm at the steering centre, falling back toward the mast.
   const body=outline([[-428,889],[-431,1245],[-431,1268,-405,1268],
     [403,1268],[431,1268,431,1238],[428,888]])
-  const handle=outline([[-55,1201],[-67,1256,-11,1256],[301,1256],[369,1256,376,1188],
-    [381,976],[381,946,344,946],[93,946],[57,946,39,976]])
+  const handle=controlPocket(g)
   body.holes.push(handle)
   casting(g,skin,body,120,246,8,-.165,1077)
-  casting(g,well,handle,42,141,4,-.165,1077)
-  block(g,well,397,1068,152,57,339,101,11)
   // The upper panel has a broad recess. The handle and instruments sit
   // below its rim, on a common 32 degree slope.
   const brow=outline([[-431,1272],[-431,1375],[-431,1403,-398,1403],
@@ -382,23 +396,6 @@ function steering(g){
   spindle(grip,well,0,0,76,[[0,0],[8,0],[8,1],[0,1]],20)
   finish(disc)
   return disc
-}
-function handControl(g){
-  // The operator frame is already rotated 180° at the fork face. The
-  // outboard bearing points to the operator's right, the roller to the
-  // thumb, and positive local travel demand moves the shell to the mast.
-  const root=part(g,'5500 • single-axis control',213,1016,322)
-  const seat=mountingSeat(root,'5500')
-  const saddle=part(root,'Raked console • grip saddle')
-  // Match the -58.7 mm underside of the bearing flange. The saddle
-  // extends back into the dash and straddles the bottom of the cutout.
-  block(saddle,well,9,-94,-47,222,69,301,15)
-  block(saddle,edge,9,-68,0,210,18.6,217,9)
-  block(saddle,graphite,9,-85,80,187,7,46,3)
-  block(saddle,skin,9,-101,95,182,18,17,7)
-  for(const x of [-78,96])screw(saddle,x,-101,104,3)
-  finish(saddle)
-  return {...installGrip(root),seat,saddle}
 }
 function guardLabels(g){
   decal(g,logo(),-.39,1.825,.115,.394,.059).rotation.z=pi/2
@@ -586,13 +583,13 @@ function instrument(g){
     // Read the actual steer tyre angle. The handwheel can keep turning
     // at full lock without moving the indicator off the outer red LED.
     const angle=Math.abs(s.steer||0)
-    const led=angle<10*DEG?0:Math.sign(s.steer)*(angle<50*DEG?1:2)
+    const led=angle<5*DEG?0:Math.sign(s.steer)*(angle<=30*DEG?1:2)
     const speed=Math.abs(s.groundSpeed??s.speed??0)*3.6
     const height=(gauges?.h??s.h??.083)+.114
     const off=s.powerLoss || s.pack?.depleted
     const message=off?'':s.gateOpen||s.gateFraction>0?'GATE':s.tethered===false?'TETHER':
       speed>=.1?speed.toFixed(1)+' km/h':height.toFixed(2)+' m'
-    const state=[message,charge,led,off,!!s.palletLocked].join('|')
+    const state=[message,charge,led,off,!!s.palletGripped].join('|')
     if(state===last)return
     last=state
     const draw=(str,x,y,font,color,w=480)=>{
@@ -624,7 +621,7 @@ function instrument(g){
       if(lit){c.shadowColor=c.fillStyle;c.shadowBlur=7}
       c.beginPath();c.arc(0,-55,8,0,2*pi);c.fill();c.restore()
     }
-    draw('><',111,268,'bold 37px monospace',!off&&s.palletLocked?'#d4fc45':'#676c73')
+    draw('><',111,268,'bold 37px monospace',!off&&s.palletGripped?'#d4fc45':'#676c73')
     c.strokeStyle='#b5b8be';c.strokeRect(248,156,183,142)
     draw('◀',262,196,'22px Arial','#d4d6d7')
     draw('◀',262,261,'22px Arial','#d4d6d7')
@@ -648,7 +645,7 @@ export class PickerCab {
     frame.rotation.y=pi
     const fixed=part(frame,'Moving platform, cowl and overhead guard')
     footwell(fixed)
-    lockingShoes(fixed)
+    clampShoes(fixed)
     consoleBody(fixed)
     canopy(fixed)
     lightKit(fixed)
@@ -659,7 +656,7 @@ export class PickerCab {
     finish(panel)
     this.stop=disconnect(panel)
     this.disc=steering(frame)
-    this.control=handControl(frame)
+    this.control=pickerHandle(frame)
     this.gates=[gate(frame,-1),gate(frame,1)]
     this.pedal=deadman(frame)
     this.clamp=jaws(frame)
@@ -686,10 +683,10 @@ export class PickerCab {
     const half=runnerWidth(s.load)/2
     for(const [i,cam] of this.clamp.entries()){
       const gap=i===0?s.jawLeft:s.jawRight
-      const fallback=s.palletLocked?half+(i===0?1:-1)*(s.load?.dx||0):rest
-      cam.userData.follow(camAngle(gap??T.MathUtils.clamp(fallback,rest,open)))
+      const fallback=s.palletGripped?half+(i===0?1:-1)*(s.load?.dx||0):rest
+      cam.rotation.y=(i===0?1:-1)*camAngle(gap??T.MathUtils.clamp(fallback,rest,open))
     }
-    this.release.rotation.x=-.35+.49*(s.releaseTravel||0)
+    this.release.rotation.x=releaseRaised*(1-T.MathUtils.clamp(s.releaseTravel||0,0,1))
     this.tether.tape.scale.y=s.tethered===false?1.05:4.5
     this.tether.end.position.y=-.167-.1*this.tether.tape.scale.y
     this.display(s,gauges)

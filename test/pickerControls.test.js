@@ -5,7 +5,7 @@ import { DT, TPS, setPhysicsRate } from '../src/spec.js'
 import { Lever, mouseDemand, travelInput } from '../src/travel.js'
 import { SteeringKeys } from '../src/steeringKeys.js'
 import { profile, readUSB } from '../src/usb.js'
-import { orderStatus, pickerSwitch } from '../src/picker.js'
+import { orderStatus } from '../src/picker.js'
 import { ReachButtons } from '../src/reachButtons.js'
 
 setPhysicsRate(120)
@@ -75,15 +75,16 @@ test('5500 • rack prompts guide the driver back from either side of the stop',
   }
 })
 
-test('5500 • release prompts W and driving truck first withdraws the forks', () => {
+test('5500 • holding the pedal and driving truck first withdraws the forks', () => {
   const s = new Sim({spawn:'order'})
   run(s, 2, {lift:-1})
   run(s, .75, {})
-  assert.match(pickerSwitch(s, 'release'), /W to withdraw/)
+  s.releaseHeld=true
+  run(s,.2,{})
   const origin = s.o.clone(), inverse = s.q.clone().invert()
   run(s, 2, keyboard(s, W))
   assert.ok(s.o.clone().sub(origin).applyQuaternion(inverse).z > 1.25)
-  assert.equal(s.palletLocked, false)
+  assert.equal(s.palletGripped, false)
 })
 
 test('5500 • gate and collect pulses animate the shared switches without reach commands', () => {

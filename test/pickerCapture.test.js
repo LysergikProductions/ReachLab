@@ -2,7 +2,6 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Sim } from '../src/physics.js'
 import { TPS, setPhysicsRate } from '../src/spec.js'
-import { pickerSwitch } from '../src/picker.js'
 import { rest, open } from '../src/pickerClamp.js'
 import { runnerWidth } from '../src/palletDims.js'
 import { palletBox } from '../src/geometry.js'
@@ -38,48 +37,50 @@ for(const [hz,pallet] of [[60,32],[120,94],[240,127],[120,'chep'],[60,'salt']]){
     if(typeof pallet==='number')near(width,pallet/1000)
     run(s,.5)
     near(gap(s),2*rest)
+    const startZ=p.z
     let partial=false
-    for(let i=0;i<4*TPS && !s.palletLocked;i++){
+    for(let i=0;i<4*TPS && !s.palletGripped;i++){
       s.step({drive:.18})
+      if(pallet==='chep' && s.entryN>0 && p.z<startZ-.08)s.releaseHeld=true
+      if(s.releaseHeld && s.clampZ<.025)break
       if(gap(s)>2*rest+.0002 && gap(s)<width-.0002)partial=true
     }
     assert.ok(partial,'runner must push the cams apart before capture')
     run(s,.6,{brake:true})
-    assert.equal(s.lockUID,p.uid)
+    s.releaseHeld=false
+    run(s,.4)
+    assert.equal(s.gripUID,p.uid)
     near(gap(s),width)
     run(s,1,{lift:1})
     run(s,.6)
     near(s.load?.mass ?? s.supportedKg,p.mass,1)
-    assert.equal(s.lockUID,p.uid)
-    assert.match(pickerSwitch(s,'release'),/Set down/)
+    assert.equal(s.gripUID,p.uid)
+    assert.ok(s.palletGripped && s.releaseTravel===0)
     const start=s.o.z
     run(s,.8,{drive:-.2})
     assert.ok(s.o.z-start>.20,'lifted pallet must travel with the truck')
-    assert.equal(s.lockUID,p.uid)
+    assert.equal(s.gripUID,p.uid)
     run(s,.6,{brake:true})
     run(s,1.8,{lift:-1})
     run(s,.8)
     assert.equal(s.load,null)
-    assert.equal(s.lockUID,p.uid)
+    assert.equal(s.gripUID,p.uid)
     near(gap(s),width)
 
     const seated=s.o.z
-    run(s,.45,{drive:-1})
-    near(s.o.z,seated,.005)
-    assert.ok(s.palletLocked)
-    run(s,.2)
-    assert.match(pickerSwitch(s,'release'),/released/)
-    // A drive request cannot withdraw the blades while the release
-    // pedal is still pulling the cams off the runner.
-    run(s,.10,{drive:-.24})
+    s.releaseHeld=true
+    run(s,.1)
     assert.ok(s.releaseTravel>0 && s.releaseTravel<1)
-    near(s.o.z,seated,.005)
-    run(s,.09,{drive:-.24})
+    run(s,.09)
     near(gap(s),2*open)
+    assert.ok(!s.palletGripped && s.gripN===0)
     run(s,2.5,{drive:-.24})
     assert.ok(s.o.z-seated>1.25)
-    assert.equal(s.palletLocked,false)
-    assert.equal(s.releasedUID,null)
+    assert.equal(s.palletGripped,false)
+    assert.equal(s.releaseActive,true)
+    near(gap(s),2*open)
+    s.releaseHeld=false
+    run(s,.32)
     near(gap(s),2*rest)
   })
 }
@@ -90,17 +91,20 @@ test('5500 closes unevenly on a displaced stringer, then rearms after full withd
   s.stock.push(palletBox({...p,x:p.x+.012}))
   run(s,.5)
   const insert=()=>{
-    for(let i=0;i<6*TPS && !s.palletLocked;i++)s.step({drive:.18})
+    for(let i=0;i<6*TPS && !s.palletGripped;i++)s.step({drive:.18})
     run(s,.5,{brake:true})
-    assert.equal(s.lockUID,p.uid)
+    assert.equal(s.gripUID,p.uid)
     near(gap(s),.094)
-    assert.ok(s.jawLeft-s.jawRight>.014)
+    assert.ok(s.jawLeft-s.jawRight>.006, "unequal openings as the springs centre the runner")
   }
   insert()
-  assert.match(pickerSwitch(s,'release'),/released/)
+  s.releaseHeld=true
+  run(s,.2)
   run(s,2.5,{drive:-.24})
   run(s,.5,{brake:true})
-  assert.equal(s.releasedUID,null)
+  s.releaseHeld=false
+  run(s,.32)
+  assert.equal(s.releaseActive,false)
   near(gap(s),2*rest)
   insert()
 })
@@ -113,11 +117,11 @@ test('5500 jaws contact unsupported widths without reporting capture',()=>{
     run(s,.5)
     for(let i=0;i<3*TPS && !(s.clampWidth && s.clampZ<.03);i++){
       s.step({drive:.18})
-      assert.equal(s.palletLocked,false)
+      assert.equal(s.palletGripped,false)
     }
     run(s,.6,{brake:true})
     near(gap(s),width)
-    assert.equal(s.palletLocked,false)
-    assert.equal(s.lockUID,null)
+    assert.equal(s.palletGripped,false)
+    assert.equal(s.gripUID,null)
   }
 })

@@ -414,7 +414,7 @@ export function runSample(s, u, preview, win) {
       1000*(f?.at||0),+!!f?.broken,f?.depthMM||0,f?.intensity||0,f?.critical||0,
       f?.crack ? f.face : '',f?.cause||'',f?.mode||'',f?.criticalDepthMM||0)
   }
-  if(s.picker)row.push(s.h+.114,s.gateFraction,+s.tethered,+s.palletLocked,s.load?.cases?.length??(s.cfg.spawn==='order'?s.stock.find(b=>b.p.uid==='order-5500')?.p.cases.length??0:0))
+  if(s.picker)row.push(s.h+.114,s.gateFraction,+s.tethered,+s.palletGripped,s.load?.cases?.length??(s.cfg.spawn==='order'?s.stock.find(b=>b.p.uid==='order-5500')?.p.cases.length??0:0),s.gripN,s.dragN,s.entryN,s.releaseTravel)
   return row
 }
 export function csv(data) {
@@ -426,7 +426,7 @@ export function csv(data) {
     : columns
   return (
     [
-      (live ? labels.concat(surfaceColumns, shippingColumns,engineeringColumns,picker?['platform_m','gate_fraction','tethered','stringer_locked','order_cases']:[]) : labels).join(','),
+      (live ? labels.concat(surfaceColumns, shippingColumns,engineeringColumns,picker?['platform_m','gate_fraction','tethered','stringer_gripped','order_cases','runner_capacity_N','runner_pull_N','runner_entry_limit_N','pedal_fraction']:[]) : labels).join(','),
       ...data.map((row) => row.map((v) => (typeof v === 'number' ? +v.toFixed(6) : (v ?? ''))).join(',')),
     ].join('\r\n') + '\r\n'
   )
@@ -435,7 +435,7 @@ export function save(data, cfg) {
   const a = document.createElement('a')
   a.href = URL.createObjectURL(new Blob([csv(data)], { type: 'text/csv;charset=utf-8;' }))
   a.download =
-    'ReachLab-2.9.4-' + Math.round(1/DT) + 'TPS-' +
+    'ReachLab-2.9.5-' + Math.round(1/DT) + 'TPS-' +
     cfg.spawn +
     '-' +
     (cfg.spawn==='trailer' ? manifest(cfg).total : cfg.mass) +

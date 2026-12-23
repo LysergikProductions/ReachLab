@@ -1,0 +1,44 @@
+✔ 5500 amber light flashes twice per cycle, stationary or moving (14.948997ms)
+✔ reference frames show a dark gap and a second flash within each sampled pair (0.85414ms)
+✔ 5500 strobe follows switched power, independent of speed (0.328827ms)
+✔ lens stays on tractor as cab rises, and both parked models stay dark (955.277823ms)
+✔ 5500 • deck, shoes, mesh and overhead guard follow the fork top (1915.520294ms)
+✔ 5500 • picker moulding retains the 01 roller and plungers at each level of detail (392.933944ms)
+✔ 5500 • side bearing sits in the pocket and both travel stops clear the rear cover (824.610472ms)
+✔ 5500 • separate lift, traction, pedal, horn, plungers, steering and disconnect motion (269.220182ms)
+✔ 5500 • gate arc, retracting tether, clamp gap and display state (256.232528ms)
+✔ 5500 • rounded grippers track both runner edges and retract under the covers (466.652731ms)
+✔ 5500 • the right-foot release folds down and returns independently of the presence pedal (567.786723ms)
+✔ 5500 seats, carries and releases 32 mm at 60 TPS (2326.233866ms)
+✔ 5500 seats, carries and releases 94 mm at 120 TPS (1788.835953ms)
+✔ 5500 seats, carries and releases 127 mm at 240 TPS (2403.864693ms)
+✔ 5500 seats, carries and releases chep at 120 TPS (2581.325683ms)
+✔ 5500 seats, carries and releases salt at 60 TPS (1647.061919ms)
+✔ 5500 closes unevenly on a displaced stringer, then rearms after full withdrawal (1246.710943ms)
+✔ 5500 jaws contact unsupported widths without reporting capture (585.136487ms)
+✔ Excess floor resistance pulls the timber out without a release at 60 TPS (1089.634054ms)
+✔ A spinning drive tyre cannot tow the pallet with too little traction at 60 TPS (372.564044ms)
+✔ Truck-first floor drag on the order run, turn, stop and withdraw at 60 TPS (1034.515619ms)
+✔ Excess floor resistance pulls the timber out without a release at 120 TPS (763.524543ms)
+✔ A spinning drive tyre cannot tow the pallet with too little traction at 120 TPS (373.92462ms)
+✔ Truck-first floor drag on the order run, turn, stop and withdraw at 120 TPS (860.95971ms)
+✔ Excess floor resistance pulls the timber out without a release at 240 TPS (1015.525493ms)
+✔ A spinning drive tyre cannot tow the pallet with too little traction at 240 TPS (792.823236ms)
+✔ Truck-first floor drag on the order run, turn, stop and withdraw at 240 TPS (2529.884652ms)
+✔ The two-body contact conserves linear and angular momentum with no vertical constraint (406.623328ms)
+✔ The pedal can retract both empty grippers and the springs return them (65.84782ms)
+✔ Empty timber can slide ahead until the pedal is held, then seat and grip at 60 TPS (732.592405ms)
+✔ Empty timber can slide ahead until the pedal is held, then seat and grip at 120 TPS (717.45701ms)
+✔ Empty timber can slide ahead until the pedal is held, then seat and grip at 240 TPS (1627.490144ms)
+✔ L is momentary even with the same seated runner at 60 TPS (442.740341ms)
+✔ L is momentary even with the same seated runner at 120 TPS (573.290551ms)
+✔ L is momentary even with the same seated runner at 240 TPS (1529.310163ms)
+✔ 5500 • five steering lamps show yellow from 5° through 30° on either side and go dark without power (1339.17831ms)
+ℹ tests 36
+ℹ suites 0
+ℹ pass 36
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 16236.987986

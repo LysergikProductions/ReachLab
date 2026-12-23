@@ -19,12 +19,13 @@ const pickerViews=[
   ['Mast',[0,1.942,-.83],.715,.082,7.36,36],
   ['Platform',[0,1.01,.32],2.39,.16,3.99,38],
   ['Clamp',[0,-.01,-.133],2.99,1.08,.61,41],
-  ['Handle',[-.210,1.095,.450],2.28,.470,.415,49],
+  ['Handle',[-.225,1.075,.493],2.53,.344,.425,43],
   ['Steering',[.224,1.077,.478],-2.873,.475,.465,46],
   ['Console',[0,1.08,.51],Math.PI,.277,.858,57],
   ['Display',[0,1.335,.555],Math.PI,.433,.369,32],
   ['Battery',[-.598,.765,-.294],-1.82,.312,.812,39],
-  ['Beacon',[0,1.229,strobeZ/1000],.53,.44,.56,34]
+  ['Beacon',[0,1.229,strobeZ/1000],.53,.44,.56,34],
+  ['Pedal',[.050,.149,.370],2.66,.727,.596,43]
 ]
 const presets = [
   // look-at point (truck metres), yaw, elevation, distance, vertical field
@@ -65,7 +66,7 @@ const fingerViews=[
   [[.342,1.312,.036],-2.435,-.321,.495,32],
   [[.01961,1.191,-.3589],-2.435+.515,-.321,.495,32]
 ]
-const pickerFingers=[[-.213,1.084,.434],Math.PI-2.435,-.321,.495,32]
+const pickerFingers=[[-.224,1.063,.492],.42,-.27,.41,36]
 const isHandle=(dock,id)=>id===(dock?6:2)
 const isConsole=(dock,id)=>id===(dock?8:5)
 const batteryView=10
@@ -194,13 +195,15 @@ export function aimDetail(v,s,bias,left,right){
       'Rails   '+mm(mastExtension(s)*.5)+' / '+mm(mastExtension(s))+'   ·   Forks '+mm(s.h),
       'Deck   '+mm(s.h+.114)+'   ·   Gates '+Math.round(90*s.gateFraction)+'°   ·   Q',
       (s.clampWidth?mm(s.clampWidth)+' runner':'No runner')+'   ·   '+mm(s.jawLeft+s.jawRight)+' gap   ·   '+
-        (s.palletLocked?'Locked':s.releasedUID?'Released':s.clampWidth?'Entering':'Ready'),
+        (s.palletGripped?'Gripping':s.releaseActive?'Released':s.entryN?'Pushing':s.clampWidth?'Entering':'Ready')+
+        (Math.abs(s.dragN)>35?'   ·   '+(Math.abs(s.dragN)/1000).toFixed(2)+' kN':''),
       v.soloPart?'Pick   E    ·    Gates   Q    ·    Horn   B':'W   Truck    ·    S   Forks    ·    Lift   ↑ / ↓    ·    Horn   B',
       'Steer   '+steer+'   ·   A / D    ·    F to centre',
       'Platform   '+mm(s.h+.114)+'   ·   '+(s.tethered?'Tether connected':'Tether off'),
       'Deck   '+mm(s.h+.114)+'   ·   Charge '+s.pack.charge.toFixed(1)+'%',
       '12 cells   ·   '+s.pack.volts.toFixed(1)+' V   ·   '+Math.round(s.pack.amps)+' A',
-      'Amber strobe   ·   '+(beaconPowered(s)?'Powered':'Off')
+      'Amber strobe   ·   '+(beaconPowered(s)?'Powered':'Off'),
+      'Hold L   ·   Pedal '+Math.round(s.releaseTravel*100)+'%   ·   '+mm(s.jawLeft+s.jawRight)+' gap'
     ][v.detail]
     if(gauge.textContent!==msg)gauge.textContent=msg
     if(v.detail===0 || v.detail===3){
@@ -208,7 +211,7 @@ export function aimDetail(v,s,bias,left,right){
       local.y+=growth*.5
       distance+=growth*1.8
       if(!document.body.classList.contains('clean'))distance*=1.15
-    }else if(v.detail>=4&&v.detail<=9)local.applyQuaternion(forkRot(s)).add(face(s))
+    }else if((v.detail>=4&&v.detail<=9)||v.detail===12)local.applyQuaternion(forkRot(s)).add(face(s))
   }else if(s.dock) {
     const ext=mastExtension(s), q=forkRot(s)
     const growth=Math.max(0,s.h+s.spec.extended-s.spec.lift-2.235)
@@ -255,7 +258,7 @@ export function aimDetail(v,s,bias,left,right){
   const scale=operator?1:Math.max(1,v.h*room/Math.max(v.w-left-right,300))*(clean?1:1.078)
   // Widen the lens for tight views instead of backing through the guard
   // or switching to a distant mesh. Clear the two bars on short screens.
-  const close=s.picker?[1,2,5,6,7,8,9,10,11].includes(v.detail):v.detail===batteryView || display || finger || (!s.dock && v.detail>=5)
+  const close=s.picker?[1,2,5,6,7,8,9,10,11,12].includes(v.detail):v.detail===batteryView || display || finger || (!s.dock && v.detail>=5)
   const inset=close && !clean ? v.h/Math.max(336,v.h-315) : 1
   const lens=Math.max(scale,inset*(finger || plate ? .90 : display ? .64 : .548))
   cam.position.copy(target).addScaledVector(delta.applyQuaternion(s.q),distance*v.zoom*(close?1:scale))
@@ -368,7 +371,7 @@ export function drawDetail(v,s) {
   const shadow=sun.shadow, sc=shadow.camera, oldBias=shadow.normalBias
   const tall=Math.max(2.5,s.h+1.219)
   const pickerHeight=s.picker?Math.max(3,s.spec.collapsed+mastExtension(s)):0
-  const size=s.picker?[pickerHeight,.95,.7,pickerHeight,2.35,.65,.48,.48,.99,.39,.66,.65][v.detail]:
+  const size=s.picker?[pickerHeight,.95,.7,pickerHeight,2.35,.65,.48,.48,.99,.39,.66,.65,.59][v.detail]:
     v.detail===batteryView ? .66 : (s.dock?[tall,.74,1.36,tall,.95,1.46,.68,2.2,.86,.42]:
     [1.19,1.47,.7,2.33,Math.max(3,s.spec.collapsed+mastExtension(s)),1.25,.68,.42])[v.detail]
   sc.left=sc.bottom=-size;sc.top=sc.right=size;sc.updateProjectionMatrix()

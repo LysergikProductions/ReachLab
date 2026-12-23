@@ -67,3 +67,22 @@ test('braking cancels the travel contact and does not reapply it on release',()=
     assert.ok(active.has(key))
   }
 })
+
+test('5500 pedal is held independently of travel, braking and a second thumb',()=>{
+  const {active,log,holds,press}=fixture()
+  press(1,'KeyL')
+  press(2,'KeyW')
+  press(3,'KeyL')
+  holds.release(1)
+  assert.deepEqual([...active],['KeyL','KeyW'])
+  press(4,'Space')
+  assert.deepEqual([...active],['KeyL','Space'])
+  holds.release(4)
+  press(5,'KeyS')
+  holds.release(3)
+  assert.deepEqual([...active],['KeyS'])
+  press(6,'KeyL')
+  holds.clear()
+  assert.equal(active.size,0)
+  assert.deepEqual(log,['+KeyL','+KeyW','-KeyW','+Space','-Space','+KeyS','-KeyL','+KeyL','-KeyS','-KeyL'])
+})

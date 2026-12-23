@@ -85,6 +85,9 @@ export function freight(kind, id, opts = {}) {
   return p
 }
 export function testFreight(cfg) {
+  if(cfg.truck==='5500' && cfg.spawn==='pick' && cfg.kind==='cartons' && cfg.mass===29)
+    return freight('cartons',1000,{mass:29,cases:[],height:.15,inertiaH:.15,cargoY:-.045,
+      runnerWidth:clamp(cfg.runnerWidth??.110,.032,.127)})
   return freight(cfg.kind, 1000, {
     mass: cfg.mass,
     depth: cfg.depth,

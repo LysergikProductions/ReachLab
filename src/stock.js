@@ -189,7 +189,7 @@ export function patch(a, b, hit, mu, dv = zero, lateral = null) {
     stack: null, seed: null, slot: null, beam: null, coeff: null, roll: null,
     stock: null, kind: null, side: null, relative: null, under: false,
     cargoX: null, cargoZ: null,
-    gripSeat: false, armPoint: null, closing: 0, bearingFace: false,
+    runnerLimit: 0, gripSeat: false, armPoint: null, closing: 0, bearingFace: false,
     extended: null, node: null, f: 0, at: 0, cos: 0,
     normal: row(a, b, ra, rb, n, dv, sep),
     t: row(a, b, ra, rb, dir, dv, 0),
@@ -204,6 +204,18 @@ export function finishStacks(contacts) {
 export function solvePair(c) {
   if (c.stack?.active) return
   const { normal, t, u } = c
+  if (c.runnerLimit) {
+    // Pair of sprung shoes. Project accumulated impulses once per pass,
+    // so neither the solver budget nor the time step multiplies the grip.
+    const limit = c.runnerLimit
+    // During entry the rounded fronts can push but cannot pull.
+    if (limit < 0) apply(c, t, clamp(t.p + change(c, t), 0, -limit))
+    else {
+      apply(c, t, clamp(t.p + change(c, t), -limit, limit))
+      apply(c, u, clamp(u.p + change(c, u), -limit, limit))
+    }
+    return
+  }
   if (c.seed) {
     // Apply all four guesses together, after measuring incoming speed.
     // They only initialize the iteration. Every impulse can return to zero.

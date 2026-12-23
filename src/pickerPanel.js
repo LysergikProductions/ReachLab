@@ -5,7 +5,7 @@ let last
 export function pickerPanel(s){
   if(!s.picker)return
   const t=orderStatus(s), line=t?.target
-  const key=[line?.uid,t?.count,t?.msg,s.gateOpen,s.tethered,s.palletLocked,s.gateFraction<1,
+  const key=[line?.uid,t?.count,t?.msg,s.gateOpen,s.tethered,s.palletGripped,s.releaseActive,!!s.entryN,s.releaseTravel===1,s.groundSpeed>.025,s.gateFraction<1,
     !!s.load,!!s.pickup?.airborne,s.supportedKg>4,s.h.toFixed(2),s.powerLoss,s.gateFraction===0].join('|')
   if(key===last)return
   last=key
@@ -22,19 +22,20 @@ export function pickerPanel(s){
   }
   for(const [i,el] of [...progress.children].entries())
     el.className=i<t?.count?'complete':i===t?.count?'due':''
-  const locked=s.palletLocked,release=locked&&!s.load&&!s.pickup?.airborne&&!(s.supportedKg>4)
+  const gripping=s.palletGripped,release=gripping&&!s.load&&!s.pickup?.airborne&&!(s.supportedKg>4)
   const move=s.gateOpen&&!t?.ready
   const cue=s.powerLoss?'Power off':!s.tethered?'X  ·  Connect tether':s.gateOpen&&s.gateFraction<1?'Opening gates…':
-    move?'Q  ·  Close gates to move':release?'Lift or L  ·  Release pallet':
+    move?'Q  ·  Close gates to move':s.releaseActive?(s.releaseTravel===1?'Pedal down  ·  Grippers open':'Opening grippers…'):
+    s.entryN?'Hold L to slide forks in':release?(s.groundSpeed>.025?'Hold L to release':'W  ·  Pull    Hold L  ·  Release'):
     t?.msg??(s.h>.19?'Lower to step off':'Tab  ·  Step off')
   write('pickCue',cue)
   panel.dataset.ready=t?.ready||t?.done?'yes':'no'
   write('pickGate',s.gateOpen?'Close':'Open')
   write('pickTether',s.tethered?'Tether on':'Tether off')
-  write('pickLock',locked?'Locked':s.releasedUID?'Released':'Clamp open')
+  write('pickLock',gripping?'Gripping':s.releaseActive?'Released':s.entryN?'Entering':'Ready')
   const collect=panel.querySelector('[data-picker=collect]')
   collect.hidden=!t
   collect.disabled=!t?.ready
-  for(const [k,on] of [['gate',s.gateOpen],['release',locked],['tether',s.tethered]])
+  for(const [k,on] of [['gate',s.gateOpen],['release',s.releaseActive],['tether',s.tethered]])
     panel.querySelector('[data-picker='+k+']').setAttribute('aria-pressed',String(on))
 }

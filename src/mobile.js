@@ -33,6 +33,7 @@ export function mountTouch() {
       <p>Use your left thumb to steer and your right to drive. Hold a travel button to move. Release to coast, or hold Brake to stop. Tap the angle to centre the wheels. Fine toggles slow travel, steering and lift.</p>
       <p>Drag the scene to look around. Pinch to zoom. Drag two fingers together to lean in the cab. Use the camera button for views and the truck number for Setup. Tap the speed or lift reading for instruments.</p>
       <p class="pickerHelp">Tap Rack to face the shelf. Hold Raise until the prompt asks for the gates. Stop, open the gates, tap Pick and close them. Truck travels power unit first. Forks takes you to the next bay.</p>
+      <p class="pickerHelp">If a light pallet slides away, hold the pedal with your left thumb and drive Forks with your right. Lift your thumb to grip the runner. To leave a pallet behind, set it down and hold the pedal while driving Truck until the runner clears.</p>
       <p class="tiltHelp">Forks drives towards the load. Truck moves the power unit first. Hold Shift or Tilt on the tool strip to position your forks. The 7500 also has Reach. Use Menu for levelling or drum controls.</p>
       <p>Stop and choose Menu → Exit cab to walk. Drag to look, hold Move or Back to walk, and use the side arrows to sidestep. Tap Board truck at a cab step. The keyboard guide follows below.</p>
     </section>`)
@@ -92,6 +93,8 @@ function wireGestures(view, blocked) {
 }
 
 const cues = [
+  [/^W\s*·\s*Pull\s+Hold L\s*·\s*Release/, 'Truck to pull · Hold pedal to release'],
+  [/Hold L\b/g, 'Hold pedal'],
   [/^S\s*·\s*Forks first/, 'Forks'], [/^W\s*·\s*Truck first/, 'Truck'],
   [/^↑\s+Raise/, 'Raise'], [/^↓\s+Lower/, 'Lower'], [/^Lift or L\s*·\s*/, 'Lift or '],
   [/^Tab\s*·\s*Step off/, 'Menu → Exit cab'], [/^[QEX]\s*·\s*/, ''],
@@ -107,9 +110,10 @@ function touchCue(source) {
   return cues.reduce((s,[pattern,word])=>s.replace(pattern,word),source)
 }
 
-export function wireTouch({view, inspector, gauges, state, blocked, release, icon}) {
+export function wireTouch({view, inspector, gauges, state, blocked, release, pedal, icon}) {
   const menu=el('touchMenu'), hud=el('touchHud')
-  const holds=new TouchHolds(send)
+  // Keep an external keyboard's L independent of the thumb on the pedal.
+  const holds=new TouchHolds((code,down)=>code==='KeyL'?pedal(down):send(code,down))
   const clearGestures=wireGestures(view, blocked)
   let fine=false, truck=null, walking=false
   function precision(on) {
@@ -294,12 +298,12 @@ export function wireTouch({view, inspector, gauges, state, blocked, release, ico
     order.hidden=walking || !s.picker || view.detail>=0
     if (!walking && s.picker) {
       const run=s.cfg.spawn==='order'
-      text('touchOrderInfo',run?el('pickCount').textContent+'   '+el('pickSKU').textContent:s.palletLocked?'Pallet locked':s.tethered?'Tether on':'Tether off')
+      text('touchOrderInfo',run?el('pickCount').textContent+'   '+el('pickSKU').textContent:s.palletGripped?'Gripping pallet':s.releaseActive?'Released':s.tethered?'Tether on':'Tether off')
       text('touchCue',touchCue(el('pickCue').textContent))
       text('touchGate',s.gateOpen?'Close gates':'Open gates')
       el('touchPick').hidden=!run
       el('touchPick').disabled=document.querySelector('[data-picker=collect]').disabled
-      el('touchRelease').disabled=!s.palletLocked || !!s.load || !!s.pickup?.airborne || s.supportedKg>4
+      pressed('touchRelease',s.releaseHeld)
     }
     else text('touchCue','')
     const alert=!walker && !el('advisory').hidden

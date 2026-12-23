@@ -21,7 +21,7 @@ function station(run){
   try {
     const head=new Group(),cab=new PickerCab(head)
     const s={picker:true,pack:{charge:86},speed:0,h:pickerTruck.minLift,steer:0,discAngle:0,
-      gateFraction:0,tethered:true,palletLocked:false}
+      gateFraction:0,tethered:true,palletGripped:false}
     const draw=(gauges=s)=>{
       cab.update(s,gauges)
       head.updateMatrixWorld(true)
@@ -56,42 +56,48 @@ test('5500 • deck, shoes, mesh and overhead guard follow the fork top',()=>sta
   near(cab.disc.getWorldPosition(new V()).y,disc.y+pickerTruck.lift)
 }))
 
-test('5500 • Joystick 01 shares all three sets of mouldings with the 4250, with independent joints',()=>station(({cab})=>{
-  const dock=dockHandle(new Group())
-  const grip=cab.control
+test('5500 • picker moulding retains the 01 roller and plungers at each level of detail',()=>station(({cab})=>{
+  const dock=dockHandle(new Group()),grip=cab.control
   const lod=g=>g.root.getObjectByName('Travel pin assembly').levels
   assert.equal(grip.levels.length,3)
   for(const [i,level] of grip.levels.entries()){
     near(lod(grip)[i].distance,lod(dock)[i].distance)
-    let triangles=0
-    for(const [j,joint] of level.entries()){
-      const original=dock.levels[i][j]
+    const [mount,lever,,hat]=level
+    assert.ok(mount.getObjectByName('Side bearing'))
+    assert.ok(lever.getObjectByName('Angled palm grip'))
+    assert.equal(hat.children.length,0)
+    assert.equal(dock.levels[i][3].children.length,1)
+    for(const j of [2,4,5,6]){
+      const joint=level[j],original=dock.levels[i][j]
       assert.ok(joint!==original&&joint.name===original.name)
-      near(joint.parent.position.distanceTo(original.parent.position),0)
-      near(joint.parent.quaternion.angleTo(original.parent.quaternion),0)
+      assert.ok(joint.parent.position.distanceTo(original.parent.position)>.05)
+      near(joint.parent.position.distanceTo(grip.levels[0][j].parent.position),0)
+      near(joint.parent.quaternion.angleTo(grip.levels[0][j].parent.quaternion),0)
       const a=joint.children[0],b=original.children[0]
       assert.ok(a.geometry===b.geometry&&a.material===b.material)
-      triangles+=a.geometry.index.count/3
     }
-    assert.equal(triangles,[219380,39625,12799][i])
   }
 }))
 
-test('5500 • fixed bearing and clearance at both travel and roller stops, W toward the mast and S toward the forks',()=>station(({head,cab,s,draw})=>{
-  const {mount,travel,lift,seat,saddle}=cab.control
+test('5500 • side bearing sits in the pocket and both travel stops clear the rear cover',()=>station(({head,cab,s,draw})=>{
+  const {mount,travel,lift}=cab.control
   const spindle=travel.getWorldPosition(new V())
-  near(spindle.distanceTo(new V(-.213,1.016,.402)),0)
+  near(spindle.distanceTo(new V(-.337,1.016,.511)),0)
   assert.ok(cab.disc.getWorldPosition(new V()).x>0&&spindle.x<0)
-  const bearing=bounds(mount),base=bounds(seat)
-  near(base.min.y,bounds(saddle).max.y)
-  near(base.min.y,.9573)
-  // Probe the raked pocket behind the moving shell. The tray is 42 mm
-  // below the pin. Both clear the whole swept envelope, including buttons.
+  const bearing=bounds(mount)
   const cowl=head.getObjectByName('Moving platform, cowl and overhead guard')
+  const hit=(origin,direction)=>new Raycaster(origin,direction).intersectObject(cowl)[0].point
+  // The fixed socket seats in the side wall all around its circumference.
+  for(let i=0;i<12;i++){
+    const a=i*Math.PI/6
+    const p=hit(new V(-.25,spindle.y+.025*Math.sin(a),spindle.z+.025*Math.cos(a)),new V(-1,0,0))
+    assert.ok(bearing.min.x<p.x&&p.x<bearing.max.x)
+  }
+  const floor=hit(new V(-.224,1.02,.51),new V(0,-1,0)).y
+  assert.ok(floor>.94&&floor<.98)
   let wall=Infinity
-  for(const x of [-.258,-.216,-.174])for(const y of [.980,1.093,1.216]){
-    const hit=new Raycaster(new V(x,y,0),new V(0,0,1)).intersectObject(cowl)[0]
-    wall=Math.min(wall,hit.point.z)
+  for(const x of [-.145,-.180,-.216,-.282])for(const y of [1.011,1.093,1.145]){
+    wall=Math.min(wall,hit(new V(x,y,0),new V(0,0,1)).z)
   }
   assert.ok(wall>.564)
   for(const up of [-1,1]){
@@ -101,14 +107,17 @@ test('5500 • fixed bearing and clearance at both travel and roller stops, W to
       s.operatorInput={joystick:x,lift:up,extend:x}
       draw()
       const b=bounds(travel)
-      assert.ok(b.min.x>-.258&&b.max.x<-.174)
-      assert.ok(b.min.y>spindle.y-.042+.006&&b.max.y<1.216)
-      assert.ok(b.min.z>.337&&b.max.z<wall-.006)
-      const z=lift.getWorldPosition(new V()).z
-      assert.ok(z<previousZ)
-      previousZ=z
+      assert.ok(b.min.x>spindle.x+.006&&b.max.x<-.12)
+      assert.ok(b.min.y>floor+.015&&b.max.y<1.16)
+      assert.ok(b.min.z>.425&&b.max.z<wall-.012)
+      const roller=lift.getWorldPosition(new V())
+      near(roller.x-spindle.x,.171)
+      assert.ok(roller.y>spindle.y+.08)
+      // W (negative signed travel) moves the roller toward the mast.
+      assert.ok(roller.z<previousZ)
+      previousZ=roller.z
       near(travel.getWorldPosition(new V()).distanceTo(spindle),0)
-      assert.ok(bearing.equals(bounds(mount))&&base.equals(bounds(seat)))
+      assert.ok(bearing.equals(bounds(mount)))
     }
   }
 }))
@@ -175,7 +184,7 @@ test('5500 • gate arc, retracting tether, clamp gap and display state',()=>sta
   near(bounds(left).min.x,.012,.0002)
   near(bounds(right).max.x,-.012,.0002)
   for(const dx of [-.014,0,.014]){
-    s.palletLocked=true;s.load={dx}
+    s.palletGripped=true;s.load={dx}
     draw()
     near(bounds(left).min.x,.055+dx,.002)
     near(bounds(right).max.x,-.055+dx,.002)
@@ -187,27 +196,71 @@ test('5500 • gate arc, retracting tether, clamp gap and display state',()=>sta
   assert.equal(cab.root.visible,false)
 }))
 
-test('5500 • actual tooth tips fit the runner and the release stretches both springs',()=>station(({cab,s,draw})=>{
-  const springs=[]
-  cab.root.traverse(n=>{if(n.name==='Tension spring')springs.push(n)})
-  assert.equal(springs.length,2)
-  const atRest=springs.map(n=>n.scale.y)
+test('5500 • rounded grippers track both runner edges and retract under the covers',()=>station(({head,cab,s,draw})=>{
+  const [left,right]=cab.clamp
+  const ray=(x,z)=>new Raycaster(new V(x,.05,z),new V(0,-1,0)).intersectObject(head)[0]
+  for(const sign of [-1,1]){
+    // The pads sit below the level of the covers, with no exposed pivot.
+    near(ray(sign*.05,-.13).point.y,-.009)
+    for(const z of [-.035,-.08,-.139,-.175])near(ray(sign*.12,z).point.y,0)
+  }
+  // The runner forces the jaws apart before the pallet is fully seated.
   for(const mm of [32,38,51,89,94,110,127]){
     const half=mm/2000
     const dx=mm<=38?.002:mm>110?-.004:-.012
     s.jawLeft=half+dx
     s.jawRight=half-dx
     draw()
-    near(bounds(cab.clamp[0]).min.x,half+dx,.00015)
-    near(bounds(cab.clamp[1]).max.x,-half+dx,.00015)
-    for(const [i,spring] of springs.entries())assert.ok(spring.scale.y>atRest[i])
+    near(bounds(left).min.x,half+dx,.00015)
+    near(bounds(right).max.x,-half+dx,.00015)
+    for(const pad of [left,right]){
+      const b=bounds(pad)
+      near(b.max.z-b.min.z,.093,.00015)
+      near(b.max.x-b.min.x,.093,.00015)
+      assert.ok(b.min.z>-.189 && b.max.z<-.022)
+    }
   }
-  const last=springs.map(n=>n.scale.y)
   s.releaseTravel=1
   s.jawLeft=s.jawRight=.070
   draw()
-  near(bounds(cab.clamp[0]).min.x,.070,.00015)
-  near(bounds(cab.clamp[1]).max.x,-.070,.00015)
-  for(const [i,spring] of springs.entries())assert.ok(spring.scale.y>last[i])
-  assert.ok(cab.release.rotation.x>0)
+  near(bounds(left).min.x,.070,.00015)
+  near(bounds(right).max.x,-.070,.00015)
+  for(const sign of [-1,1]){
+    assert.equal(ray(sign*.069,-.077),undefined)
+    near(ray(sign*.0725,-.077).point.y,0)
+  }
+  near(cab.release.rotation.x,0)
+  s.releaseTravel=0
+  s.jawLeft=s.jawRight=.012
+  draw()
+  near(bounds(left).min.x,.012,.00015)
+  near(bounds(right).max.x,-.012,.00015)
+  assert.ok(cab.release.rotation.x>.9)
+}))
+
+test('5500 • the right-foot release folds down and returns independently of the presence pedal',()=>station(({head,cab,s,draw})=>{
+  const pedal=cab.release, hinge=pedal.getWorldPosition(new V())
+  const presence=cab.pedal.getWorldPosition(new V())
+  assert.ok(hinge.x<presence.x && hinge.z>presence.z)
+  const up=bounds(pedal).max.y
+  assert.ok(up>.22 && up<.23)
+  let y=Infinity
+  for(const travel of [0,.25,.5,.75,1]){
+    s.releaseTravel=travel
+    draw()
+    const b=bounds(pedal)
+    assert.ok(b.min.y>.114 && b.max.y<y)
+    y=b.max.y
+    near(pedal.getWorldPosition(new V()).distanceTo(hinge),0)
+    near(cab.pedal.getWorldPosition(new V()).distanceTo(presence),0)
+    // The ribbed face remains visible throughout the stroke.
+    const eye=new V(.256,.545,-.025)
+    const aim=pedal.localToWorld(new V(0,.00765,-.073))
+    const hit=new Raycaster(eye,aim.clone().sub(eye).normalize()).intersectObject(head)[0]
+    near(hit.point.distanceTo(aim),0)
+  }
+  assert.ok(y<.145)
+  s.releaseTravel=0
+  draw()
+  near(bounds(pedal).max.y,up)
 }))

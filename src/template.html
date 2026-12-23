@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Reach Lab 2.9.4 • ReachWorks 5500, 7500 &amp; 4250</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Reach Lab 2.9.5 • ReachWorks 5500, 7500 &amp; 4250</title>
 <style>/*CSS*/</style></head>
 <body>
 <section id="boot" role="status" aria-live="polite">
- <div><b>REACH<span>LAB</span> <small>2.9.4</small></b>
+ <div><b>REACH<span>LAB</span> <small>2.9.5</small></b>
  <h1 id="bootStep">Opening the simulator…</h1>
  <p id="bootHelp">If this screen stays here, download the HTML file and open it in desktop Chrome or Edge.</p>
  <noscript>JavaScript is disabled in this window.</noscript>
@@ -113,6 +113,7 @@
  <button data-detail="9" hidden>Display</button>
  <button data-detail="10" title="36 V traction leads, quick-disconnect and parking clip">Battery</button>
  <button data-detail="11" hidden>Beacon</button>
+ <button data-detail="12" hidden>Pedal</button>
  <button id="removePanels" title="Show equipment behind the panels" hidden aria-pressed="false">Covers off</button>
  <button id="soloPart" title="Hide the rest of the truck" aria-pressed="false">Isolate</button>
  <button data-detail="-1" aria-label="Return to warehouse" title="Return to warehouse (Esc)">×</button>
@@ -132,7 +133,7 @@
  </div>
  <div class="pickStatus">
   <button data-picker="tether" title="Toggle tether at low lift"><kbd>X</kbd><span id="pickTether"></span></button>
-  <button data-picker="release" title="Set the pallet down, press L to release it, then use Shift + W to withdraw"><kbd>L</kbd><span id="pickLock"></span></button>
+  <button data-picker="release" title="Hold this pedal or L to retract the grippers during entry or withdrawal. Let go to grip."><kbd>L</kbd><span id="pickLock"></span></button>
  </div>
 </section>
 <div id="runNotice" hidden></div>
@@ -422,7 +423,7 @@
    <div id="drumOptions" hidden>
      <div class="tabs" id="drumMasses"><button data-drum="18">18 kg</button><button data-drum="112">112 kg</button><button data-drum="218">218 kg</button><button data-drum="285">285 kg</button></div>
    </div>
-   <div id="loads" class="tabs"><button data-kg="0">Empty</button><button data-kg="600">600 kg</button><button data-kg="1100">1,100 kg</button><button id="nominalLoad" data-kg="2041">2,041 kg</button></div>
+   <div id="loads" class="tabs"><button data-kg="0">Empty</button><button id="barePallet" data-kg="29" hidden>Bare 29 kg</button><button data-kg="600">600 kg</button><button data-kg="1100">1,100 kg</button><button id="nominalLoad" data-kg="2041">2,041 kg</button></div>
    <div id="cargoInputs"></div>
    <div id="drumHelp" hidden>
      <span id="gripHelp">Set the grip height with <kbd>↑</kbd> and <kbd>↓</kbd>. Press <kbd>Enter</kbd> to close the jaws, even when empty. Press again to open.</span>
@@ -632,7 +633,7 @@
  <div class="pickerHelp"><b>End</b>Look at pallet / console in Cab</div>
  <div><b>Right drag</b>Move eyes in Cab</div><div><b>Alt + wheel</b>Change eye height in Cab</div>
  <div class="tiltHelp"><b>Home</b>Centre eyes / resume tracking</div><div class="tiltHelp"><b>Tap camera</b>Enlarge / restore fork view</div>
- <div class="pickerHelp"><b>Home</b>Centre eyes in Cab</div><div class="pickerHelp"><b>L</b>Release supported pallet</div>
+ <div class="pickerHelp"><b>Home</b>Centre eyes in Cab</div><div class="pickerHelp"><b>L</b>Hold release pedal</div>
  <div><b>F</b>Centre steering</div><div class="tiltHelp"><b>L</b>Level the forks</div>
  <div><b>1</b>Cab · default</div><div><b>2</b>Orbit</div>
  <div><b>3</b>Overhead</div><div class="tiltHelp"><b>4</b>Forks</div>
@@ -657,7 +658,7 @@
  <h3>5500 · Order run</h3>
  <p><b>Setup → Order run</b> starts the 5500 in aisle A with a 29 kg pallet. Press <b>→</b> to face the rack, <b>←</b> to look across the aisle or <b>Z</b> to face the console. Press <b>End</b> to switch between the console and the pallet.</p>
  <p>Use <b>↑ / ↓</b> to line up with the indicated shelf. Stop, press <b>Q</b> to raise both gates and <b>E</b> to collect one case. Close the gates with <b>Q</b>. When prompted, use <b>S</b> to reach the next bay or <b>W</b> to backtrack. Travel requires closed gates and a connected tether. <b>X</b> toggles the tether near floor level. Lower the platform before stepping off with <b>Tab</b>.</p>
- <p>The clamp locks onto the centre stringer of a fully seated timber pallet. Set it down, lower the blades clear of the deck and press <b>L</b> to release it. Hold <b>Shift + W</b> to withdraw. The sprung teeth open around the runner and grip against withdrawal. Choose a centre runner width from 32 to 127 mm in Setup. Totes and side-entry blocks stay unclamped. Choose <b>Setup → Open floor</b> to practise with an empty or loaded picker.</p>
+ <p>The centre runner spreads the two rounded grippers as you drive in. Springs press the textured faces against the timber. With the pallet on the floor, <b>W</b> can drag it, spin the drive tyre or pull the runner free. Use <b>6 → Clamp</b> to watch the gap and pulling force. If the springs push an empty pallet away, hold <b>L</b> to retract the grippers while entering with <b>Shift + S</b>. Let go of <b>L</b> once seated. Choose <b>6 → Pedal</b> to watch the linkage. To leave the pallet behind, lower the blades clear of the deck and keep <b>L</b> held while withdrawing with <b>Shift + W</b>. Choose a centre runner width from 32 to 127 mm in Setup. Totes and side-entry blocks stay unclamped. Choose <b>Setup → Open floor</b> to practise with an empty or loaded picker.</p>
  <h3>Walking and changing trucks</h3>
  <p>Stop with <b>Space</b>. Press <b>Tab</b> to step off. Use <b>W A S D</b> to walk, hold <b>Shift</b> for a quicker pace and move the mouse to look around. <b>Esc</b> releases the pointer. You can also drag or use the arrow keys. Stand beside a 5500 sidegate or the rear cab step on the other trucks and press <b>Tab</b> again to board.</p>
  <p><b>F2</b> shows your position, the five trucks, charge and battery health. The four spares start plugged in near Dock 03, with the forks lowered. The 5500 has fixed, level bar forks. Each truck retains its position, battery and load. Set loose loads down before leaving. Setup and restart replace the whole run.</p>
@@ -703,7 +704,7 @@
  <p><b>Setup → Tip test → Fracture test</b> starts with a 1.8 mm crack at the right heel. Hold <b>Shift + ↑</b> and watch the crack indicator in Blades view. The broken section can fall and collide with other objects. F8 keeps the damage. A new run restores its starting condition.</p>
  <p><b>Setup → Tip test → Yield test</b> selects the 4250 with a 3,200 kg test pallet. Hold <b>Shift + ↑</b> for about 1.3 seconds, then lower with <b>Shift + ↓</b>. Check the right blade after the load comes off. For comparison, select both blades and centre the lateral CoG offset. A new run replaces the forks. Changing cabs or using F8 keeps the bend.</p>
  <h3>Battery and load display</h3>
- <p class="pickerHelp">The 5500 display shows platform height when stopped and ground speed when moving. The steering lights show tyre angle. Green means under 10°, yellow starts at 10° and red starts at 50° on either side. Gate and tether messages take priority. Press <b>6</b> and select <b>Display</b> for a closer look. Select <b>Beacon</b> to inspect the amber strobe on the power unit. Press <b>Shift + V</b> for voltage and net load.</p>
+ <p class="pickerHelp">The 5500 display shows platform height when stopped and ground speed when moving. The steering lights show tyre angle. Green means less than 5° from straight ahead. Yellow covers 5° through 30° and red means over 30° on either side. The lights work at a standstill and show steering angle only. Check clearance separately. Gate and tether messages take priority. Press <b>6</b> and select <b>Display</b> for a closer look. Select <b>Beacon</b> to inspect the double flash of the amber strobe on the power unit. Press <b>Shift + V</b> for voltage and net load.</p>
  <section class="tiltHelp">
  <p>The white triangle fills from left to right in proportion to <b>Ground</b> speed in either direction. Full width corresponds to the truck’s straight-line maximum, 12.875 km/h on the 4250 and 12.9 km/h on the 7500. Both round to 12.9 km/h on the display. Lower speed caps leave that scale unchanged.</p>
  <p>The cab LCD shows remaining charge, terminal voltage and the same load in kg as the <b>Carriage load</b> panel. The panel also shows the vertical force in newtons, with the empty carriage and attachment tared. Divide that force by 9.80665 m/s² to get the kg reading. Accelerating a load upward can briefly raise the reading above its resting mass. The gold <b>Item CoG</b> label shows the individual item’s mass.</p>
@@ -774,7 +775,7 @@
  <h3>Tip test</h3><p>Setup → Tip test starts with just the left tip 120 mm under the deck. The carton preset uses the selected truck’s nominal load, 1,361 kg on the 5500, 2,041 kg on the 7500 or 1,814 kg on the 4250. Change the mass, choose one or both blades and set how far the tips extend past the entry face. In the plan view, the gold dot marks the pallet’s centre of gravity and the dashed line runs through the tips.</p>
  <p class="tiltHelp">Hold <b>Shift + Z</b> to tilt back slowly without lifting. As the tip presses against the deck, compare the blade’s reaction in kN with the vertical force in N and the percentage on the truck. The floor carries the remaining share. Press <b>L</b> to level the forks.</p>
  <p>Use Shift + ↑ to see how partial contact lifts an edge. An unsecured pallet can slide, pivot or fall. Fork / pallet friction affects slip even with both forks fully inserted. These experiments are for the simulator only.</p>
- <h3>Place and retrieve</h3><p>Setup → Rack starts over an empty 1.72 m shelf. Hold <b>Shift + ↓</b> until the pallet rests on the shelf and the blades clear the deck inside the pockets. Stop lowering. <span class="pickerHelp">Release the clamp with <b>L</b> if locked. Withdraw with <b>Shift + W</b>. To retrieve the pallet, enter with <b>Shift + S</b> at pocket height and lift.</span><span class="tiltHelp">On the 7500, retract with <b>Q</b> first. Use <b>Shift + S</b> to withdraw on either truck. To retrieve the pallet, return at pocket height, insert the blades and lift.</span> The blue salt pallets use a four-way block base.</p>
+ <h3>Place and retrieve</h3><p>Setup → Rack starts over an empty 1.72 m shelf. Hold <b>Shift + ↓</b> until the pallet rests on the shelf and the blades clear the deck inside the pockets. Stop lowering. <span class="pickerHelp">Hold <b>L</b> to retract the grippers while withdrawing with <b>Shift + W</b>. To retrieve the pallet, enter with <b>Shift + S</b> at pocket height and lift.</span><span class="tiltHelp">On the 7500, retract with <b>Q</b> first. Use <b>Shift + S</b> to withdraw on either truck. To retrieve the pallet, return at pocket height, insert the blades and lift.</span> The blue salt pallets use a four-way block base.</p>
  <p>Other shelf surfaces are 3.44, 5.16 and 6.88 m high. The two highest levels are above the 4250’s lift range. The Pickup preset puts the blade tops 92 mm above the floor, inside the 127 mm pockets. Watch how the load transfers from the blades to a shelf as you lower.</p>
  <p>To skip handling, choose Open floor and set a pallet mass. The three cargo offsets move the mass inside the pallet. Turn test applies the same travel and steering sequence to each configuration.</p></div>
  <div class="page" id="readings" hidden>
