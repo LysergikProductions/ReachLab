@@ -18,8 +18,10 @@ nav a{padding-block:12px}
 .language [aria-current]{text-decoration:underline;text-decoration-color:var(--gold);text-underline-offset:6px;text-decoration-thickness:2px;color:white}
 nav a:hover,footer a:hover,.shot:hover{color:var(--gold)}
 .hero{position:relative;isolation:isolate;background:#10161b;overflow:hidden;border-block:1px solid var(--line)}
-.hero>img{position:absolute;z-index:-2;right:0;height:100%;width:100%;object-fit:cover;object-position:64% 55%}
-.hero:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#090f15f7 0%,#0b1116e8 18%,#0b1116bb 32%,#0b11165c 46%,transparent 63%),linear-gradient(0deg,#0b101744,transparent 18%)}
+/* Frame the warehouse between the in-game navigation and control bars. */
+.warehouse{position:absolute;z-index:-2;inset:0 0 0 auto;width:min(86%,1810px);overflow:hidden}
+.warehouse img{position:absolute;width:113%;height:124%;top:-10%;left:0;object-fit:cover;object-position:36% 50%}
+.hero:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#10161b 14%,#10161bf5 20%,#0b1116d9 32%,#0b1116aa 40%,transparent 53%),linear-gradient(0deg,#0b101744,transparent 18%)}
 .intro{min-height:clamp(473px,45.4vw,870px);padding-block:54px}
 .copy{width:min(44%,670px)}
 .kicker{display:flex;align-items:center;gap:12px;font-weight:650;font-size:clamp(.76rem,.92vw,1.05rem);color:var(--gold);letter-spacing:.14em;text-transform:uppercase}
@@ -56,7 +58,11 @@ dialog button{background:#282e35;border:1px solid #404850;border-radius:6px;disp
 dialog button:hover{color:var(--gold)}
 dialog img{display:block;width:auto;height:auto;max-width:97vw;max-height:calc(96dvh - 68px);margin:auto}
 body:has(dialog[open]){overflow:hidden}
-@media(min-width:1950px){.hero>img{width:1870px}.hero:before{background:linear-gradient(90deg,#10161b 0%,#10161b calc(100% - 1872px),transparent calc(100% - 600px))}}
+@media(min-width:2105px){.hero:before{background:linear-gradient(90deg,#10161b calc(100% - 1808px),#10161be8 calc(100% - 1550px),#0b1116aa calc(100% - 1260px),transparent calc(100% - 980px))}}
+@media(min-width:721px) and (max-width:1090px){
+ .warehouse img{object-position:22% 50%}
+ .hero:before{background:linear-gradient(90deg,#10161b 14%,#10161bea 29%,#0b1116b8 45%,transparent 59%)}
+}
 @media(max-width:1090px){
  :root{--edge:4vw}
  header{min-height:68px;gap:18px}.brand{gap:8px}.brand img{width:32px;height:32px}nav{gap:15px;font-size:14px}.language{padding-left:16px}
@@ -72,8 +78,9 @@ body:has(dialog[open]){overflow:hidden}
 @media(max-width:720px){
  :root{--edge:5vw}
  .hero{background:var(--base)}
- .hero>img{display:block;width:100%;height:auto;position:relative;aspect-ratio:16/9}
- .hero:before{background:linear-gradient(0deg,var(--base),transparent 26%);height:56.3vw;bottom:auto}
+ .warehouse{width:100%;position:relative;aspect-ratio:2.12}
+ .warehouse img{object-position:70% 50%}
+ .hero:before{background:linear-gradient(0deg,var(--base),transparent 26%);height:47.2vw;bottom:auto}
  .intro{padding:0 0 31px;min-height:0}.copy{width:100%;margin-top:-3vw}.copy p{max-width:26em;font-size:17px}
  h1{font-size:clamp(55px,14.5vw,88px);margin-block:9px 12px}.kicker{font-size:12px}
  .launch{margin:20px 0 12px;padding:15px 20px;gap:20px}
