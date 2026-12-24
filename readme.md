@@ -1,10 +1,20 @@
-# ReachLab 3.0.3
+# ReachLab 3.0.4
 
 Pick a mixed order from a warehouse rack with the ReachWorks 5500. Unload trailers with the 4250 Dockstocker or put freight away with the 7500 single reach. All three trucks share one warehouse, and the physics, instruments, audio and 3D models run offline.
 
 [Play ReachLab](https://lysergikproductions.com/reachlab/) · [Play on mobile](https://lysergikproductions.com/reachlab/#touch) · [English](https://lysergikproductions.com/) · [Français](https://lysergikproductions.com/fr/) · [Standalone simulator](ReachLab.html)
 
 [![A 7500 working the pushback lane over the open trailer at Dock 09](screenshots/dock-09.jpg)](https://lysergikproductions.com/reachlab/)
+
+## New in 3.0.4
+
+**Cab views.** The Order Picker starts higher and farther right, looking down past the mast guard to the controls. The Reach looks down across the console with a smaller height increase. Press **Home** to restore the travel view. Both trucks keep the default 90° field of view. The Dockstocker retains its previous camera position.
+
+**Order Picker head movement.** With automatic turns on, the view tilts down as the platform rises. Beside a rack, the driver glances towards the nearer shelf while keeping the console in sight. When reversing, the driver steps towards that rack and looks back along the forks. The driver moves back to centre as the row ends. Drag or lean to aim manually.
+
+**Orbit in rack aisles.** Press **2** for a raised view from the fork end of any truck. The camera looks along the aisle from the open side, keeping the truck and pallet in frame. Drag or zoom to take over. Press **2** again to restore the default.
+
+**Overhead clearance.** The red pipes, lights and steel roof members now stop a lift and make contact during travel. Full lift is still available between them. The 5500 Open floor start moves 0.68 m sideways to leave room for a full lift.
 
 ## New in 3.0.3
 
@@ -67,7 +77,7 @@ On all three trucks, ease off the lever to coast down to the new speed. You can 
 
 **Press K** or tap **Wire** on the 5500 in Order run. The truck starts over the wire in aisle A. Watch the [five lights on the console](screenshots/tech-wire.jpg). When they stay on, manual steering is inhibited. Use W and S to travel and Space to brake. Press K again for manual steering. Each [wide aisle](screenshots/aisle-a.jpg) has one track beside each rack.
 
-All three cabs default to a 90° vertical field of view. Reset in the FOV panel returns the active cab to 90°. The 5500 cab starts 90 mm to the right. Default turn speeds are 0.3 km/h towards the tractor and 1.5 km/h towards the forks. The 7500 and 4250 retain their own turn speeds. Each truck saves its own view and turn settings.
+All three cabs default to a 90° vertical field of view. Reset in the FOV panel returns the active cab to 90°. At low lift, the 5500 starts 105 mm to the right and 100 mm above the neutral eye position. Default turn speeds are 0.3 km/h towards the tractor and 1.5 km/h towards the forks. The 7500 and 4250 retain their own turn speeds. Each truck saves its own view and turn settings.
 
 **Open the gates with Q** at rest alongside a rack. The [cab turns towards the nearer shelf](screenshots/first-case.jpg). At each stop, press E twice or tap two cartons. The picker takes [one carton at a time](screenshots/load.jpg) and [stacks it](screenshots/mixed-stack.jpg) using only the space and support already available. A hard jolt can spill cartons. If the count drops, the pick list directs you to a replacement.
 

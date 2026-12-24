@@ -3,13 +3,12 @@ import assert from 'node:assert/strict'
 import { Group, Vector3 } from 'three'
 import { Sim } from '../src/physics.js'
 import { CabSight, naturalEye } from '../src/cabSight.js'
-import { homeEye } from '../src/cab.js'
-import { forwardPitch } from '../src/cabTurn.js'
+import { travelPose } from '../src/cabTurn.js'
 
 function fixture(truck, height) {
   const s = new Sim({truck, height, spawn:'open', mass:0})
   const sight = new CabSight(() => null)
-  const view = {mode:'Cab', autoSight:true, eye:homeEye(), look:0, tilt:forwardPitch,
+  const view = {mode:'Cab', autoSight:true, ...travelPose(s,77),
     cabFov:77, zoom:1, cabTurn:{}, truck:{g:new Group()}}
   function advance(dt=1/60, frames=1) {
     for (let i=0; i<frames; i++) {
@@ -25,7 +24,7 @@ for (const truck of ['4250','7500']) {
     const {s,sight,view,advance}=fixture(truck,.17)
     advance()
     assert.equal(sight.active,false)
-    const home=homeEye()
+    const {eye:home, look, tilt}=travelPose(s,view.cabFov)
     assert.deepEqual(view.eye,home)
     let z=home.z
     for (let i=1;i<=10;++i) {
@@ -41,8 +40,8 @@ for (const truck of ['4250','7500']) {
     advance(1/60,180)
     assert.equal(sight.active,false)
     assert.deepEqual(view.eye,home)
-    assert.equal(view.tilt,forwardPitch)
-    assert.equal(view.look,0)
+    assert.equal(view.tilt,tilt)
+    assert.equal(view.look,look)
   })
   test(truck+' · a manual look persists until actual lift motion, and disabling Follow leaves the eye alone', () => {
     const {s,sight,view,advance}=fixture(truck,3)

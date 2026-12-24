@@ -384,7 +384,7 @@ export function stockContacts(s, contacts) {
     const reach = b.o.x < -12 && b.o.y+b.b>3
       ? Math.max(pad, DT*(a.v.length()+a.omega.length()*(Math.hypot(...b.l)+b.o.distanceTo(a.com))))
       : pad
-    for (const f of fixedNear(s, b.o.x, b.o.z, b.a + reach, b.c + reach)) {
+    for (const f of fixedNear(s, b.o.x, b.o.z, b.a + reach, b.c + reach, b.o.y + b.b + reach)) {
       const skin=f.pushFrame ? reach : pad
       if (!broad(b, f, skin)) continue
       // Parking with the blades inside open pallet pockets must not

@@ -12,7 +12,7 @@ for(const id of ['7500','4250','5500']) {
     const link = build.match(new RegExp('<a id="guide'+id+'"[^>]*data-embedded="([^"]+)"'))
     assert.ok(link)
     assert.ok(Buffer.from(link[1],'base64').toString('utf8') === standalone, 'Run npm run build after editing a guide')
-    assert.match(standalone,/<title>[^<]*3\.0\.3/)
+    assert.match(standalone,/<title>[^<]*3\.0\.4/)
     assert.doesNotMatch(standalone,/<(?:script|img|iframe|link)\b[^>]+(?:src|href)="(?!data:)/i)
     if(id !== '5500') assert.ok(guideHTML(id) === standalone, 'Rebuild the generated pages')
   })

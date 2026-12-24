@@ -167,7 +167,7 @@ function activeRows(s,f,boxes,rows,hulls,pad,rel){
   }
 }
 function environment(s,f,boxes,rows,pad){
-  for(const b of fixedNear(s,f.o.x,f.o.z,f.radius+pad,f.radius+pad)){
+  for(const b of fixedNear(s,f.o.x,f.o.z,f.radius+pad,f.radius+pad,f.o.y+f.radius+pad)){
     if(f.sleep&&!b.parked)continue
     for(const box of boxes)contacts(box,b,pad,h=>{
       const c=patch(f,b.parked?wakeParked(s,b):null,h,.33)

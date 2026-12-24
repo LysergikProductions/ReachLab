@@ -1,4 +1,4 @@
-# ReachLab 3.0.3 technical reference
+# ReachLab 3.0.4 technical reference
 
 Open **ReachLab.html** in a WebGL 2 browser with JavaScript enabled. The [launch screen](src/launch.js) opens before the 3D renderer. Its previews are embedded WebPs rendered from the simulator by `python qa/launch-art.py`. Choosing a truck opens its load and environment controls. The 5500 with a 29 kg pallet starts in aisle A. The [feature guide](features.md) covers all three models and the loading dock. The older 4250 and 7500 static export notes below apply to those vehicles only.
 
@@ -67,10 +67,12 @@ The [reference guide](guides/5500.html) cross-references Raymond product informa
 | Mass model | A 3,146 kg dry truck plus an 816 kg battery, 80 kg default operator and 29 kg pallet totals 4,071 kg at the start. The estimated 496 kg rising station excludes the operator and 82 kg of forks. The operator moves with the station. |
 | Control orientation | Forward on the keyboard, mouse and USB controller means power unit first on the 5500. The solver and CSV retain the common forks-positive longitudinal axis. The F/R indicator and reverse sound use the operator’s direction. The handwheel and centre tyre turn in opposite signed directions about their local axes. |
 | Steering display | Below deck height, one of five LEDs shows the drive tyre angle. The centre is green below 5°, the adjacent lights yellow from 5° through 30° and the outer lights red above 30°. The LEDs go dark on power loss or battery depletion. |
+| Overhead contact | The [warehouse layout](src/overhead.js) supplies matching visual and collision shapes for the roof, truss members, lights and eight pipe runs. A [round pipe contact](src/pipeContact.js) tests the projected hull against the 52 mm radius. The pipe underside is 10.522 m above the slab. The lowest light face is at 10.7435 m and the lower truss chord begins at 10.9785 m. Subtract 2.159 m to estimate fork height at contact under a level guard. Actual contact depends on tilt, tire compression and sway. |
+| Collision limits | The operator space between mat, console and guard also blocks an overhead member entering the open side during travel. Fixtures are rigid. Pipe rupture, bending steelwork and injury are outside the model. The lift stalls against an obstruction. Horizontal contact feeds the truck impulse solver at the point of impact and can unload wheels. |
 | Moving cab | The end boots turn with the gates. Pivot supports, deck edge strips and the light brackets under the guard rise with the platform. |
 | Grip | The [5500 handle](src/pickerHandle.js) uses a curved moulding and a side bearing inside the console. It retains the shared roller, horn and finger controls. E and Q operate case pickup and gates. |
-| Travel view | The 5500 uses the rising operator eye for both directions. With a 1.704 m eye height, 148 mm setback and 1,067 mm blade, the target pitch frames the tips up to 78.5% down the view. On short windows it reserves extra space above the speed panel. The platform supplies the local frame, so mast height cancels out. Actual fork flex, perspective and cargo occlusion still apply. |
-| Automatic turn | The 5500 starts at 90° with a 90 mm rightward offset. Trigger speeds default to 0.3 km/h truck first and 1.5 km/h forks first. A 50 ms dwell and 0.8 s cooldown limit chatter. Each threshold is capped at 80% of the available speed under the 5500 height governor or precision control. Saved preferences override the per-model starting state. |
+| Travel view | The 5500 uses the rising operator eye for both directions. Facing the forks, the 1.704 m eye height, 148 mm setback and 1,067 mm blade put the tips up to 78.5% down the view. On short windows it reserves extra space above the speed panel. The platform supplies the local frame, so mast height cancels out. Actual fork flex, perspective and cargo occlusion still apply. |
+| Automatic turn | The 5500 starts facing the power unit at 90° FOV with a 105 mm rightward offset. Trigger speeds default to 0.3 km/h truck first and 1.5 km/h forks first. A 50 ms dwell and 0.8 s cooldown limit chatter. Each threshold is capped at 80% of the available speed under the 5500 height governor or precision control. Saved preferences override the per-model starting state. |
 | Drive and contact | One central steering drive and two tandem load-roller groups. The leading roller axis sits 1.524 m forward of the drive. The effective support axis lies between the rollers at 1.435 m. The rear vertices coincide, giving three support points. The unused fourth channel preserves the earlier logging layout. |
 | Height governor | The selected service-manual option reduces the travel request from 10.4 km/h at 1.524 m to 1.609 km/h at 6.096 m. The truck can coast or slide faster than the requested speed. Wire acquisition and end magnets can request a lower speed. |
 | Source stock and cases | Four cartons on each of six extra rack pallets. Two are required per stop. Source and destination mass, centres and principal moments are recomputed after each pick. Transfers are instantaneous. Sliding and ejection use individual cartons. The pallet uses a conservative outer envelope in the main collision solver. |
@@ -284,9 +286,29 @@ Press **1** for the cab or **6 → Display** for a close-up. Use **O** to change
 
 Use **Cab → FOV** or **Setup** to change **Hide preview at**. The 3.0 km/h default is an estimate based on the workplace description. The slider covers 1.0–6.0 km/h in increments of 0.1 km/h. **Separate fork monitor** restores the dedicated camera on the right and the full instrument layout on the left. On the 4250 this second display hangs from the right side of the overhead guard. In either dual-screen cab **K** cycles normal, large and off. The browser remembers these settings where local storage is available. In Mouse Y mode, use **K** so the mouse buttons remain available for fork movement.
 
+## Orbit in a rack aisle
+
+[Orbit](src/aisleOrbit.js) uses the truck’s current heading and the position of the camera target relative to the rack rows. With the 5500 at 2.75 m lift beside a rack, the camera looks down at 47.6° from about 28° off the fork axis. It moves across the aisle for the opposite rack. The camera holds its angle through the centre crossing while the truck stays aligned. Turning across the aisle restores the original scene preset.
+
+The default camera stays below 10.30 m while aligned. As lift increases, the camera moves farther along the row to make room for the mast. The usual wall and rack collision checks still apply. Dragging or zooming takes manual control until the next Orbit reset.
+
 ## Automatic cab view
 
 [Cab profiles](src/cabProfiles.js) store FOV, automatic turn, forward and reverse trigger speeds and cooldown by truck. All three cabs default to a 90° vertical field of view. Explicitly saved angles are retained until Reset. The 7500 and 4250 start at 1.5/3.0 km/h forward/reverse. Their previous shared settings carry over. On the 5500 the previous on/off and cooldown choices carry over, with new lens and speed defaults. Home and a return to tractor travel restore the offset. Z centres the closer console view. The forks-first view still frames the bare tips.
+
+[Travel views](src/cabTurn.js) use the following camera positions matched to the operator screenshots. Offsets refer to the centre of the manual lean controls. The downward angles are measured from horizontal at the default 90° vertical FOV.
+
+| Truck | Right | Up | Back | Looking down |
+| --- | ---: | ---: | ---: | ---: |
+| 5500 facing the power unit, forks up to 0.34 m | 105 mm | 100 mm | 18 mm | 22.1° |
+| 5500 facing the power unit on open floor, forks at 4.77 m and above | 90 mm | 0 mm | 0 mm | 57.9° |
+| 7500 facing the forks | 95 mm | 20 mm | 0 mm | 31.1° |
+
+The 5500 faces the opposite way in the truck frame, so right and back reverse with it. Its forward view rises with the platform. With automatic turns enabled, a cubic smoothstep interpolates between the two postures using fork height. On open floor the downward tilt levels off at 4.77 m of lift (4.884 m at the platform). The same mapping runs in reverse as the platform descends. Manual aim, lean, rack checks and the view towards the forks take precedence. On the 7500 the eye is 60 mm right of the chassis centreline. The top display is partly above the travel view. Look up to see the whole display. At narrower fields of view, the initial downward angle decreases to leave room for the rising forks. The 4250 posture is unchanged.
+
+**5500 alongside a rack.** The camera uses the platform centre, the truck heading and the ends of both rack runs to identify the near side. The camera starts to favour the nearer rack at 0.30 m off the aisle centreline and reaches the full offset at 0.88 m. The effect fades over the last 1.35 m of each run and as the truck turns from 7° to 20° away from parallel. The view works with the wire switch in either position. The side glance blends in over 0.34 to 1.72 m of fork lift. At 5.43 m fork height (5.54 m on the platform display) and the reference screen width, the left glance is 20.9° left and 39.8° down. The right glance is 19.5° right and 33.5° down. Narrow screens turn further towards the shelf.
+
+**5500 reverse step.** The driver looks straight along the forks as the eye settles up to 240 mm from centre on the tether side or 210 mm on the other side. A narrow portrait lens limits the step to leave room for the far tip. The head follows the turn over the whole arc, dipping 12 mm and shifting 35 mm away from the console at mid-turn. These distances are visual estimates. Only the camera moves. The operator mass and the simulated truck balance stay unchanged.
 
 **Follow pallet edge or fork tips** starts as both fork undersides clear the normal eye line. Follow blends in over 255 mm. The operator gradually leans back as the forks rise, up to a nominal 68 mm at full lift. The view leaves space below the working edge for the display. Narrow fields of view give priority to the tips or edge.
 
@@ -454,7 +476,7 @@ The keyboard input queue in src/steeringKeys.js integrates the ramp over the act
 
 ## Explore the 7500
 
-- Press **1** for Cab, **2** for Orbit, **3** for Overhead, **4** for Forks on the 7500 and 4250 and **5** for Blades. The 7500 and 4250 use the original resting eye position and a 90° field of view. Steering starts with auto-centring off. Press **Y** to change it or **F** to centre.
+- Press **1** for Cab, **2** for Orbit, **3** for Overhead, **4** for Forks on the 7500 and 4250 and **5** for Blades. Both trucks default to a 90° vertical field of view. The 7500 looks down across the controls from just right of the mast centreline. Steering starts with auto-centring off. Press **Y** to change it or **F** to centre.
 - Press **6** with the 7500 active to see the underside. Press it again to cycle through the baseleg, joystick, body, complete truck, console, footwell and display. The first three views offer **Isolate**. Use **Esc** to return to the warehouse in Orbit.
 - Drag to turn the inspection camera, right-drag to pan, scroll to zoom and double-click to reset the angle and framing. Press **U** for a clear view.
 - The warehouse and load are hidden during inspection. The simulation keeps running until you press **P** to pause. Use **A** and **D** with the simulation running to watch the drive unit, centre rocker, steering links and caster turn together.

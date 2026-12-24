@@ -430,8 +430,8 @@ function chooseCam(mode) {
   view.inspectDock=sim.dock
   setDetail(view,-1,mode==='Orbit')
   if (mode === 'Blades' && view.mode !== 'Blades') {
-    const { mode: previous, az, elv, look, tilt, zoom, eye } = view
-    returnView = { mode: previous, az, elv, look, tilt, zoom, eye: eye.clone() }
+    const { mode: previous, az, elv, look, tilt, zoom, eye, orbitHome } = view
+    returnView = { mode: previous, az, elv, look, tilt, zoom, eye: eye.clone(), orbitHome }
   }
   $('bendView').setAttribute('aria-pressed', String(mode === 'Blades'))
   $('bladeTools').hidden = mode !== 'Blades'
@@ -710,7 +710,7 @@ function error(e) {
     (window.self !== window.top ? 'Download the HTML and open it directly in Chrome or Edge. ' : '') +
     (graphics
       ? 'This simulator needs WebGL 2. Check graphics acceleration and restart the browser.'
-      : 'If this repeats, share this message with the simulator version (3.0.3).')
+      : 'If this repeats, share this message with the simulator version (3.0.4).')
   $('error').hidden = false
 }
 function frame(now) {
@@ -774,10 +774,10 @@ function benchmarkAPI(){
     },
     save(){
       predictor.disable()
-      const {mode,az,elv,zoom,tilt,look,cabPose}=view
+      const {mode,az,elv,zoom,tilt,look,cabPose,pickerTrack,orbitHome}=view
       saved={sim,cfg,fleet,runConfig,history,windowStats,scripted,paused,rate,manualLevel,summary,tick,gauges,
         predicting,hz:TPS,returnView,trailStart,lastInput,
-        restart:$('restart').hidden,pose:{mode,az,elv,zoom,tilt,look,cabPose,eye:view.eye.clone()},
+        restart:$('restart').hidden,pose:{mode,az,elv,zoom,tilt,look,cabPose,pickerTrack,orbitHome,eye:view.eye.clone()},
         turn:{...view.cabTurn}}
       predicting=false
       gauges=new LoadDisplay()

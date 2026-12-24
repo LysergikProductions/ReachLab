@@ -117,7 +117,7 @@ export function refreshForks(b){
 }
 function pose(b){
   b.minX=b.minZ=Infinity
-  b.maxX=b.maxZ=-Infinity
+  b.maxX=b.maxY=b.maxZ=-Infinity
   for(let i=0;i<b.boxes.length;i++){
     const a=b.boxes[i], j=i*15
     a.o.fromArray(b.shape,j)
@@ -129,6 +129,7 @@ function pose(b){
     for(let k=0;k<3;k++)a.e[k].fromArray(b.shape,j+3+3*k).applyQuaternion(b.q)
     a.a=a.radius(axes[0]); a.b=a.radius(axes[1]); a.c=a.radius(axes[2])
     b.minX=Math.min(b.minX,a.o.x-a.a); b.maxX=Math.max(b.maxX,a.o.x+a.a)
+    b.maxY=Math.max(b.maxY,a.o.y+a.b)
     b.minZ=Math.min(b.minZ,a.o.z-a.c); b.maxZ=Math.max(b.maxZ,a.o.z+a.c)
   }
 }

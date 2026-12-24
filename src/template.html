@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Reach Lab 3.0.3 • ReachWorks 5500, 7500 &amp; 4250</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Reach Lab 3.0.4 • ReachWorks 5500, 7500 &amp; 4250</title>
 <style>/*CSS*/</style></head>
 <body>
 <section id="boot" role="status" aria-live="polite">
- <div><b>REACH<span>LAB</span> <small>3.0.3</small></b>
+ <div><b>REACH<span>LAB</span> <small>3.0.4</small></b>
  <h1 id="bootStep">Opening the simulator…</h1>
  <p id="bootHelp">If this screen stays here, download the HTML file and open it in desktop Chrome or Edge.</p>
  <noscript>JavaScript is disabled in this window.</noscript>
@@ -77,7 +77,7 @@
 </header>
 <div class="bar cam" id="cameras">
  <button data-cam="Cab" data-ico="cab" class="active" aria-keyshortcuts="1" aria-pressed="true" title="Cab (1)">Cab</button>
- <button data-cam="Orbit" data-ico="orbit" aria-keyshortcuts="2" aria-pressed="false" title="Orbit (2)">Orbit</button>
+ <button data-cam="Orbit" data-ico="orbit" aria-keyshortcuts="2" aria-pressed="false" title="Orbit (2) · Press again to restore automatic aisle framing">Orbit</button>
  <button data-cam="Overhead" data-ico="plan" aria-keyshortcuts="3" aria-pressed="false" title="Overhead (3)">Overhead</button>
  <button data-cam="Forks" data-ico="forks" aria-keyshortcuts="4" aria-pressed="false" title="Forks (4)">Forks</button>
  <button data-cam="Blades" data-ico="bend" aria-keyshortcuts="5" aria-pressed="false" title="Blades · inspect fork flex (5)">Blades</button><i></i>
@@ -675,6 +675,8 @@
  <p>Start in <b>Order run</b> to try the wire under the truck. Each aisle has two narrow grooves, one beside each rack. Drive nearly parallel to either groove. Press <b>K</b> or tap <b>Wire</b> to switch to automatic guidance. Press again to return to manual steering.</p>
  <p>Two flashing green triangles mean the truck is searching. You can still steer at up to 1.6 km/h. When the three yellow bars also flash, release steering and keep rolling slowly in line with the groove so both sensors can centre. When all five lights stay on and the rising tone stops, steering is automatic. Use <b>W</b> or <b>S</b> to travel and <b>Space</b> to brake. You still control speed, lift and stops.</p>
  <p>Paired markers slow an outbound truck near the wire end. If the truck loses the signal, it brakes. Release travel and press <b>K</b> to take back manual steering. A steady tone in manual signals a nearby wire after travel begins. Toggle these sounds under <b>Wire guidance tones</b>.</p>
+ <h3>5500 · Overhead clearance</h3>
+ <p>Red pipes, lights and rafters can stop the guard as you lift or travel. The contact message identifies the obstruction. Pushing against one can lift the wheels. Try <b>Setup → Open floor</b> for a clear path to full lift.</p>
  <h3>5500 · Order run</h3>
  <p>Stop beside a rack, parallel to it, and press <b>Q</b> to raise the sidegates. The cab turns towards the nearer rack so you can see the open gate and the case labels. You can still look around. The amber gate indicator stays on until the gates are down.</p>
  <p><b>Setup → Order run</b> starts the 5500 in aisle A with a 29 kg pallet. Press <b>→</b> to face the rack, <b>←</b> to look across the aisle or <b>Z</b> to face the console. Press <b>End</b> to switch between the console and the pallet.</p>
@@ -763,8 +765,9 @@
  <input id="mouseRange" type="range" min="80" max="480" step="10" value="200">
  <h3>Cab view</h3>
  <section class="pickerHelp">
- <p>All three cabs default to a 90° vertical field of view. The 5500 has a slight lean to the right so you can see past the mast. Press <b>Home</b> to return to this position or <b>Z</b> for a closer look at the console.</p>
+ <p>All three cabs default to a 90° vertical field of view. The 5500 and 7500 start higher and to the right, looking down towards the controls. Press <b>Home</b> to restore the travel view. On the 5500, press <b>Z</b> for a closer look at the console.</p>
  <p><b>Turn with travel direction</b> is enabled by default on the launch screen. As you drive truck first with <b>W</b>, you look toward the power unit. Driving forks first with <b>S</b> turns you toward the aisle and angles the view down. The angle adjusts to your field of view so both bare tips stay near the lower edge. A load can hide them. Stop to hold your last view.</p>
+ <p>With automatic turns on, the view tilts down as you rise. Alongside a rack, you look towards the nearer shelf with the console still in view. When you reverse, you step towards that rack and look back along the forks. In the cross aisle you move back to centre. Drag or lean for a manual view. Press <b>Home</b> to follow the platform again.</p>
  <p>Switch automatic turns on or off in <b>Cab → FOV</b>. Each model remembers both switch speeds and the cooldown you choose in <b>Setup</b>. The 5500 defaults to <b>0.3 km/h</b> toward the tractor and <b>1.5 km/h</b> toward the forks. If Shift or a raised platform limits travel speed, the turn threshold drops to at most 80% of the speed cap.</p>
  <p>For a closer look at the pallet, press <b>End</b> while facing the console. Press it again to return, or press <b>Z</b> from any angle. These controls also work with automatic turns off. Drag, lean or zoom to take over during a turn.</p>
  </section>

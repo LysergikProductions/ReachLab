@@ -87,7 +87,7 @@ function contacts(s,a,rows,hulls,lift) {
     c.normal.goal += floorVelocity(s,point.x,point.z)*n.y
     rows.push(c)
   }
-  for (const fixture of fixedNear(s,com.x,com.z,box.a+pad,box.c+pad))
+  for (const fixture of fixedNear(s,com.x,com.z,box.a+pad,box.c+pad,box.o.y+box.b+pad))
     touch(rows,a,fixture,.36)
   const nearby = stockNear(s,com)
   for (const b of nearby) touch(rows,a,b,.43,null,b.body)

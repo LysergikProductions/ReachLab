@@ -125,6 +125,7 @@ function wireGestures(view, blocked, canDrive, takeTravel, pick) {
     if (view.walker) view.walker.look(dx,dy)
     else if (before) {
       view.cabTurn.cancel()
+      view.releaseOrbit()
       view.zoom=Math.max(.28, Math.min(3.4, view.zoom*before/distance()))
       if (view.mode==='Cab' || view.detail>=0) view.dragBy(dx/2,dy/2,true)
     } else view.dragBy(dx,dy)

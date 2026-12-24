@@ -1,5 +1,7 @@
 import { guideWidth, guideCentre, guideDepth, guideSections } from './pickerGuide.js'
 import {addPushFixtures} from './pushSpec.js'
+import {addOverheadFixtures, overheadBottom} from './overhead.js'
+import {pipeContact} from './pipeContact.js'
 import { heelRise } from './pivot.js'
 import { floorHeight, joint, bedAt } from './dockSurface.js'
 import { van } from './shipment.js'
@@ -86,22 +88,27 @@ export function obb(o, q, w, h, d, kind) {
 }
 export const fixed = depot.solid.map((b) => obb(new V(b.x, b.y, b.z), q0, b.w, b.h, b.d, b.kind))
 addPushFixtures(obb, fixed)
+addOverheadFixtures(obb, fixed)
 // Cache ordered conservative candidates for each 2 m square. The whole
 // square and the query's full half-extent fit inside the search rectangle.
 // Allow for the small horizontal sweep of pitched trailer walls and roof.
 const fixtureGrids = new WeakMap()
-export function fixedNear(s, x, z, halfX, halfZ) {
+export function fixedNear(s, x, z, halfX, halfZ, top = Infinity) {
   const list = s.fixed || fixed
   const radius = Math.ceil(Math.max(halfX, halfZ))
   if (radius > 6 || Math.abs(x) > 120 || Math.abs(z) > 120) return list
   const ix = Math.floor(x / 2), iz = Math.floor(z / 2)
-  const key = (radius * 128 + ix + 64) * 128 + iz + 64
+  // A roof spanning the building mustn't force a hull solve on clear floor.
+  // Cache the two height bands independently, in the same fixture order.
+  const low = top < overheadBottom
+  const key = ((radius * 128 + ix + 64) * 128 + iz + 64) * 2 + Number(low)
   let grid = fixtureGrids.get(list)
   if (!grid) fixtureGrids.set(list, grid = new Map())
   let subset = grid.get(key)
   if (!subset) {
     const r = radius + 1.000001, cx = ix * 2 + 1, cz = iz * 2 + 1
-    subset = list.filter(b => !b.parked && Math.abs(b.o.x - cx) <= r + b.a + (b.sprung ? 0.18 : 0) && Math.abs(b.o.z - cz) <= r + b.c)
+    subset = list.filter(b => !b.parked && !(low && b.overhead) &&
+      Math.abs(b.o.x - cx) <= r + b.a + (b.sprung ? 0.18 : 0) && Math.abs(b.o.z - cz) <= r + b.c)
     grid.set(key, subset)
   }
   // The cell cache contains only fixed scenery. Test moving parked hulls
@@ -354,7 +361,7 @@ export function forkChords(flex,dock,side,rot,loc,wq,box,out){
     z0 = z1
   }
 }
-export function truckBoxes(s) {
+export function truckBoxes(s, protectOperator = false) {
   const out = [],
     dock = s.cfg.truck === '4250',
     rot = forkRot(s),
@@ -421,6 +428,13 @@ export function truckBoxes(s) {
     cab(0,.816,.585,.88,1.184,.277)
     cab(0,1.758,.668,.97,.7,.112)
     cab(0,2.1335,.356,.995,.051,.734)
+    // Cross-members can enter through the open pallet side when travelling
+    // above them. Reserve the occupied space between mat, console and guard
+    // for ceiling checks alone. Keep the real gate and pallet openings.
+    if (protectOperator) {
+      cab(0,1.111,.218,.88,1.994,.456)
+      out.at(-1).overheadOnly = true
+    }
     for(const side of [-1,1]){
       cab(.452*side,1.628,.674,.085,.960,.092)
       const a=s.gateFraction*Math.PI/2
@@ -505,6 +519,8 @@ function guideHit(a, b, pad, guide) {
 }
 export function overlap(a, b, pad = 0) {
   if (!broad(a, b, pad)) return null
+  if (b.pipeRadius) return pipeContact(a, b, pad)
+  if (a.pipeRadius) return pipeContact(b, a, pad, true)
   if (a.guideSide || b.guideSide) return guideHit(a,b,pad,a.guideSide ? a : b)
   const roundA = sideDrum(a), roundB = sideDrum(b)
   if (roundA || roundB) {
@@ -658,11 +674,16 @@ export function nearby(s) {
     z = s.o.z,
     // A partially seated pallet can project beyond the sleeve ends.
     // At full lift the 4250's forward mast tilt moves that whole load.
+    lean = Math.hypot(s.q.x, s.q.z),
     range = (s.cfg.truck === '4250' && s.load
       ? 4.34 + (s.flex.extended ? 0.44 : 0)
-      : 3.75 + (s.flex.extended && s.load ? 0.77 : 0)) + Math.hypot(s.q.x, s.q.z) * 21
-  for (const b of fixedNear(s,x,z,range,range))
-    if (Math.abs(b.o.x - x) < range + b.a && Math.abs(b.o.z - z) < range + b.c) things.push(b)
+      : 3.75 + (s.flex.extended && s.load ? 0.77 : 0)) + lean * 21,
+    // Include the 2.159 m guard, high freight, the full tilt arm and
+    // clearance for mast motion and the next lift step at the lowest TPS.
+    top = s.o.y + Math.max(s.spec.collapsed, s.h + Math.max(2.16, (s.load?.height || 0) + .45)) + .15 + lean * 9
+  for (const b of fixedNear(s,x,z,range,range,top))
+    if ((!b.overhead || b.o.y - b.b <= top) &&
+        Math.abs(b.o.x - x) < range + b.a && Math.abs(b.o.z - z) < range + b.c) things.push(b)
   if(s.push && (x< -9 || s.pushRevision)){
     for(const c of s.push)if(Math.abs(c.o.x-x)<range+.85 && Math.abs(c.o.z-z)<range+.85)
       for(const b of c.boxes) if(Math.abs(b.o.x-x)<range+b.a && Math.abs(b.o.z-z)<range+b.c)things.push(b)

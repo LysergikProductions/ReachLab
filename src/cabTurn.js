@@ -10,15 +10,59 @@ export const forwardPitch = -0.18
 export const rearEye = () => homeEye().set(0.023, 1.68, -0.17)
 export const rearPitch = fov => -DEG * Math.min(fov * 0.5 - 10, 21 - 0.36 * (fov - 77))
 
-// Facing the tractor reverses the chassis X axis. A 90 mm step to the
-// operator's right opens a sight line beside the central lift sheaves.
-// Keep the horizon level and the steering lights in the lower frame.
-export const pickerTractorEye = () => {
-  const eye = homeEye()
-  eye.x -= .09
-  return eye
+const ease = t => t * t * (3 - 2 * t)
+const ramp = (x, a, b) => ease(clamp((x-a)/(b-a), 0, 1))
+
+// Measure at the platform, independently of which way the head is facing.
+// The drive wheel can still be outside the row at the first pick.
+function alongside(s) {
+  if (!s?.picker || !s.world || !s.yaw) return
+  const heading = -Math.sin(s.yaw())
+  if (Math.abs(heading) < Math.cos(20 * DEG)) return
+  const {x,z} = s.world(placeInCab(homeEye(), s))
+  const run = rackRuns.find(([start,end]) => x >= start && x <= end)
+  if (!run) return
+  const aisle = aisleCentres.find(c => Math.abs(z-c) <= 1.755)
+  if (aisle === undefined) return
+  return {heading, offset:(aisle-z) * Math.sign(heading), inside:Math.min(x-run[0], run[1]-x)}
 }
-export const pickerTractorPitch = -.16
+
+// Positive is the operator's right when facing the tractor. Blend out
+// before the cross aisle, on the centreline and while turning across a row.
+function rackSide(s) {
+  const row = alongside(s)
+  if (!row) return 0
+  return Math.sign(row.offset) * ramp(Math.abs(row.offset), .30, .88) *
+    ramp(row.inside, 0, 1.35) * ramp(Math.abs(row.heading), Math.cos(20*DEG), Math.cos(7*DEG))
+}
+
+// Keep the low travel view through ordinary pickup heights. Looking down
+// towards the platform brings the head slightly in from the high lean.
+// Both endpoints are at rest so crossing either height is continuous.
+export function pickerTravel(height = 0) {
+  const t = ease(clamp((height - .34) / (4.77 - .34), 0, 1))
+  const eye = homeEye()
+  eye.x -= .105 - .015 * t
+  eye.y += .100 * (1 - t)
+  eye.z += .018 * (1 - t)
+  return {eye, look:Math.PI + (.03 + .09 * t), tilt:-.385 - .625 * t}
+}
+
+// Travel positions share a physical eye box. Leave its origin alone so
+// that looking at the picker pallet, through a gate or over a shoulder
+// still starts from the same place. Angles are in radians.
+export function travelPose(s, fov = 90) {
+  if (s?.picker) return pickerTravel(s.h)
+  const eye = homeEye()
+  if (s?.cfg?.truck === '7500') {
+    eye.x += .095
+    eye.y += .020
+    // Keep the fork tips below the toolbar as they pass eye level,
+    // including with a narrower saved lens.
+    return {eye, look:.055, tilt:-.542 * Math.min(1, fov / 90)}
+  }
+  return {eye, look:0, tilt:forwardPitch}
+}
 
 // The operator and fork face rise together. The tip is 1.067 m beyond
 // the heel and the unleaned eye is 148 mm behind it, 1.704 m above.
@@ -30,7 +74,38 @@ export function pickerTipPitch(fov, height = Infinity) {
   return -Math.atan2(1.704 + .01, 1.067 + .148) + Math.atan(down * Math.tan(fov * DEG * .5))
 }
 
-const ease = t => t * t * (3 - 2 * t)
+// A step across the platform changes the eye in truck space. Reversing
+// changes the gaze independently, so the driver still sees both fork tips.
+export function pickerPose(view, direction, manual = false) {
+  const {current:s, cabFov:fov, w, h} = view
+  const side = view.autoLook && !s.gateOpen ? rackSide(s) : 0
+  const span = w / h * Math.tan(fov * DEG / 2)
+  if (direction > 0) {
+    const eye = homeEye()
+    // Take a slightly wider step on the tether side to see past its hook.
+    // On narrow portrait lenses leave room for the opposite tip, 279 mm
+    // off centre and at least 1.85 m away along the viewing direction.
+    const room = Math.max(0, 1.85 * span - .279)
+    eye.x -= side * Math.min(side < 0 ? .24 : .21, room)
+    return {eye, look:0, tilt:manual ? -1.01 : pickerTipPitch(fov, h)}
+  }
+  if (manual) return {eye:homeEye(), look:Math.PI, tilt:-.66}
+  const pose = pickerTravel(s.h)
+  if (!side || s.h <= .34) return pose
+  // At a platform reading of 5.54 m the two sides frame differently
+  // because the travelling eye is to the right of the console centre.
+  const left = side < 0
+  const blend = Math.abs(side) * ramp(s.h, .34, 1.72)
+  const extra = clamp(Math.atan(1.94) - Math.atan(span), 0, 1.05)
+  const yaw = Math.PI + (left ? .365 + extra : -.340 - extra)
+  const pitch = -.385 - (left ? .310 : .200) * ramp(s.h, .34, 4.77) - .34 * ramp(s.h, 5.43, 8.7)
+  pose.look += (yaw - pose.look) * blend
+  // A narrow lens otherwise crops the back of the shelf at the toolbar.
+  const shelfPitch = pitch * Math.min(1, fov / 90)
+  pose.tilt += (shelfPitch - pose.tilt) * blend
+  return pose
+}
+
 const gateStopped = s => s?.picker && s.gateOpen && !s.tip && s.groundSpeed <= stoppedSpeed &&
   Math.abs(s.omega.y) < .04 && Math.abs(s.act.h) < .015
 
@@ -86,18 +161,12 @@ export class CabTurn {
   throughGate(view) {
     const s = view.current
     if (view.mode !== 'Cab' || !gateStopped(s)) return
-    const heading = -Math.sin(s.yaw())
-    if (Math.abs(heading) < Math.cos(10 * DEG)) return
-    // Measure at the rising operator platform, not the drive wheel. At
-    // the first pick the drive wheel is still outside the rack run.
-    const {x,z} = s.world(placeInCab(homeEye(), s))
-    if (!rackRuns.some(([start,end]) => x >= start && x <= end)) return
-    const aisle = aisleCentres.find(c => Math.abs(z-c) <= 1.755)
-    if (aisle === undefined) return
+    const row = alongside(s)
+    if (!row || Math.abs(row.heading) < Math.cos(10 * DEG)) return
     // Look across the nearer gate. Prefer the operator's right on the
     // centreline. Narrow screens need a little more of the console side
     // to keep both the raised gate and a case in the frame.
-    const side = (aisle-z) * heading < -.01 ? -1 : 1
+    const side = row.offset < -.01 ? -1 : 1
     const span = view.w / view.h * Math.tan(view.cabFov * DEG / 2)
     const yaw = side * (100 + 11 * clamp((.85 - span) / .43, 0, 1)) * DEG
     this.glance(s)
@@ -140,25 +209,29 @@ export class CabTurn {
   }
   begin(view, direction, manual=false) {
     const rear = direction < 0
-    const yaw = rear ? Math.PI : 0
-    let target, pitch
     if (view.current?.picker) {
-      target = rear && !manual ? pickerTractorEye() : homeEye()
-      pitch = manual ? (rear ? -.66 : -1.01) : (rear ? pickerTractorPitch : pickerTipPitch(view.cabFov, view.h))
+      const {look, tilt, eye} = pickerPose(view, direction, manual)
+      this.turnTo(view, direction, manual, look, tilt, eye)
+      if (!this.motion) view.trackPicker(direction, manual)
+    } else if (!rear) {
+      const {look, tilt, eye} = travelPose(view.current, view.cabFov)
+      this.turnTo(view, direction, manual, look, tilt, eye)
     } else {
-      target = rear ? rearEye() : homeEye()
-      pitch = rear ? rearPitch(view.cabFov) : forwardPitch
+      this.turnTo(view, direction, manual, Math.PI, rearPitch(view.cabFov), rearEye())
     }
-    this.turnTo(view, direction, manual, yaw, pitch, target)
   }
   turnTo(view, direction, manual, yaw, pitch, target) {
     this.manualGlance = false
+    if (view.current?.picker) view.pickerTrack = null
     // In truck coordinates a positive yaw turns left. For a half-turn
     // go over the left shoulder and come back the same way. From a
     // side glance use the short arc even after several manual rotations.
     const raw = yaw - view.look
     let arc = Math.atan2(Math.sin(raw), Math.cos(raw))
-    if (Math.abs(Math.abs(arc) - Math.PI) < 1e-8) arc = direction < 0 ? Math.PI : -Math.PI
+    // The slight inward aim of the 5500 would otherwise reverse the
+    // shoulder used for a turn between its two travel views.
+    if (view.current?.picker && Math.abs(raw) === pickerTravel(view.current.h).look) arc = raw
+    else if (Math.abs(Math.abs(arc) - Math.PI) < 1e-8) arc = direction < 0 ? Math.PI : -Math.PI
     // End may have lined up the sight before the truck moved.
     if (view.look === yaw && view.tilt === pitch && view.zoom === 1 && view.eye.equals(target)) {
       this.motion = null
@@ -184,19 +257,37 @@ export class CabTurn {
       this.cancel()
       return false
     }
+    // The lift can move substantially over the course of a shoulder
+    // turn. Follow the moving destination without restarting the arc.
+    const pickerTurn = view.current?.picker && m.direction !== 0
+    if (pickerTurn) {
+      const pose = pickerPose(view, m.direction, m.manual)
+      m.arc += pose.look - m.yaw
+      m.yaw = pose.look
+      m.pitch = pose.tilt
+      m.target = pose.eye
+    }
     m.elapsed += Math.max(0, dt)
     if (m.elapsed >= m.duration) {
       view.look = m.yaw
       view.tilt = m.pitch
       view.eye.copy(m.target)
       view.zoom = 1
+      if (pickerTurn) view.trackPicker(m.direction, m.manual)
       this.motion = null
     } else {
       const t = m.elapsed / m.duration
       const centre = ease(Math.min(1, t * 1.45))
-      view.look = m.look + m.arc * ease(t)
-      view.tilt = m.tilt + (m.pitch - m.tilt) * ease(t)
-      view.eye.lerpVectors(m.eye, m.target, centre)
+      const turn = ease(t)
+      view.look = m.look + m.arc * turn
+      view.tilt = m.tilt + (m.pitch - m.tilt) * turn
+      view.eye.lerpVectors(m.eye, m.target, pickerTurn ? turn : centre)
+      if (pickerTurn) {
+        // Shift weight away from the console halfway through the step.
+        const step = 4 * turn * (1-turn) * Math.min(1, Math.abs(m.arc) / (Math.PI/2))
+        view.eye.z -= .035 * step
+        view.eye.y -= .012 * step
+      }
       view.zoom = m.zoom + (1 - m.zoom) * centre
     }
     view.dirty = true

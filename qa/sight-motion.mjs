@@ -8,7 +8,7 @@ import { Vehicle } from '../src/truck.js'
 import { Sim } from '../src/physics.js'
 import { CabSight } from '../src/cabSight.js'
 import { CabMonitor, homeEye, placeInCab } from '../src/cab.js'
-import { forwardPitch } from '../src/cabTurn.js'
+import { travelPose } from '../src/cabTurn.js'
 import { DEG, TPS } from '../src/spec.js'
 import { tipLocal, toe } from '../src/flex.js'
 import { forkRot, face, loadBase, loadRot } from '../src/inertia.js'
@@ -30,8 +30,8 @@ const scene = new Group(), truck = new Vehicle(scene)
 const hz = 60, dt = 1/hz
 assert.equal(TPS % hz,0)
 const v = Object.assign(Object.create(View.prototype),{
-  mode:'Cab', truck, detail:-1, cabFov:77, zoom:1, autoSight:true, cabTurn:{},
-  w:1280, h:800, lcdInset:14, depot:{wall:{}}, cam:new PerspectiveCamera(77,1.6,.026,95),
+  mode:'Cab', truck, detail:-1, cabFov:Number(process.env.FOV || 90), zoom:1, autoSight:true, cabTurn:{},
+  w:1280, h:800, lcdInset:14, depot:{wall:{},frameTrailers:noop}, cam:new PerspectiveCamera(77,1.6,.026,95),
 })
 v.monitor = new CabMonitor(v)
 const round = x => Math.round(x * 1000) / 1000
@@ -59,7 +59,8 @@ function targets(s,eye) {
 function sweep(model,mass) {
   const s = new Sim({truck:model, height:.17, mass, spawn:'open'})
   const sight = new CabSight(()=>null)
-  Object.assign(v,{sight, current:s, eye:homeEye(), look:0, tilt:forwardPitch})
+  const rest = travelPose(s, v.cabFov)
+  Object.assign(v,{sight, current:s, ...rest, eye:rest.eye.clone()})
   let velocity=new V(), pitchRate=0, lastScan=null
   let peakSpeed=0,peakAcc=0,peakPitch=0,peakPitchAcc=0,heightAtPeakAcc=0
   let zMin=Infinity,zMax=-Infinity,path=0,scanCount=0,clearCount=0,hasTarget=0,monitorInFrame=0
@@ -98,7 +99,11 @@ function sweep(model,mass) {
       const centre = screen.getWorldPosition(new V()).project(camera)
       if (inFrame(centre)) monitorInFrame++
       const corners = [[-.5,-.5],[-.5,.5],[.5,-.5],[.5,.5]].map(([x,y])=>screen.localToWorld(new V(x,y,0)).project(camera))
-      if (corners.every(inFrame)) fullGlass++
+      const visible = corners.every(inFrame)
+      if (visible) fullGlass++
+      // At rest the 7500 looks down past the overhead display. Once the
+      // gaze has risen through level, the whole display should be visible.
+      if (s.dock || v.tilt >= 0) assert.ok(visible, 'display clipped during automatic lean')
       maxGlassBottom=Math.max(maxGlassBottom,...corners.map(c=>(1-c.y)*400))
       minLeftGlass=Math.min(minLeftGlass,...corners.map(c=>(1+c.x)*640))
       minMargin=Math.min(minMargin,...corners.map(c=>Math.min(1-Math.abs(c.y),1-Math.abs(c.x))))
@@ -146,7 +151,7 @@ function sweep(model,mass) {
   sight.local.load(sight.scene.collect(v,s,finalTargets))
   const settledClear=finalTargets.filter(p=>sight.local.clear(finalEye,p)).length
   assert.equal(hasTarget,scanCount, 'working edge went out of view')
-  assert.equal(fullGlass,frames, 'display clipped during automatic lean')
+  assert.ok(fullGlass > 0, 'display never returned to view')
   assert.ok(peakSpeed<.32 && peakAcc<1.25,'abrupt eye movement')
   if (!reverse) {
     assert.equal(settledClear,finalTargets.length, 'blocked after settling at full lift')
@@ -154,7 +159,8 @@ function sweep(model,mass) {
     // Default 1280 by 800 cab. Leave room for the two HUD strips.
     assert.ok(maxGlassBottom<631 && minTargetY>130)
   } else {
-    assert.ok(v.eye.distanceTo(homeEye())<.0001)
+    assert.ok(v.eye.distanceTo(rest.eye)<.0001)
+    assert.ok(Math.abs(v.look-rest.look)<.0001 && Math.abs(v.tilt-rest.tilt)<.0001)
   }
   console.log(model,mass?'1100 kg pallet':'empty forks',JSON.stringify({
     maxGlassBottom:round(maxGlassBottom),minTargetY:round(minTargetY),minLeftGlass:round(minLeftGlass),

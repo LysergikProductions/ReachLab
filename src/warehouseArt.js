@@ -5,6 +5,7 @@ import { box, cyl, rod, group, batch, pi, texture, decal, sign, rng } from './ar
 import { warehouse, depot, drain, aisleCentres, bayWidth, levels, rackRuns as runs, door as opening } from './spec.js'
 import { van, vans } from './shipment.js'
 import { REAR_X } from './pushSpec.js'
+import { forEachOverhead } from './overhead.js'
 
 const { west, east, north, south } = warehouse
 const width = east - west, depth = south - north
@@ -442,20 +443,13 @@ export function steelwork(o) {
     }
     for(const y of [6.89,7.05,10.7]) box(g,zinc,x-side*.32,y,cz,.117,.096,depth)
   }
-  box(g,0xc1ccd0,cx,12.3,cz,width,.1,depth)
-  for (let z=north+2;z<south;z+=6) {
-    for(const y of [11.05,12.06]) box(g,steel,cx,y,z,width,.143,.161)
-    for(let j=0;j<60;j++) {
-      const x=west+j*width/60
-      rod(g,0x88979f,[x,j%2?11.06:12.07,z],[x+width/60,j%2?12.07:11.06,z],.091)
-    }
-    for(let x=west+3;x<east;x+=7) {
-      box(g,0x485c6e,x,10.886,z,2.78,.183,.659)
-      for(const s of [-1,1]) box(g,0xfffee9,x,10.773,z+.143*s,2.63,.059,.214,'lit')
-    }
-  }
-  for(let x=west+1;x<east;x+=2) box(g,0x899da6,x,12.157,cz,.09,.147,depth)
-  for(let x=west+4;x<east;x+=13) cyl(g,0xab3f32,x,10.574,cz,.052,depth,'z')
+  const finish = {sheet:0xc1ccd0,chord:steel,web:0x88979f,housing:0x485c6e,
+    lens:0xfffee9,purlin:0x899da6,pipe:0xab3f32}
+  forEachOverhead(({part,x,y,z,w,h,d,rotation,pipeRadius}) => {
+    if (pipeRadius) return cyl(g,finish[part],x,y,z,pipeRadius,d,'z')
+    const member = box(g,finish[part],x,y,z,w,h,d,part==='lens'?'lit':'')
+    if (rotation) member.quaternion.copy(rotation)
+  })
   for(const [i,z] of depot.docks.entries()) dock(portals.get(z) || g,z,i,portals.has(z))
   wayfinding(g)
   batch(g,false)

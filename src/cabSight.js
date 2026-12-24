@@ -2,7 +2,7 @@
 import { SightTester, bestSightline } from './sightSolver.js'
 import { Vector3, Matrix4, Box3 } from 'three'
 import { homeEye, placeInCab } from './cab.js'
-import { forwardPitch } from './cabTurn.js'
+import { travelPose } from './cabTurn.js'
 import { forkMinimum } from './forkmesh.js'
 import { tipLocal, toe } from './flex.js'
 import { sleeve } from './sleeves.js'
@@ -135,7 +135,7 @@ function smoothStep(t, A, e) {
 function forkClearance(t) {
   let A = up.clone().applyQuaternion(t.q.clone().invert()),
     e = forkRot(t)
-  return face(t, e).sub(placeInCab(homeEye(), t)).dot(A) + forkMinimum(t.flex, A.applyQuaternion(e.invert()))
+  return face(t, e).sub(placeInCab(travelPose(t).eye, t)).dot(A) + forkMinimum(t.flex, A.applyQuaternion(e.invert()))
 }
 function createSightWorker() {
   if (typeof Worker === 'undefined' || typeof __SIGHT_CODE__ !== 'string') return null
@@ -151,7 +151,7 @@ function createSightWorker() {
 // lift envelopes. Positive Z is rearward in the cab. Stay inside the same
 // eye box as manual lean, including the 4250's offset operator stance.
 export function naturalEye(s) {
-  const start = placeInCab(homeEye(),s).y
+  const start = placeInCab(travelPose(s).eye,s).y
   const rise = smoothStep(s.h, start, s.spec.lift)
   // The operator stands off centre on the 4250. Favour one sustained
   // gap through the guard instead of trading sides as each rib crosses.
@@ -163,7 +163,7 @@ export function naturalEye(s) {
   const drop = .064 * rise + (s.dock ? .034 * smoothStep(rise, .7, 1) : 0)
   return new Vector3(x, y - drop, centreEye.z + .068 * rise)
 }
-function visibilityPoints(t, A, e = placeInCab(homeEye(), t)) {
+function visibilityPoints(t, A, e = placeInCab(travelPose(t).eye, t)) {
   if (A.kind === 'pallet') return A.points
   let i = forkRot(t),
     n = new Vector3(0, -(t.flex.extended ? sleeve.toe : toe), 0).applyQuaternion(i),
@@ -366,7 +366,7 @@ export class CabSight {
     if (!target && !this.active) return
     this.active = true
     const prior = view.eye.clone(), oldYaw = view.look, oldPitch = view.tilt
-    const posture = centreEye.clone()
+    const {eye:posture, look:restYaw, tilt:restPitch} = travelPose(sim, view.cabFov)
     const weight = this.weight
     if (target) {
       this.rescan = this.busy || this.wait > 0
@@ -388,18 +388,18 @@ export class CabSight {
         7.5, side ? .19 : .155, side ? .66 : .52, dt)
     }
     view.eye.clamp(minimumEye, maximumEye)
-    let yaw = 0, pitch = forwardPitch
+    let yaw = restYaw, pitch = restPitch
     if (target) {
       const points = target.points
       const eye = placeInCab(view.eye.clone(), sim)
       const centre = points[0].clone().lerp(points.at(-1),.5).sub(eye)
-      yaw = clamp(Math.atan2(-centre.x,-centre.z),-.57,.57) * weight
+      yaw += (clamp(Math.atan2(-centre.x,-centre.z),-.57,.57) - restYaw) * weight
       // Give the side-mounted 4250 screen room beside the steering
       // overlay. Fade out the bias when the operator zooms in.
       if (sim.dock) yaw += .176 *
         smoothStep(view.cabFov * view.zoom, 45, 76) * weight
       const goal = frameLift(view, sim, eye, centre, yaw)
-      pitch += (clamp(goal, -.79, 1.4) - forwardPitch) * weight
+      pitch += (clamp(goal, -.79, 1.4) - restPitch) * weight
     }
     const delta = oldYaw - yaw
     const unwrapped = Math.abs(delta) <= Math.PI ? oldYaw : yaw + Math.atan2(Math.sin(delta),Math.cos(delta))

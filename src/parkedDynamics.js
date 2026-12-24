@@ -111,7 +111,7 @@ function environment(s,b,contacts,group){
   for(const w of b.wheels)if(w.k)tyre(s,b,w,contacts,group,pad)
   const x=(b.minX+b.maxX)/2,z=(b.minZ+b.maxZ)/2
   const dx=(b.maxX-b.minX)/2+pad,dz=(b.maxZ-b.minZ)/2+pad
-  const near=fixedNear(s,x,z,dx,dz).filter(f=>!f.parked&&Math.abs(f.o.x-x)<=f.a+dx&&Math.abs(f.o.z-z)<=f.c+dz)
+  const near=fixedNear(s,x,z,dx,dz,b.maxY+pad).filter(f=>!f.parked&&Math.abs(f.o.x-x)<=f.a+dx&&Math.abs(f.o.z-z)<=f.c+dz)
   for(const a of b.boxes){
     if(a.component!=='wheel'||b.angle>60)
       for(const point of floorPoints(a,s,pad)){

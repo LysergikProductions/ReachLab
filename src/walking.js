@@ -49,7 +49,7 @@ function contact(b, x, z, floor, normal) {
 function nearby(s, x, z, reach) {
   const boxes = []
   const r = reach + radius
-  for (const list of [fixedNear(s, x, z, r, r), s.stock])
+  for (const list of [fixedNear(s, x, z, r, r, floorHeight(s,x,z) + height + r), s.stock])
     for (const b of list)
       if (Math.abs(x - b.o.x) <= b.a + r && Math.abs(z - b.o.z) <= b.c + r)
         boxes.push(b)

@@ -1,9 +1,10 @@
 import { wireCabProfiles } from './cabProfiles.js'
+import { aisleOrbit } from './aisleOrbit.js'
 import { bayLocal, bayWorld, bayYaw, cabinetCentre, bankLength, bankDepth } from './bayLayout.js'
 import { fragmentMesh } from './crackArt.js'
 import { setDetail, panDetail, aimDetail, drawDetail, surfaceFinish, updateFinish } from './walkaround.js'
 import { floorHeight } from './dockSurface.js'
-import { CabTurn, forwardPitch, rearEye, rearPitch, pickerTipPitch, pickerTractorEye, pickerTractorPitch } from './cabTurn.js'
+import { CabTurn, travelPose, rearEye, rearPitch, pickerTipPitch, pickerPose } from './cabTurn.js'
 import { mastExtension } from './mast.js'
 import { CabMonitor, homeEye, lean, forkCamera, placeInCab } from './cab.js'
 import { CabSight } from './cabSight.js'
@@ -161,6 +162,7 @@ export class View {
           this.showEye()
           return
         }
+        if (e.deltaY) this.releaseOrbit()
         this.zoom = clamp(this.zoom * Math.exp(e.deltaY * 0.001), 0.28, 3.4)
       },
       { passive: false },
@@ -225,15 +227,24 @@ export class View {
   }
   setCabFov(value) {
     const picker = this.current?.picker
+    const pose = this.mode === 'Cab' ? this : this.cabPose
+    const reach = this.current?.cfg?.truck === '7500'
+    const rest = reach && travelPose(this.current, this.cabFov)
     const tips = picker && this.mode === 'Cab' && this.look === 0 && this.tilt === pickerTipPitch(this.cabFov, this.h)
     const rear = !picker && this.mode === 'Cab' && this.look === Math.PI && this.tilt === rearPitch(this.cabFov)
     this.cabFov = clamp(Math.round(value), 40, 105)
     if (this.mode === 'Cab') this.zoom = 1
+    if (reach && pose?.look === rest.look && pose.tilt === rest.tilt)
+      pose.tilt = travelPose(this.current, this.cabFov).tilt
     if (rear) this.tilt = rearPitch(this.cabFov)
-    if (tips) this.tilt = pickerTipPitch(this.cabFov, this.h)
+    if (tips) {
+      this.tilt = pickerTipPitch(this.cabFov, this.h)
+      if (this.pickerTrack) this.pickerTrack.tilt = this.tilt
+    }
     if (this.cabTurn.motion) {
       this.cabTurn.motion.zoom = 1
       const motion = this.cabTurn.motion
+      if (reach && motion.direction > 0) motion.pitch = travelPose(this.current, this.cabFov).tilt
       if (!picker && motion.direction < 0) motion.pitch = rearPitch(this.cabFov)
       if (picker && motion.direction > 0 && !motion.manual) motion.pitch = pickerTipPitch(this.cabFov, this.h)
     }
@@ -255,6 +266,9 @@ export class View {
       if (['Escape', 'KeyJ', 'KeyO', 'KeyH'].includes(e.code)) this.showFov(false)
     })
   }
+  releaseOrbit() {
+    if (this.mode === 'Orbit' && this.detail < 0) this.orbitHome = false
+  }
   dragBy(x, y, head = false) {
     if (this.mode === 'Cab' && (x || y)) {
       this.cabTurn.cancel()
@@ -268,6 +282,7 @@ export class View {
       this.look -= x * 0.005
       this.tilt = clamp(this.tilt - y * 0.005, -1.48, 1.554)
     } else {
+      if (x || y) this.releaseOrbit()
       this.az -= x * 0.007
       this.elv = clamp(this.elv + y * 0.005, this.detail>=0 ? -1.563 : 0.035, this.detail>=0 ? 1.563 : 1.53)
     }
@@ -295,16 +310,34 @@ export class View {
     this.dirty = true
   }
   resetPickerEye() {
-    this.eye = pickerTractorEye()
-    this.look = Math.PI
-    this.tilt = pickerTractorPitch
+    Object.assign(this, pickerPose(this, -1))
+    this.trackPicker(-1)
     this.zoom = 1
     this.cabTurn.reset(0, -1)
+  }
+  trackPicker(direction, manual = false) {
+    this.pickerTrack = manual && direction < 0 ? null :
+      {direction, manual, look:this.look, tilt:this.tilt, eye:this.eye.clone()}
+  }
+  followPicker(s) {
+    const prior = this.pickerTrack
+    if (!prior || this.cabTurn.motion || s.tip || s.gateOpen || !this.autoLook) return
+    // A manual pan or lean owns the view until the next travel turn or Home.
+    if (this.look !== prior.look || this.tilt !== prior.tilt || !this.eye.equals(prior.eye)) {
+      this.pickerTrack = null
+      return
+    }
+    // The rack can change at constant lift, even with wire guidance off.
+    const pose = pickerPose(this, prior.direction, prior.manual)
+    if (pose.look === prior.look && pose.tilt === prior.tilt && pose.eye.equals(prior.eye)) return
+    Object.assign(this, pose)
+    this.trackPicker(prior.direction, prior.manual)
   }
   pickerGlance(action) {
     // Leave the travel lean for the centred detail views. Keep a lean
     // that the operator has set manually.
-    if (this.eye.equals(pickerTractorEye())) this.eye = homeEye()
+    if (this.eye.equals(this.pickerTrack?.eye ?? travelPose(this.current).eye)) this.eye = homeEye()
+    this.pickerTrack = null
     if (action === 'console') this.cabTurn.reset(0, -1)
     else this.cabTurn.glance(this.current)
     this.look = action === 'console' ? Math.PI : action === 'rack' ? Math.PI / 2 : -Math.PI / 2
@@ -317,11 +350,12 @@ export class View {
     this.sight.reset()
     if (this.current?.picker) this.resetPickerEye()
     else {
-      this.eye = homeEye()
-      if (this.autoSight) {
-        if (!above || Math.cos(this.look) < 0) {
-          this.look = 0
-          this.tilt = forwardPitch
+      const pose = travelPose(this.current, this.cabFov)
+      this.eye = pose.eye
+      if (this.autoSight || this.current?.cfg?.truck === '7500') {
+        if (!this.autoSight || !above || Math.cos(this.look) < 0) {
+          this.look = pose.look
+          this.tilt = pose.tilt
         } else this.look = Math.atan2(Math.sin(this.look), Math.cos(this.look))
         this.cabTurn.reset()
       }
@@ -339,12 +373,15 @@ export class View {
     if (this.mode === 'Cab' && this.current?.picker) this.resetPickerEye()
     else {
       const rear = this.mode === 'Cab' && this.autoLook && this.cabTurn.direction < 0
-      this.eye = rear ? rearEye() : homeEye()
-      this.look = rear ? Math.PI : 0
-      this.tilt = rear ? rearPitch(this.cabFov) : this.mode === 'Cab' ? forwardPitch : -0.055
+      if (rear) Object.assign(this, {eye:rearEye(), look:Math.PI, tilt:rearPitch(this.cabFov)})
+      else if (this.mode === 'Cab') Object.assign(this, travelPose(this.current, this.cabFov))
+      else Object.assign(this, {eye:homeEye(), look:0, tilt:-.055})
       this.zoom = 1
     }
-    if (this.mode === 'Orbit') this.batteryBayOrbit(this.current)
+    if (this.mode === 'Orbit') {
+      this.orbitHome = null
+      this.batteryBayOrbit(this.current)
+    }
     if (this.mode === 'Blades') {
       const side = endLiftView(this.current)
       const rearLift = rearLiftView(this.current)
@@ -374,7 +411,7 @@ export class View {
     this.cargoClick = false
     if (this.mode === 'Cab' && n === 'Cab') this.cabTurn.cancel()
     if (this.mode === 'Cab' && n !== 'Cab') {
-      this.cabPose = { eye: this.eye.clone(), look: this.look, tilt: this.tilt, zoom: this.zoom }
+      this.cabPose = { eye: this.eye.clone(), look: this.look, tilt: this.tilt, zoom: this.zoom, pickerTrack: this.pickerTrack }
     }
     this.mode = n
     // Hide measurement overlays immediately when returning to a live camera.
@@ -391,13 +428,13 @@ export class View {
       document.getElementById(id).closest('label').hidden = picker
     document.getElementById('centreEye').hidden = n !== 'Cab'
     this.el.style.cursor = ''
-    this.reset()
+    // A saved cab already has a direction latch. Resetting it here would
+    // discard a step in progress or restart a turn after a manual glance.
     if (n === 'Cab' && this.cabPose) {
+      this.dirty = true
       Object.assign(this, this.cabPose)
-      if (picker && this.autoLook)
-        this.cabTurn.reset(this.current.speed, Math.abs(Math.cos(this.look)) < .34 ? 0 : Math.sign(Math.cos(this.look)), this.current)
       this.cabPose = null
-    }
+    } else this.reset()
     if (n === 'Cab' && picker) this.cabTurn.throughGate(this)
   }
   resize() {
@@ -414,14 +451,15 @@ export class View {
     if (this.current?.picker) {
       const pitch = pickerTipPitch(this.cabFov, this.h)
       const pose = this.mode === 'Cab' ? this : this.cabPose
-      if (pose?.look === 0 && pose.tilt === pickerTipPitch(this.cabFov, previousHeight))
+      if (pose?.look === 0 && pose.tilt === pickerTipPitch(this.cabFov, previousHeight)) {
         pose.tilt = pitch
+        if (pose.pickerTrack) pose.pickerTrack.tilt = pitch
+      }
       const turn = this.cabTurn.motion
       if (turn && !turn.manual && turn.direction > 0) turn.pitch = pitch
     }
-    // At the standard 7500 eye and FOV, the LCD starts 15% down the frame.
-    // Clear the camera toolbar on short windows without changing the eye,
-    // the actual viewing angle or the frame as the operator moves the head.
+    // Keep the existing toolbar allowance for the raised-mast view on
+    // short windows. The travel view deliberately favours the console.
     const toolbar = document.getElementById('cameras').getBoundingClientRect().bottom
     this.lcdInset = clamp(toolbar + 4 - .15 * this.h, 0, 36)
     this.dpr = Math.min(devicePixelRatio || 1, this.low ? 1 : 1.5)
@@ -463,7 +501,8 @@ export class View {
     if (cab || fork) {
       if (fork) forkCamera(s, cam, this.tilt, this.look)
       else {
-        if(!s.picker)this.sight?.apply(this, s)
+        if (s.picker) this.followPicker(s)
+        else this.sight?.apply(this, s)
         const d = new V(0, 0, -1).applyEuler(new T.Euler(this.tilt, this.look, 0, 'YXZ')).applyQuaternion(s.q)
         if(s.picker)d.applyQuaternion(s.q.clone().multiply(forkRot(s)).multiply(s.q.clone().invert()))
         cam.position.copy(s.world(placeInCab(this.eye.clone(), s)))
@@ -500,11 +539,17 @@ export class View {
       if (s.tip) point.y = Math.max(0.67, point.y)
       target = point
       cam.fov = top ? 42 : 43
+      const radius = top ? Math.max(10.8, height + 6.3) : Math.max(dock ? 5.98 : 7.43, height * 1.98)
+      const scale = Math.max(1, (this.h / Math.max(330, this.w - right - left)) * (left ? 0.95 : 1.22))
+      if (!top && this.orbitHome !== false) {
+        // Capture the setup preset once, after the starting scene has set
+        // its angles. A drag or zoom continues from the displayed pose.
+        this.orbitHome ??= {az:this.az, elv:this.elv, zoom:this.zoom}
+        Object.assign(this, aisleOrbit(this.orbitHome, target, yaw, height, radius, scale, this.h))
+      }
       const a = this.az + yaw,
         el = this.elv
-      let distance =
-        (top ? Math.max(10.8, height + 6.3) : Math.max(dock ? 5.98 : 7.43, height * 1.98)) * this.zoom
-      distance *= Math.max(1, (this.h / Math.max(330, this.w - right - left)) * (left ? 0.95 : 1.22))
+      let distance = radius * this.zoom * scale
       const delta = new V(Math.sin(a) * Math.cos(el), Math.sin(el), Math.cos(a) * Math.cos(el))
       if (!top) {
         // Shorten the orbit arm before a wall or a rack crosses the view.

@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Group, Box3, Vector3 as V, Raycaster} from 'three'
+import {travelPose} from '../src/cabTurn.js'
+import {homeEye} from '../src/cab.js'
 import {PickerCab} from '../src/pickerCab.js'
 import {dockHandle} from '../src/dockHandle.js'
 import {DEG,pickerTruck} from '../src/spec.js'
@@ -163,7 +165,7 @@ test('5500 • AUTO and MAN rocker stays in view on the travel-control side of t
   assert.ok(ui.labels.includes('AUTO')&&ui.labels.includes('MAN'))
   const rocker=cab.wireSwitch, pin=rocker.getWorldPosition(new V())
   assert.ok(pin.x<cab.stop.getWorldPosition(new V()).x)
-  const eye=new V(-.09,1.704,.148)
+  const eye=travelPose({picker:true}).eye.sub(homeEye()).add(new V(0,1.704,.148))
   for(const mode of ['off','search','acquiring','locked','lost','off']){
     s.guidance={mode}
     draw()

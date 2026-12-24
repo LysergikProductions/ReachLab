@@ -91,9 +91,21 @@ The 5500 handle pivots from the right side of the moulded pocket. The thumb rest
 
 Open **6 → Display** and steer. The five lights below deck height track the drive tyre. The centre light is green below 5°. The adjacent yellow light covers 5° through 30° in either direction. The outer red light comes on beyond 30°. Check this before moving. The lights show wheel angle only and cannot detect shelf clearance. Switch to **Platform** and press **Q** at rest to see how the rubber gate ends swing clear of the deck.
 
-In **6 → Beacon**, the amber lens flashes twice per cycle on the fixed cover even while you are stopped. Raise the cab to see how the guard stays with the power unit. Pausing freezes the flash cycle. Stepping off or losing power turns it off.
+In **6 → Beacon**, the amber lens flashes twice per cycle on the fixed cover even while you are stopped. Raise the cab to see the beacon stay with the power unit while the overhead guard rises with the platform. Pausing freezes the flash cycle. Stepping off or losing power turns it off.
 
-The default vertical FOV is 90° in all three cabs. The 5500 starts with a 90 mm shift to the right and turn speeds of 0.3 km/h towards the tractor and 1.5 km/h towards the forks. Each truck remembers its own settings. **Cab → FOV → Turn with travel direction** follows the quick-start choice for the starting truck. As the truck picks up speed forks first, the view turns and tilts down to include both bare tips near the bottom of the frame. The pallet and cartons can block the sightline. Use **End** for a closer look at the load or **Z** for the controls. Automatic turns use ground travel, so the cab waits for the truck to change direction when you brake by reversing the drive.
+The default vertical FOV is 90° in all three cabs. The 5500 starts 105 mm to the right and 100 mm higher than the neutral eye position. Look through the guard with the display and steering lights just below it. The 7500 looks down over the console from slightly right of centre. **Home** brings back the travel view. The 5500 defaults to automatic turns at 0.3 km/h towards the tractor and 1.5 km/h towards the forks. Each truck remembers its own settings. **Cab → FOV → Turn with travel direction** follows the quick-start choice for the starting truck. As the truck picks up speed forks first, the view turns and tilts down to include both bare tips near the bottom of the frame. The pallet and cartons can block the sightline. Use **End** for a closer look at the load or **Z** for the controls. Automatic turns use ground travel, so the cab waits for the truck to change direction when you brake by reversing the drive.
+
+With automatic turns on, the 5500 looks progressively down at the controls as the platform rises on the open floor. The view settles at a platform height of about 4.89 m and retraces the same path on descent.
+
+Drive parallel to a row near either rack. With the gates closed, raise the platform to **5.54 m** on the cab display. The driver glances towards the upper shelf while keeping the console in sight. This works with or without wire guidance. Opening the gates while stopped still gives a full side view for picking.
+
+When you reverse with **S**, the driver steps towards the rack as they turn to look along the forks. The driver moves back to centre when the rack ends or the truck returns to the middle of the aisle. Drag or lean to take control. Press **Home** to restore the travel view for the current height and position.
+
+### Overhead clearance
+
+In **Setup → Open floor**, the Order Picker has room to reach its full 9.296 m fork height. Directly below a red pipe, the guard meets the pipe at about 8.36 m of fork height. Lights and roof beams have their own clearances. Check the contact message to see which object stopped the lift. Custom starts that would put the cab through an overhead member begin just beneath it.
+
+The simulator applies horizontal contact forces at the height of the obstruction. Continued travel input against a caught guard can lift the wheels. **F8** recovers the truck if it gets stuck.
 
 ### Gripping and releasing a pallet
 
@@ -285,7 +297,7 @@ Press **O** to open Setup. The scene sets the initial position, load and task. R
 | Key | View |
 | --- | --- |
 | 1 | Cab. Drag to look, right-drag to lean, Alt + wheel to adjust eye height. |
-| 2 | Orbit. Drag to rotate around the truck and use the wheel to zoom. |
+| 2 | Orbit. In an aisle, look down from the fork end. Drag to rotate or scroll to zoom. Press 2 again for automatic framing. |
 | 3 | Overhead. Watch the path through an aisle or turn. |
 | 4 | Forks. Look along the blades from the carriage on the 7500 and 4250. |
 | 5 | Blades. Inspect left and right forces, tip deflection and one-second peaks. |

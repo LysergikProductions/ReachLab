@@ -32,6 +32,7 @@ import { configure, testFreight, rackFreight, receiving, tools, drumReach, types
 import { forkLength } from './sleeves.js'
 import { resetContactSound, incoming, landed, jointSound } from './acoustics.js'
 import { resetMast, stepSway, stageSpeed, finishStage, mastExtension } from './mast.js'
+import { overheadBottom } from './overhead.js'
 import { resetHoist, metered, resistTilt, seatGoal, guideRows, slide, settleGuide } from './hoist.js'
 import { free, stable, supports, results, tryStick, carried } from './bearing.js'
 import { ForkFlex, drop, pocketBase, bladeEnd, plasticDrop } from './flex.js'
@@ -138,6 +139,37 @@ function project(c, dir, polygon) {
   v.margin = signedMargin(v.x, v.z, polygon)
   return v
 }
+const overheadNames = {pipe:'Pipe', rafter:'Rafter', ceiling:'Ceiling', light:'Ceiling light'}
+
+// A high starting pose must also be reachable from below. The narrow guard
+// could otherwise start entirely above a pipe. Sweep the high hulls up from
+// clear air at the actual spawn, then refine the first stop to < 0.1 mm.
+function fitInitialLift(s) {
+  if (!s.picker || s.o.y + s.h + Math.max(2.16, s.load?.height || 0) < overheadBottom - .01) return
+  const overhead = nearby(s).filter(b => b.overhead)
+  if (!overhead.length) return
+  const requested = s.h
+  const blocked = height => {
+    s.h = height
+    return truckBoxes(s, true).some(a => a.o.y + a.b >= overheadBottom - .01 &&
+      overhead.some(b => overlap(a,b,.008)))
+  }
+  let clear = overheadBottom - s.o.y - Math.max(2.16, s.load?.height || 0) - .01
+  while (clear < requested) {
+    let high = Math.min(clear + .04, requested)
+    if (!blocked(high)) { clear = high; continue }
+    while (high - clear > .0001) {
+      const mid = (clear + high) / 2
+      if (blocked(mid)) high = mid
+      else clear = mid
+    }
+    s.h = clear
+    resetMast(s)
+    s.note('Initial height adjusted for overhead clearance')
+    return
+  }
+}
+
 export class Sim {
   constructor(conf = {}) {
     const draft = { ...def, ...conf }
@@ -178,7 +210,9 @@ export class Sim {
       ? bayPose(localBays[0].x,11.5) : positions[cfg.spawn]
     const manifests = vans.map(v=>inboundFreight(cfg,v))
     for (const [i,v] of vans.entries()) this[v.bedKey] = createBed(cfg,v,manifests[i])
-    this.o = new V(loc[0], floorHeight(this, loc[0], loc[1]), loc[1])
+    // Keep the picker's open-floor exercise clear for a full-height lift.
+    const startX = this.picker && cfg.spawn === 'open' ? 0 : loc[0]
+    this.o = new V(startX, floorHeight(this, startX, loc[1]), loc[1])
     if (trailer) this.o.z = laneZ(cfg.lane === 'right')
     if (this.picker && cfg.spawn === 'rack') this.o.z -= .039
     if (this.dock && cfg.spawn === 'rack') this.o.z -= 0.063
@@ -323,6 +357,7 @@ export class Sim {
       this.h += overlapY + 0.002
       this.note('Initial height adjusted for baseleg clearance')
     }
+    fitInitialLift(this)
     this.mass = massProps(this)
     if (this.load) carried(this)
     this.wheels = buildWheels(cfg)
@@ -676,7 +711,8 @@ export class Sim {
     // obstruction. Horizontal push can feed the impulse solve, but a blocked
     // pallet cannot be driven through a wall by the reach actuator.
     if (!things.length && hullsClearOfFloor(this)) return true
-    const candidate = truckBoxes(this)
+    const protectOperator = this.picker && things.some(b => b.overhead)
+    const candidate = truckBoxes(this, protectOperator)
     const need = []
     for (let i = 0; i < candidate.length; i++) {
       const a = candidate[i]
@@ -687,6 +723,7 @@ export class Sim {
       const held = this.flex.clamp && a.kind === 'load'
       if (!held && floor > 0.002 && !yields) need.push({ i, depth: floor })
       for (const b of things) {
+        if (a.overheadOnly && !b.overhead) continue
         if (!broad(a, b)) continue
         // The deck can move with the lifting steel. Keep rigid side
         // contacts, runners and all static hydraulic stops.
@@ -714,12 +751,12 @@ export class Sim {
         // hydraulic stop applies only to the fixed structure behind it.
         if (b.cart!=null || b.parked) continue
         const depth = intrudes(a, b)
-        const tol = b.p && (this.act.reach || this.act.shift) ? 0.003 : 0.0012
+        const tol = b.overhead ? .0001 : b.p && (this.act.reach || this.act.shift) ? 0.003 : 0.0012
         if (depth > tol) {
           // An underside support is solved by the sliding carriage. Other
           // interference (side faces, ceilings) remains a hydraulic stop.
           if (
-            (yields || held) &&
+            !b.overhead && (yields || held) &&
             stockShapes(a, b).every((part) => {
               const hit = overlap(a, part)
               return !hit || hit.depth <= tol || hit.n.y > 0.6
@@ -739,7 +776,7 @@ export class Sim {
         stageProgress: this.stageProgress,
       }
       Object.assign(this, prev)
-      const before = truckBoxes(this)
+      const before = truckBoxes(this, protectOperator)
       for (const { i, b, depth, clearance = 0 } of need) {
         let was = 0
         if (before[i]) {
@@ -750,7 +787,7 @@ export class Sim {
         }
         if (depth > was + 0.000001) {
           for (const key in this.act) this.act[key] = 0
-          this.contact = 'Hydraulic stop'
+          this.contact = b?.overhead ? overheadNames[b.kind] + ' · hydraulic stop' : 'Hydraulic stop'
           return false
         }
       }
@@ -1061,7 +1098,8 @@ export class Sim {
     // Wheel rows are already built separately. Only skip hull generation
     // when the nearby list is empty and every floor probe is out of range.
     const steelNearby = nearFragments(this)
-    const boxes = !steelNearby && !things.length && hullsClearOfFloor(this) ? [] : truckBoxes(this)
+    const protectOperator = this.picker && things.some(b => b.overhead)
+    const boxes = !steelNearby && !things.length && hullsClearOfFloor(this) ? [] : truckBoxes(this, protectOperator)
     const bodySpin = mastOmega(this)
     const hinge = bodySpin?.clone().applyQuaternion(this.q) || null
     // An AABB rejection cannot remove a possible manifold. Keep all
@@ -1091,7 +1129,16 @@ export class Sim {
       // the beam opening, even at the highest approach speed at 60 TPS.
       const beamTravel = a.kind === 'mast' || a.kind === 'carriage' || a.kind === 'guard'
         ? Math.min(.1, DT * (this.groundSpeed + .08 + this.omega.length() * (a.o.distanceTo(this.com) + a.b))) : 0
+      // A raised truck can approach a truss or cross a pipe in either
+      // direction. Include rotation about the low centre of mass.
+      const roofTravel = a.o.y + a.b < overheadBottom - .15 ? 0 :
+        Math.min(.15, .001 + DT * (this.v.length() + this.omega.length() * (a.o.distanceTo(this.com) + a.a + a.b + a.c)))
       for (const b of things) {
+        if (a.overheadOnly && !b.overhead) continue
+        if (b.overhead) {
+          if (broad(a,b,roofTravel)) pairs.push(b)
+          continue
+        }
         if(b.parked){
           if(broad(a,b,gapToTruck))pairs.push(b)
           continue
@@ -1135,7 +1182,7 @@ export class Sim {
         looseSteel.set(a,dv)
         if (!pairs.length && !held && a.o.y - a.b > floorCeiling(a,this))continue
       }
-      for (const pt of held ? drumFeet(a, this.cfg.slope, this) : floorPoints(a, this)) {
+      for (const pt of a.overheadOnly ? [] : held ? drumFeet(a, this.cfg.slope, this) : floorPoints(a, this)) {
         const n = new V(),
           dep = floorTerrain(this,pt.x,pt.z,n) - pt.y
         if (a.kind === 'load' && dep > -0.004) this.unseat = true
@@ -1172,7 +1219,7 @@ export class Sim {
         const drumTop = this.jaws && a.kind === 'load' && b.p?.kind === 'drum' && b.o.y > a.o.y + a.b - 0.006
         const runner = a.kind === 'leg' && b.p && b.o.y > a.o.y + a.b
         const beam = beamTravel && b.kind === 'pushback beam'
-        const padding = beam ? beamTravel : nose ? Math.max(.003, nose) : advance && b.p && b.p.kind !== 'drum' ? advance : runner ? Math.max(0.003, DT * 0.8) :
+        const padding = b.overhead ? roofTravel : beam ? beamTravel : nose ? Math.max(.003, nose) : advance && b.p && b.p.kind !== 'drum' ? advance : runner ? Math.max(0.003, DT * 0.8) :
           drumTop || held || (underside && (b.kind === 'shelf' || (b.p && a.o.y > b.o.y + b.b - 0.006))) ? 0.003 : 0
         if (!b.parked && Math.abs(a.o.y - b.o.y) > a.b + b.b + padding) continue
         if (b.cart!=null) {
@@ -1196,14 +1243,14 @@ export class Sim {
         } else {
           const hit = overlap(a, b, padding)
           if (!hit) continue
-          const under = underside && hit.n.y > 0.6
-          const support = held && hit.n.y > 0.6
+          const under = !b.overhead && underside && hit.n.y > 0.6
+          const support = !b.overhead && held && hit.n.y > 0.6
           const beamFace = beam && Math.abs(hit.n.x) > .9
           const toeFace = nose && hit.n.dot(a.e[2]) > .75
-          if (hit.depth <= 0 && !beamFace && !toeFace && (beam || (!under && !support))) continue
+          if (hit.depth <= 0 && !b.overhead && !beamFace && !toeFace && (beam || (!under && !support))) continue
           // Clip the tall mast to the narrow beam face. A point halfway
           // along the mast gives the wrong lever arm as the truck pitches.
-          for (const hp of beamFace ? manifold(a,b,hit,padding) : [hit]) {
+          for (const hp of beamFace || b.overhead ? manifold(a,b,hit,padding) : [hit]) {
             let v = spin ? dv.clone().add(cross(hinge, hp.point.clone().sub(a.o))) : dv
             if (b.sprung) {
               const bed = bedAt(this,b.bedCentre) ?? this.dockBed
@@ -1214,11 +1261,11 @@ export class Sim {
             const c = this.impact(hp.point, hp.n, hp.depth, v, 0.29)
             // The attachment displacement is already in the hull pose.
             // Allow all remaining travel up to the beam within this tick.
-            if ((beamFace || toeFace) && hp.depth <= 0) c.normal.goal = hp.depth / DT
+            if ((beamFace || toeFace || b.overhead) && hp.depth <= 0) c.normal.goal = hp.depth / DT
             if (b.sprung) { c.bedX = hp.point.x; c.bedZ = b.bedCentre ?? hp.point.z }
             c.kind = a.kind
             c.side = a.forkSide
-            c.steel = b.kind === 'pushback beam' || b.kind === 'frame' || b.kind === 'shelf' || b.kind === 'post' || b.kind === 'door' || b.kind === 'compactor'
+            c.steel = b.overhead || b.kind === 'pushback beam' || b.kind === 'frame' || b.kind === 'shelf' || b.kind === 'post' || b.kind === 'door' || b.kind === 'compactor'
             if (under || support) {
               if (support) c.gripSeat = true
               else c.under = true
@@ -1228,7 +1275,7 @@ export class Sim {
           }
           if (hit.depth <= 0) continue
         }
-        const tag =
+        const tag = overheadNames[b.kind] ||
           {
             'pushback beam':'Pushback beam', 'pallet stop':'Pallet stop', 'rear stop':'Rear stop',
             upright:'Upright', brace:'Brace', guard:'Guard',
@@ -1250,7 +1297,7 @@ export class Sim {
     }
     if(this.parkBodies)trimPatches(contacts,firstHull)
     const beams = supports(this, things, boxes, rel, contacts)
-    if(this.fragments.length)fragmentRows(this,contacts,looseSteel?boxes:[],a=>looseSteel.get(a).clone())
+    if(this.fragments.length)fragmentRows(this,contacts,looseSteel?boxes.filter(a=>!a.overheadOnly):[],a=>looseSteel.get(a).clone())
     const rolling=pushContacts(this,contacts)
     const runner=this.picker && runnerContact(this,contacts,rel,hinge)
     wakeParkStock(this)
