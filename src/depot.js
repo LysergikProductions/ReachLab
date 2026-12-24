@@ -10,7 +10,7 @@ import { CaseArt } from './caseArt.js'
 export { updateTankArt } from './freightArt.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { pi, group, box, cyl, texture, decal, radial, batch, releaseBatch, rng } from './art.js'
-import { floorTexture, steelwork, racking } from './warehouseArt.js'
+import { aisleStops, floorTexture, steelwork, racking } from './warehouseArt.js'
 import { wireInlays } from './guideArt.js'
 import { ground, drain, warehouse } from './spec.js'
 const gray=0x82909a
@@ -173,7 +173,7 @@ export class Depot {
       new T.MeshStandardMaterial({ map: floorTexture(low), roughness: 0.88, metalness: 0.04 }),
     )
     this.floor.receiveShadow = true
-    this.floor.add(wireInlays())
+    this.floor.add(wireInlays(), aisleStops())
     scene.add(this.floor)
     this.docks = new DockPlates(scene)
     this.pushFrame=pushFrame(scene)

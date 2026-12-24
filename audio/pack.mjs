@@ -20,6 +20,7 @@ for (const id of [
   'pump',
   'aux',
   'scrape',
+  'step1', 'step2', 'step3', 'step4', 'step5', 'step6',
 ]) {
   const b = load(id + '.wav')
   assert.equal(b.toString('ascii', 8, 12), 'WAVE')
@@ -70,10 +71,10 @@ export const creditHTML =
     .join('') +
   '</ul><p><a href="' +
   license +
-  '" target="_blank" rel="noopener noreferrer">CC0 1.0</a> · Recorded material edited for this simulator.</p>'
+  '" target="_blank" rel="noopener noreferrer">CC0 1.0</a> · Recordings above edited for this simulator.</p><p>Footsteps · Edited from two sets of shoe sounds generated with OpenAI Sound.</p>'
 export const creditText =
   '\nAudio · Freesound CC0 1.0 · ' +
   license +
   '\n' +
   sources.map((s) => s.name + ' · ' + s.who + ' · ' + s.use + ' · ' + sourceUrl(s)).join('\n') +
-  '\n'
+  '\n\nFootsteps · Edited from two sets of shoe sounds generated with OpenAI Sound.\n'

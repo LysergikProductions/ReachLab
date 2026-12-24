@@ -46,8 +46,6 @@ export function addPushFixtures(obb, fixed){
       put('pushback beam',REAR_X,y-.09+(FRONT_X-REAR_X)*PB.grade,z,.13,.18,4.4)
     }
   }
-  put('brace',FRONT_X-.065,railBase[1]-.068,57.5,.08,.08,2.36)
-  put('stop sign',FRONT_X-.035,4.44,57.5,.07,1.15,1.15)
   for(const [i,l] of lanes.entries()){
     const make=(kind,x,y,z,w,h,d)=>{
       const p=onLane(l,x,y,z)

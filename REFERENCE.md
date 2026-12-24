@@ -1,6 +1,18 @@
-# ReachLab 3.0.0 technical reference
+# ReachLab 3.0.1 technical reference
 
 Open **ReachLab.html** in a WebGL 2 browser with JavaScript enabled. The first run starts on the 5500 in aisle A. The [feature guide](features.md) covers all three models and the loading dock. The older 4250 and 7500 static export notes below apply to those vehicles only.
+
+## Rack aisle exits
+
+Each of the 15 aisles has two rack runs. Both ends of each run carry a 1.45 m × 0.28 m red strip. The centre of each strip sits 0.32 m inside the end and 0.735 m to the right of the exit path’s centreline. These dimensions approximate the reference photo. All four corners remain inside the outbound half of the run. The 5.8 m centre aisle stays clear for through traffic.
+
+A single instanced mesh uses one small texture for all 60 strips, keeping the lettering legible on Low graphics. Polygon offset places the paint over the guide wire fill. Wire tracking and truck physics are unchanged.
+
+## On foot
+
+The walker advances its stride phase from distance travelled after collision resolution. Each half-cycle can trigger one shoe contact. The mixer consumes the current phase after a pause, a mute or a frame skip. Six short mono samples share the warehouse reflections. A separate Footsteps channel controls level. Dock plates have a slightly brighter tone within their actual width.
+
+The overhead panel and its support at the gap between dock doors 09 and 10 have been removed from the rendered frame and collision geometry.
 
 ## Touch layout and input
 
@@ -45,6 +57,7 @@ The [reference guide](ReachLab-2.9.1-Reference.html) cross-references Raymond pr
 | Gate glance | Within 10° of parallel, opening the gates at rest in a rack run selects the nearer rack face. The normal landscape view uses a 100° glance and a downward pitch of about 29°. |
 | Aisle guidance | A virtual receiver at each end measures the same straight run. The controller steers the actual drive wheel. Wheel slip, load and collision dynamics still determine the path. [Guidance and carton model](verification/release-2.9.8.md) |
 | Gates and tether | The simulation allows gate changes at rest. A 0.32 s stroke and an open gate inhibit motion. Tether changes and stepping off require low forks, at most 0.19 m. The two sides operate together. Tether and pedal behaviour represent model choices. There is no fall dynamics model. |
+| 5500 guide shoes | The [guide profile](src/pickerGuide.js) shares the rolled lip dimensions with the model. The straight inner faces are 140 mm apart. Each 45° face flares out to the flat toe 279 mm from the heel. After a bounds check, the solver uses the deepest contact on the straight wall, slope or toe. This avoids a second impulse at a seam. The parked truck uses the same shape. |
 | Pallet clamp | Both [welded jaws](src/pickerGripper.js) follow the [same profile](src/pickerJaw.js) used by the [contact solver](src/pickerClamp.js). It finds the first corner and the side contact on each jaw separately, including skew. A finite forward reaction can push a light pallet ahead during entry. Once both jaws contact the runner, spring pressure and texture set the available axial grip. A free pallet and the truck exchange equal and opposite impulses at the pads. A carried pallet uses the same force budget when checking static equilibrium. |
 | Mechanical release | Hold L, the desktop pedal button or the touch pedal throughout withdrawal or entry. Lifting off removes cable tension on the next physics step, even if the runner has not moved. In the 5500 CSV, `stringer_gripped` replaces `stringer_locked`. New columns report the estimated axial capacity, signed runner force (positive when pulling), entry resistance limit and pedal fraction. The force sample is from the last independent-body solve. A pallet condensed into the truck inertia has no separate impulse row. |
 | Tractor beacon | A [switched amber strobe](src/pickerBeacon.js) on the stationary cover follows simulation time. Each 725 ms cycle contains a 135 ms flash, a 65 ms gap, a 220 ms flash and 305 ms of darkness. The [chassis notes](PICKER-CHASSIS.md) describe the reference and assumptions. |

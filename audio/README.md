@@ -20,6 +20,12 @@ All 15 source pages on Freesound indicated [CC0 1.0](https://creativecommons.org
 | [Pallet jack on concrete · 877389](https://freesound.org/people/Nox_Sound/sounds/877389/) | Nox_Sound | rolling |
 | [Vehicle horn · 164627](https://freesound.org/people/deleted_user_2104797/sounds/164627/) | deleted_user_2104797 | horn |
 
+## Footsteps
+
+OpenAI Sound generated two sets of shoe sounds for ReachLab 3.0.1. The first supplies the soft heel contacts and the second supplies the sole and brush sounds. These effects are separate from the Freesound recordings listed above.
+
+The six edited clips in **step1.wav** through **step6.wav** are mono 24 kHz, 16-bit PCM. Each lasts 275 ms. The edits roll off rumble and sharp high frequencies, soften the attack, vary the timing of the sole contact and fade the tail to silence. The game loads each sample on first use and reuses it. To change the timbre, edit the WAVs and run `npm run build`. The mixer applies a small pitch variation, alternates stereo position and scales level with walking speed.
+
 ## Lowering hiss
 
 Version 2.0.4 preserves the filtered return recording from 451867 and opens the playback filter further. Two additional bands of the shared noise signal add a lower fluid rush and a faster, brighter hiss. Their intensity follows return flow and a load estimate. The sound is synthesized in the mixer without altering valve dynamics.

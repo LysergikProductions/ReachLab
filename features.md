@@ -63,6 +63,8 @@ The 5500 starts with an 85° lens, a 90 mm shift to the right and turn speeds of
 
 Choose **O → Pickup** and hold **Shift + S** to approach a floor pallet. In **6 → Clamp**, the cutaway shows the centre runner spreading two curved, toothed jaws. Choose **Under covers** to watch the springs stretch and the pull bars move. Select it again to replace the covers. The readout gives the timber width, actual gap and force along the forks during contact. Compare narrow and wide runners with **Setup → Centre runner width**.
 
+If the centre stringer enters slightly off-centre, it can slide down the angled face of either guide. A stringer outside the opening can hit the flat end of the guide. Pull clear and realign if this happens.
+
 An empty pallet can move before the springs yield. Choose **Cartons → Bare 29 kg** to try this. Hold **L** or hold down the on-screen pedal control to retract the jaws. Enter with **Shift + S**, then let go of **L** when seated. The right-foot pedal rises immediately and the springs close the jaws against the runner. Watch this motion under **6 → Pedal**.
 
 Try **W** with the pallet still on the floor. The pallet may slide, the drive tyre may spin, or the timber may slip out. Vary the pallet mass, tyre grip and pallet / floor friction to compare. To withdraw cleanly, lower the blades clear of the deck and keep **L** down while travelling truck first. Lifting off too soon can grip the runner again.
@@ -72,6 +74,8 @@ The 5500 has fixed forks. Reach, side shift, tilt, extensions and the separate d
 **6** opens thirteen live inspection views. Drag to orbit, right-drag to pan and scroll to zoom. The labels follow steering, roller speed, mast stage travel, deck height and battery readings. **R** shows the left and right fork stress estimates and colours the blades. Hover to compare the two at the same distance from the heel.
 
 ## Work across the warehouse
+
+The centre aisle has priority in ReachLab. Look for the red **STOP** strip on the right as you exit a rack aisle. Trucks entering the rack aisle have a clear lane. The markings leave braking to the operator.
 
 Every run begins in the chosen truck. Twelve numbered doors face a wide receiving floor. Aisles **A through O** run 58 m from end to end, with a 5.8 m cross aisle halfway along. Each side has 18 bays with two pallet positions across. Four beam heights plus the floor give 5,400 nominal positions. The top beams are 6.88 m above the floor.
 
@@ -100,7 +104,7 @@ Stage a pallet upright on the receiving floor, clear of the plate, and withdraw 
 
 ### Change cabs
 
-Hold **Space** to stop. Press **Tab** to step off. If the cab step is blocked, move the truck clear. Lower any loose, partly supported freight first. **W A S D** walks at 1.45 m/s. Holding **Shift** increases that to 2.25 m/s. Move the mouse to look, or use drag or the arrow keys. **Esc** releases the mouse. On foot the view stays in first person.
+Hold **Space** to stop. Press **Tab** to step off. If the cab step is blocked, move the truck clear. Lower any loose, partly supported freight first. **W A S D** walks at 1.45 m/s. Holding **Shift** increases that to 2.25 m/s. Move the mouse to look, or use drag or the arrow keys. **Esc** releases the mouse. On foot the view stays in first person. Use **Help → Sound → Footsteps** to change walking volume or mute it independently of truck sounds.
 
 Walk to a sidegate on the 5500 or the rear step of a 4250 or 7500. Its ID, model and battery readings appear when the step is within reach. Press **Tab** to board. **F2** shows the warehouse and the distance to each truck. White marks your position. Amber marks Dockstockers, teal marks reach trucks and violet marks the order picker.
 

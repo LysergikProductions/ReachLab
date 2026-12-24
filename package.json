@@ -1,6 +1,6 @@
 {
   "name": "reachsim",
-  "version": "3.0.0",
+  "version": "3.0.1",
   "description": "Reach Lab | 3D reach truck dynamics",
   "directories": {
     "test": "test"

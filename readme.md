@@ -1,10 +1,22 @@
-# ReachLab 3.0.0
+# ReachLab 3.0.1
 
 Pick a mixed order from a warehouse rack with the ReachWorks 5500. Unload trailers with the 4250 Dockstocker or put freight away with the 7500 single reach. All three trucks share one warehouse, and the physics, instruments, audio and 3D models run offline.
 
 [Play ReachLab](https://lysergikproductions.com/reachlab/) · [Play on mobile](https://lysergikproductions.com/reachlab/#touch) · [English](https://lysergikproductions.com/) · [Français](https://lysergikproductions.com/fr/) · [Standalone simulator](ReachLab.html)
 
 [![A 7500 working the pushback lane over the open trailer at Dock 09](screenshots/dock-09.jpg)](https://lysergikproductions.com/reachlab/)
+
+## New in 3.0.1
+
+**5500 pallet guides** — The angled steel guides now steer an off-centre stringer towards the jaws. With a light pallet, hold **L** or **Hold pedal** as you reverse, then release once the pallet is seated. [See the same pickup before and after the fix](verification/release-3.0.1.md#5500-pallet-guides).
+
+**Rack aisle exits** — White STOP lettering sits inside a red strip on the right as you leave a rack aisle. The 60 strips include 30 at the centre aisle. Through traffic has priority there. The strips are visual cues. They never apply the brakes or change wire guidance.
+
+**Footsteps** — Six quieter shoe sounds replace the repeating thump.
+
+Open the standalone build, stop the truck and press **Tab** to step off. Walk with **W A S D** or hold **Shift** for a quicker pace. In **Help → Sound**, adjust **Footsteps** independently of the truck. Set it to zero for silent walking.
+
+The suspended STOP panel and its mounting hardware between doors 09 and 10 have been removed. The yellow rack outlines are unchanged. See the [3.0.1 checks](verification/release-3.0.1.md).
 
 ## New in 3.0
 

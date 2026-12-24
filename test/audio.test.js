@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { hydraulicSound, MachineAudio } from '../src/sound.js'
+import { depot } from '../src/spec.js'
 import { drive } from '../src/wheels.js'
 import { Sim } from '../src/physics.js'
 import { PerspectiveCamera, Vector3 } from 'three'
@@ -406,6 +407,7 @@ test('Roller speed is independent of drive pitch and the mixer independently sca
     hiss: 1,
     motor: 0.73,
     road: 0.22,
+    steps: 1,
   })
   s.groundSpeed = 1
   w.rpm = 40
@@ -527,4 +529,63 @@ test('Dock knock uses the mechanical channel and consumes each crossing once',()
   audio.level(.55,true,1)
   frame()
   assert.equal(started.length,2)
+})
+
+test('Walking plays one soft sample per stride contact, even across dropped frames and mixer changes', () => {
+  const { audio, started } = harness()
+  const place = (n, speed = 1.45) => audio.walk({ phase: (n + .01) * Math.PI, speed, x: 21, z: 0 })
+  place(0)
+  place(0)
+  assert.equal(started.length, 0)
+  audio.level(.55, true, 0, { road: 0, steps: .6 })
+  for (let n = 1; n <= 12; n++) {
+    place(n)
+    place(n)
+    assert.equal(started.length, n)
+    const source = started.at(-1)
+    const samples = source.buffer.getChannelData(0)
+    const pan = source.to.to.to
+    assert.equal(pan.to, audio.channels.steps)
+    assert.equal(pan.to.gain.value, .6)
+    assert.equal(Math.sign(pan.pan.value), n % 2 ? 1 : -1)
+    assert.ok(Math.abs(pan.pan.value) < .1)
+    assert.ok(samples.length < .33 * 24000)
+    assert.ok(Math.abs(samples[0]) + Math.abs(samples.at(-1)) < .002)
+    const peak = Math.max(...samples.map(Math.abs)) * source.to.gain.value
+    assert.ok(peak > .02 && peak < .09)
+    if (n > 1) assert.notEqual(source.buffer, started.at(-2).buffer)
+  }
+  assert.equal(new Set(started.map(source => source.buffer)).size, 6)
+  place(13, 0)
+  assert.equal(started.length, 12)
+  place(16)
+  assert.equal(started.length, 13)
+  audio.level(.55, true, 1, { steps: 0 })
+  assert.equal(audio.channels.road.gain.value, 1)
+  place(17)
+  audio.level(.55, true)
+  place(17)
+  assert.equal(started.length, 13)
+  audio.quiet()
+  assert.equal(audio.playing.size, 0)
+  audio.level(.55, true)
+  place(19)
+  assert.equal(started.length, 13)
+  place(20)
+  assert.equal(started.length, 14)
+})
+
+test('Footfalls stay quiet at the docks and only change tone on the leveller itself', () => {
+  const { audio, started } = harness()
+  const walk = (step, z, speed = 1.45) => audio.walk({ phase: step * Math.PI, speed, x: -14, z })
+  const centre = depot.docks[0]
+  walk(0, centre)
+  walk(1, centre)
+  walk(2, centre + 2)
+  walk(3, centre, .65)
+  const [plate, floor, slow] = started
+  assert.ok(plate.to.to.frequency.value > floor.to.to.frequency.value)
+  assert.ok(Math.abs(plate.playbackRate.value - floor.playbackRate.value) < .08)
+  assert.equal(plate.to.gain.value, floor.to.gain.value)
+  assert.ok(slow.to.gain.value < plate.to.gain.value)
 })

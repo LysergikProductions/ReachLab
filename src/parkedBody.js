@@ -37,6 +37,7 @@ export function parkBody(unit){
     b.railBase=mastExtension(s)
     b.railFloor=mastExtension({...s,h:s.h-s.slack,slack:0})
     b.stages=shapes.map(a=>a.stage||0)
+    b.guideSides=shapes.map(a=>a.guideSide || 0)
   }
   resizeHead(b,props)
   b.kinds=shapes.map(a=>a.kind)
@@ -141,7 +142,10 @@ export function installBodies(s,bodies,base){
       a.parked=b.id
       a.component=kind
       a.passiveSide=b.tines[k]
-      if(b.picker)a.stage=b.stages[k]
+      if(b.picker){
+        a.stage=b.stages[k]
+        if(b.guideSides?.[k]){a.pocketPart='clamp'; a.guideSide=b.guideSides[k]}
+      }
       a.head=slidePart(kind)
       if(kind==='fork'||kind==='leg')a.pocketPart=kind
       return a

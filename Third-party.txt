@@ -15,6 +15,8 @@ Forklift hydraulics · kyles · pump, return · https://freesound.org/people/kyl
 Industrial forklift hydraulics · peridactyloptrix · auxiliary pump · https://freesound.org/people/peridactyloptrix/sounds/221925/
 Pallet jack on concrete · Nox_Sound · rolling · https://freesound.org/people/Nox_Sound/sounds/877389/
 Car_horn_long.wav · deleted_user_2104797 · mechanical warning horn, edited attack, sustain and release · https://freesound.org/people/deleted_user_2104797/sounds/164627/
+
+Footsteps · Edited from two sets of shoe sounds generated with OpenAI Sound.
 three
 The MIT License
 

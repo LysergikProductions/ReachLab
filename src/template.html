@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Reach Lab 3.0.0 • ReachWorks 5500, 7500 &amp; 4250</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Reach Lab 3.0.1 • ReachWorks 5500, 7500 &amp; 4250</title>
 <style>/*CSS*/</style></head>
 <body>
 <section id="boot" role="status" aria-live="polite">
- <div><b>REACH<span>LAB</span> <small>3.0.0</small></b>
+ <div><b>REACH<span>LAB</span> <small>3.0.1</small></b>
  <h1 id="bootStep">Opening the simulator…</h1>
  <p id="bootHelp">If this screen stays here, download the HTML file and open it in desktop Chrome or Edge.</p>
  <noscript>JavaScript is disabled in this window.</noscript>
@@ -666,6 +666,8 @@
  <p><b>Setup → Order run</b> starts the 5500 in aisle A with a 29 kg pallet. Press <b>→</b> to face the rack, <b>←</b> to look across the aisle or <b>Z</b> to face the console. Press <b>End</b> to switch between the console and the pallet.</p>
  <p>Use <b>↑ / ↓</b> to line up with the indicated shelf. Stop, press <b>Q</b> to raise both gates and <b>E</b> once per carton. Pick two from each pallet. The stacker fits each new box around the ones already on board. Sharp impacts can shift or spill cartons. Return to the bin for a spare if the count drops. Close the gates with <b>Q</b>. When prompted, use <b>S</b> to reach the next bay or <b>W</b> to backtrack. Travel requires closed gates and a connected tether. <b>X</b> toggles the tether near floor level. Lower the platform before stepping off with <b>Tab</b>.</p>
  <p>The centre runner spreads the two curved jaws as you drive in. Springs press the textured faces against the timber. With the pallet on the floor, <b>W</b> can drag it, spin the drive tyre or pull the runner free. Use <b>6 → Clamp</b> to watch the gap and pulling force. Choose <b>Under covers</b> to see how the two springs, pull bars and jaws move. If the springs push an empty pallet away, hold <b>L</b> to retract the grippers while entering with <b>Shift + S</b>. Let go of <b>L</b> once seated. Choose <b>6 → Pedal</b> to watch the linkage. To leave the pallet behind, lower the blades clear of the deck and keep <b>L</b> held while withdrawing with <b>Shift + W</b>. Choose a centre runner width from 32 to 127 mm in Setup. Totes and side-entry blocks stay unclamped. Choose <b>Setup → Open floor</b> to practise with an empty or loaded picker.</p>
+ <h3>Rack aisle exits</h3>
+ <p>In ReachLab, the centre aisle has priority. Each red <b>STOP</b> strip faces drivers leaving a rack aisle on the right. The paint is a visual cue. You control the brakes.</p>
  <h3>Walking and changing trucks</h3>
  <p>Stop with <b>Space</b>. Press <b>Tab</b> to step off. Use <b>W A S D</b> to walk, hold <b>Shift</b> for a quicker pace and move the mouse to look around. <b>Esc</b> releases the pointer. You can also drag or use the arrow keys. Stand beside a 5500 sidegate or the rear cab step on the other trucks and press <b>Tab</b> again to board.</p>
  <p><b>F2</b> shows your position, the five trucks, charge and battery health. The four spares start plugged in near Dock 03, with the forks lowered. The 5500 has fixed, level bar forks. Each truck retains its position, battery and load. Set loose loads down before leaving. Setup and restart replace the whole run.</p>
@@ -869,6 +871,11 @@
      <label for="roadVolume">Rollers &amp; tyres</label>
      <input type="range" min="0" max="150" value="100" id="roadVolume">
      <b id="roadValue">100%</b>
+   </div>
+   <div class="mixRow">
+     <label for="stepVolume">Footsteps</label>
+     <input type="range" min="0" max="150" value="100" id="stepVolume">
+     <b id="stepValue">100%</b>
    </div>
    <div class="mixRow">
      <label for="hornVolume">Horn</label>

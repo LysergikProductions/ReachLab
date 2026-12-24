@@ -2,7 +2,7 @@
 // stringer from 31.75 to 127 mm. Dimensions and spring response below are
 // estimated. Coordinates are metres from the heel in the fork frame.
 import {DT,clamp,move,palletPocket} from './spec.js'
-import {isBlockPallet,runnerWidth,halfDepth} from './palletDims.js'
+import {isBlockPallet,runnerWidth,halfDepth,maxEntrySkew} from './palletDims.js'
 import {inPocket} from './geometry.js'
 import {Vector3 as V} from 'three'
 import {face,forkRot,carriageVelocity} from './inertia.js'
@@ -33,7 +33,10 @@ export function updateGrippers(s,initial=false){
   const r=width && !s.tip ? (s.load||inPocket(s,p)) : null
   const az=r?(s.load?p.az||0:p.yaw-s.yaw()):0
   const dz=r?.dz||0
-  const align=Math.abs(Math.sin(az))<.04
+  // Sliding down one guide can yaw the wood. Keep projecting both
+  // corners throughout longitudinal fork entry. A side-entry block
+  // pallet can admit the blades without presenting a centre stringer.
+  const align=Math.abs(Math.sin(az))<maxEntrySkew
   const valid=!!r && align && (s.load||r.ok) && dz>=-.045 && dz<.32
   const present=valid && Math.abs(r.dx||0)<.078
   const id=p?.uid??p?.id

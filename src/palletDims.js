@@ -24,6 +24,8 @@ export const halfWidth = p => isBlockPallet(p) ? 0.508 : 0.5
 export const sideEntry = (p, az = p?.az || 0) =>
   isBlockPallet(p) && Math.abs(Math.sin(az)) > Math.SQRT1_2
 export const insertionHalf = (p, az = p?.az || 0) => sideEntry(p, az) ? halfWidth(p) : halfDepth(p)
+// Maximum sine of longitudinal entry skew for both pockets and grippers.
+export const maxEntrySkew = .103
 export const entrySkew = (p, az) => Math.abs(sideEntry(p, az) ? Math.cos(az) : Math.sin(az))
 // A side pickup acts on the lower faces of the three deck bearers.
 // The free-body mass centre and visual datum remain deck-relative.

@@ -1,13 +1,20 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Sim } from '../src/physics.js'
-import { TPS,setPhysicsRate } from '../src/spec.js'
+import { TPS,setPhysicsRate,depot } from '../src/spec.js'
 import { settleStart } from '../src/circuit.js'
 import { Fleet } from '../src/fleet.js'
 import { snapshot,restore } from '../src/snapshot.js'
-import { lanes,PB,front,normal } from '../src/pushSpec.js'
+import { lanes,PB,front,normal,FRONT_X } from '../src/pushSpec.js'
 import { packPush } from '../src/pushback.js'
 import { fixedNear } from '../src/geometry.js'
+
+test('The gap between dock frames 09 and 10 stays clear of overhead sign hardware',()=>{
+  const z=(depot.docks[8]+depot.docks[9])/2
+  const obstructions=fixedNear({},FRONT_X,z,.15,1).filter(b=>b.pushFrame &&
+    Math.abs(b.o.x-FRONT_X)<b.a+.15 && Math.abs(b.o.z-z)<b.c+1)
+  assert.deepEqual(obstructions,[])
+})
 
 test('12 bays, three levels, three two-deep lanes per level with independent hardware',()=>{
   const s=new Sim({spawn:'pushback',truck:'7500'})

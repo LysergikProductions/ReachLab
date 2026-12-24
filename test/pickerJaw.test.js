@@ -48,12 +48,18 @@ test('5500 • every setup width opens progressively and only contacts behind th
 test('5500 • the crest clears both corners of a skewed runner throughout insertion',()=>{
   // Project a dense, independent sample of the animated surface onto
   // the timber. The limiting surface should just graze the wood.
-  for(const yaw of [-.031,0,.031])for(const edge of [.016,.035,.047,.055,.0635]){
+  for(const yaw of [-.10,-.06,-.031,0,.031,.06,.10])for(const edge of [.016,.035,.047,.055,.0635]){
     for(const z of [.018,.071,.095,.117,.129,.151]){
       const p=contactJaw(edge,z,yaw)
+      // At high skew a wide runner can exceed the mechanical stop.
+      if(!p.fits)continue
       let clearance=Infinity
-      for(let i=0;i<=800;i++){
-        const [x,d]=swing(crest(i/800),camAngle(p.gap))
+      // At steep approach angles the front corner can also contact
+      // the straight tang between the crest and the pivot.
+      for(let i=0;i<=2400;i++){
+        const u=(i-800)/1600
+        const point=i<=800?crest(i/800):[68+76*u,157+24*u]
+        const [x,d]=swing(point,camAngle(p.gap))
         const dx=x*Math.cos(yaw)+d*Math.sin(yaw)-1000*edge
         const dz=1000*z-d*Math.cos(yaw)+x*Math.sin(yaw)
         clearance=Math.min(clearance,Math.max(dx,dz))
@@ -62,4 +68,8 @@ test('5500 • the crest clears both corners of a skewed runner throughout inser
       if(p.gap!==rest)assert.ok(clearance<.1)
     }
   }
+})
+
+test('5500 • the widest runner cannot seat beyond jaw travel at high skew',()=>{
+  assert.equal(contactJaw(.0635,.018,-.10).fits,false)
 })

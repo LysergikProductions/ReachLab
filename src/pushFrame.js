@@ -135,40 +135,6 @@ function clearance(g,z){
   for(const k of [-1,1])decal(g,label,FRONT_X+.002,railBase[0]-.091,z+.7*k,1.003,.118,pi/2)
 }
 
-function stopPanel(g,z){
-  // The photographed sign hangs over the passage between 09 and 10.
-  const y=4.44
-  const paint=texture(384,384,(c,w,h)=>{
-    c.fillStyle='#f2f0e2'
-    c.fillRect(0,0,w,h)
-    for(const [radius,colour] of [[192,'#be251a'],[187,'#fffced'],[180,'#c92d1c']]){
-      c.fillStyle=colour
-      c.beginPath()
-      for(let j=0;j<8;j++){
-        const a=pi/8+j*pi/4
-        c.lineTo(w/2+radius*Math.cos(a),h/2+radius*Math.sin(a))
-      }
-      c.closePath()
-      c.fill()
-    }
-    c.fillStyle='#fffcf2'
-    c.textAlign='center'
-    c.font='900 119px Arial'
-    c.fillText('STOP',w/2,235,w*.786)
-    c.fillStyle='#66625e'
-    for(const a of [16,w-16])for(const b of [16,h-16]){
-      c.beginPath()
-      c.arc(a,b,4,0,pi*2)
-      c.fill()
-    }
-  })
-  const span=depot.docks[9]-depot.docks[8]-2*postOffset-.12
-  box(g,orange,front,railBase[1]-.068,z,.080,.08,span)
-  for(const d of [-.4,.4])box(g,zinc,front,y+.626,z+d,.026,.102,.043,'metal')
-  box(g,0xaaa99e,FRONT_X-.035,y,z,.070,1.15,1.15)
-  decal(g,new T.MeshLambertMaterial({map:paint}),FRONT_X+.001,y,z,1.15,1.15,pi/2)
-}
-
 export function pushFrame(parent){
   const root=group(parent), finish=perforations(), labels=laneLabels(root)
   root.name='Over-door push-back structure'
@@ -182,7 +148,6 @@ export function pushFrame(parent){
   for(const [i,l] of lanes.entries())
     labels.add(l.door-1,i%9,FRONT_X+.002,l.y-.11,l.z,pi/2,.247,.073)
   clearance(root,depot.docks[1])
-  stopPanel(root,(depot.docks[8]+depot.docks[9])/2)
   batch(root)
   labels.finish()
   return root

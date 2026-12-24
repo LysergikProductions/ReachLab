@@ -1,8 +1,9 @@
+import { guideWidth, guideCentre, guideDepth, guideSections } from './pickerGuide.js'
 import {addPushFixtures} from './pushSpec.js'
 import { heelRise } from './pivot.js'
 import { floorHeight, joint, bedAt } from './dockSurface.js'
 import { van } from './shipment.js'
-import { isBlockPallet, halfDepth, halfWidth, insertionHalf, entrySkew, sideEntry, pocketTolerance, sole, bearerThickness, blockX, blockZ, runnerWidth } from './palletDims.js'
+import { isBlockPallet, halfDepth, halfWidth, insertionHalf, entrySkew, maxEntrySkew, sideEntry, pocketTolerance, sole, bearerThickness, blockX, blockZ, runnerWidth } from './palletDims.js'
 import { drumSideHit, drumPairHit } from './drum.js'
 import { addClampHulls } from './clamp.js'
 import { sleeve, sleeveWidth, sleeveHeight } from './sleeves.js'
@@ -429,8 +430,9 @@ export function truckBoxes(s) {
       // The two cheeks enter separate pockets flanking the stringer.
       // Leave the deck reactions to the two flexible blades when a
       // seated pallet rocks between contact steps. Preserve the sides.
-      cab(side*.1335,-.022,-.1395,.127,.032,.279)
-      out.at(-1).pocketPart='clamp'
+      cab(side*guideCentre,-.022,-guideDepth/2,guideWidth,.032,guideDepth)
+      out.at(-1).pocketPart = 'clamp'
+      out.at(-1).guideSide = side
     }
   } else if (dock)
     box(loc.add(new V(0, 0.6055, 0.0605).applyQuaternion(rot)), 0.9, 1.227, 0.111, 'carriage', wq)
@@ -481,8 +483,29 @@ function capEnvelope(b) {
     new Matrix4().makeBasis(horizontal, b.e[1], horizontal.clone().cross(b.e[1])))
   return obb(b.o, q, b.l[0] * 2, b.l[1] * 2, b.l[2] * 2, b.kind)
 }
+// Keep a single bounds box for culling and swept checks. A stringer can
+// touch two guide sections at once. Resolve only the deepest manifold so
+// that the buried front edge of the straight section cannot catch the wood.
+function guideHit(a, b, pad, guide) {
+  const side = guide.guideSide, [x,y,z] = guide.e
+  const q = new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(x,y,z))
+  let hit = null, shape
+  for (const part of guideSections) {
+    const centre = guide.o.clone().addScaledVector(x, side*part.x).addScaledVector(z, part.z)
+    const rot = part.angle ? q.clone().multiply(new Quaternion().setFromAxisAngle(up, side*part.angle)) : q
+    const piece = obb(centre, rot, part.w, 2*guide.l[1], part.d, guide.kind)
+    const h = a===guide ? overlap(piece,b,pad) : overlap(a,piece,pad)
+    if (h && (!hit || h.depth > hit.depth)) {
+      hit = h
+      shape = piece
+    }
+  }
+  if (hit) hit.line = a===guide ? manifold(shape,b,hit,pad) : manifold(a,shape,hit,pad)
+  return hit
+}
 export function overlap(a, b, pad = 0) {
   if (!broad(a, b, pad)) return null
+  if (a.guideSide || b.guideSide) return guideHit(a,b,pad,a.guideSide ? a : b)
   const roundA = sideDrum(a), roundB = sideDrum(b)
   if (roundA || roundB) {
     const hitSide = a.p?.kind === 'drum' && b.p?.kind === 'drum'
@@ -678,7 +701,7 @@ export function inPocket(s, p) {
       p.kind !== 'drum' &&
       !s.flex.clamp &&
       !brokenPair(s.flex) &&
-      yaw < 0.103 &&
+      yaw < maxEntrySkew &&
       centred &&
       top >= (s.flex.extended ? 0.059 : s.flex.dock ? D.blade+.005 : 0.049) + (sideEntry(p, az) ? sole : 0) &&
       top <= 0.148 &&

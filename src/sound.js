@@ -1,13 +1,19 @@
+import { joint } from './dockSurface.js'
 import { hornField } from './horn.js'
 import { Vector3 } from 'three'
 import bank from '../audio/bank.js'
 import { driveIndex } from './wheels.js'
 import { stoppedSpeed } from './coast.js'
-import { clamp, def, hoistRate, truck, payloadKg, travelSign } from './spec.js'
+import { clamp, def, depot, hoistRate, truck, payloadKg, travelSign } from './spec.js'
 import { $, ico, toast } from './hud.js'
 
-// CC0 recordings with synthesized machine layers. One graph per page. All control inputs are
-// read-only snapshots of the model. No audio callback advances the simulation.
+// One graph per page. All control inputs are read-only snapshots of the
+// model. No audio callback advances the simulation.
+
+// Alternate feet and change the order on the second pass. Rate offsets
+// in cue() vary independently of this sequence.
+const footfalls = ['step1','step2','step3','step4','step5','step6',
+                   'step3','step1','step5','step2','step6','step4']
 const sat = (x) => clamp(x, 0, 1)
 // Lift motor flow follows the support drive. A grounded fork can move
 // the carriage up without turning on the pump. Metered return has its
@@ -211,7 +217,7 @@ export class MachineAudio {
       this.bus.connect(room).connect(this.space)
     }
     this.channels = {}
-    for (const id of ['motor', 'hyd', 'road']) this.channels[id] = gain(c, 1, this.bus)
+    for (const id of ['motor', 'hyd', 'road', 'steps']) this.channels[id] = gain(c, 1, this.bus)
     // One trim for the entire lowering sound, downstream of the individual
     // layers. The existing Hydraulics fader can still mute the whole circuit.
     this.channels.hiss = gain(c, 1, this.channels.hyd)
@@ -301,6 +307,7 @@ export class MachineAudio {
   level(volume, room, cues = 1, mix = {}) {
     const t = this.c.currentTime
     this.cueLevel = volume > 0 ? cues : 0
+    this.stepsEnabled = volume > 0 && mix.steps !== 0
     this.wireEnabled = volume > 0 && mix.wireSound !== false
     if (!this.wireEnabled) this.stopGuidance()
     for (const [group, channel] of Object.entries(this.channels))
@@ -487,40 +494,22 @@ export class MachineAudio {
     }
     source.start()
   }
-  // Short heel and sole impulses share the existing warehouse reflections
-  // and road fader. Distance drives cadence, so pushing a wall is silent.
-  footfall(step, pace, steel) {
-    const c=this.c, side=step%2?1:-1
-    if(!this.soles) {
-      this.soles=Array.from({length:4},(_,index)=>{
-        const buffer=c.createBuffer(1,Math.ceil(.23*c.sampleRate),c.sampleRate)
-        const data=buffer.getChannelData(0)
-        let state=997+913*index,low=0,mid=0
-        for(let i=0;i<data.length;i++){
-          const t=i/c.sampleRate
-          state=(Math.imul(1664525,state)+1013904223)>>>0
-          const v=state/2147483648-1
-          low+=(v-low)*(1300/c.sampleRate)
-          mid+=(v-mid)*(13300/c.sampleRate)
-          const heel=Math.min(1,t*450)*Math.exp(-37*t)
-          const sole=t>.056?Math.min(1,(t-.056)*160)*Math.exp(-30*(t-.056)):0
-          data[i]=heel*(.23*Math.sin(6.283*t*(126+index*5-t*300))+1.23*low+.056*mid)
-             +sole*(1.05*low+.13*mid+.019*v)
-        }
-        return buffer
-      })
-    }
-    const src=c.createBufferSource(), pan=c.createStereoPanner()
-    src.buffer=this.soles[step%4]
-    src.playbackRate.value=(steel?1.23:1)+.016*(step%3)
-    pan.pan.value=.12*side
-    src.connect(pan).connect(gain(c,(steel?.54:.41)*Math.min(1,pace/1.72),this.channels.road))
-    src.onended=()=>this.playing.delete(src)
-    this.playing.add(src)
-    src.start()
+  // One quiet contact per half-stride. After mute, pause or a frame skip,
+  // never replay contacts from the intervening distance.
+  walk({ phase, speed, x, z }) {
+    const step = Math.floor(phase / Math.PI)
+    const previous = this.footstep
+    this.footstep = step
+    if (previous == null || step <= previous || speed <= .3 || !this.stepsEnabled) return
+    const steel = x < joint.hinge && x >= joint.toe &&
+      depot.docks.some(centre => Math.abs(z - centre) <= joint.halfWidth)
+    const id = footfalls[(step - 1) % footfalls.length]
+    this.cues[id] ??= material(this.c, id)
+    const strength = .115 * Math.min(speed / 1.45, 1.18)
+    this.cue(id, strength, steel ? .39 : .17, step % 2 ? .13 : -.13, steel ? 1.04 : 1, 'steps')
   }
   quiet() {
-    this.footstep=0
+    this.footstep = null
     this.fragmentSim = null
     this.hornOff(true)
     for (const tail of this.hornTails) tail.stop()
@@ -744,6 +733,7 @@ export function wireAudio(allowed, view) {
     hydVolume: 'hydValue',
     hissVolume: 'hissValue',
     roadVolume: 'roadValue',
+    stepVolume: 'stepValue',
     hornVolume: 'hornValue',
   }
   const prefs = 'reachlab.mix.v1'
@@ -759,6 +749,7 @@ export function wireAudio(allowed, view) {
           hyd: +$('hydVolume').value / 100,
           hiss: +$('hissVolume').value / 100,
           road: +$('roadVolume').value / 100,
+          steps: +$('stepVolume').value / 100,
           horn: +$('hornVolume').value / 100,
           wireSound: $('wireSound').checked,
         },
@@ -900,10 +891,7 @@ export function wireAudio(allowed, view) {
           engine.stopGuidance()
           engine.manualWire = null
           engine.fragmentSounds(s, view.cam)
-          const step=Math.floor(walker.phase/Math.PI)
-          if (step>0 && step!==engine.footstep && walker.speed>.3)
-            engine.footfall(step,walker.speed,walker.x < -13 && walker.x > -18)
-          engine.footstep=step
+          engine.walk(walker)
           return
         }
         if (engine.alertSource !== s) {

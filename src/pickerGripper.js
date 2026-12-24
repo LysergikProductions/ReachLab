@@ -2,6 +2,7 @@
 // release stroke is common. Jaw dimensions are in pickerJaw.js.
 import * as T from 'three'
 import {group,mesh,box,cyl,texture} from './art.js'
+import {lip} from './pickerGuide.js'
 import {bakeTrim} from './trim.js'
 import {pinX,pinZ,springEye,springPost,barEye,slideX,slideZ,travel,
   crest,swing,camAngle} from './pickerJaw.js'
@@ -64,10 +65,10 @@ function housing(root){
   slab(cover,iron,[[191,1],[195,1],[195,267],[195,277,185,277],[137,277],
     [130,277,125,271],[74,219],[79,215],[130,267],[134,271,140,271],[190,271]],-4.4,-34,1.4)
   // Return edge and rolled lip at the diagonal bend.
-  const fold=group(cover,102,-5,246)
+  const fold=group(cover,lip.x,-5,lip.reach)
   fold.rotation.y=-Math.PI/4
-  cyl(fold,iron,0,0,0,4.8,81,'x')
-  box(fold,iron,0,-12,1,81,25,6)
+  cyl(fold,iron,0,0,0,lip.radius,lip.length,'x')
+  box(fold,iron,0,-12,1,lip.length,25,6)
   cyl(cover,iron,160,-5,274,5,53,'x')
   // Fillet welds run across the back of each shoe.
   box(cover,black,134,4,2,127,11,4)

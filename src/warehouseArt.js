@@ -13,6 +13,44 @@ const zones = ['#007785', '#2458a0', '#ab4823']
 const zone = i => zones[Math.floor(i / 5)]
 const letter = i => String.fromCharCode(65 + i)
 const number = n => String(n).padStart(2, '0')
+// One high-resolution paint stamp for every exit. The small lettering
+// would be only four texels high on the Low preset's warehouse slab.
+export function aisleStops() {
+  const map = texture(512, 96, (g, w, h) => {
+    g.fillStyle = '#b33631'
+    g.fillRect(0, 0, w, h)
+    g.font = '900 94px Arial, sans-serif'
+    g.textAlign = 'center'
+    g.fillStyle = '#fff8e8'
+    g.fillText('STOP', w / 2, 81, 178)
+    // Light wear through to the concrete, shared across all instances.
+    const random = rng(4250)
+    g.fillStyle = '#999ea14d'
+    for (let i = 0; i < 1100; i++)
+      g.fillRect(random() * w, random() * h, .5 + random() * 2, 1 + random() * 2)
+  })
+  const strip = new T.PlaneGeometry(1.45, .28).rotateX(-pi / 2)
+  const paint = new T.MeshLambertMaterial({
+    map, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+  })
+  const stops = new T.InstancedMesh(strip, paint, aisleCentres.length * runs.length * 2)
+  stops.name = 'Rack aisle exits'
+  stops.receiveShadow = true
+  const matrix = new T.Matrix4()
+  let slot = 0
+  // Exiting along +X puts the driver's right at +Z. Reverse both the
+  // offset and the lettering at the opposite end. The full strip stays
+  // inside the rack run, leaving through traffic on the cross aisle clear.
+  for (const z of aisleCentres) for (const [a, b] of runs) {
+    for (const [end, direction] of [[a, -1], [b, 1]]) {
+      matrix.makeRotationY(-direction * pi / 2)
+      matrix.setPosition(end - direction * .32, 0, z + direction * .735)
+      stops.setMatrixAt(slot++, matrix)
+    }
+  }
+  return stops
+}
+
 export function floorTexture(low) {
   const size = low ? 2048 : 4096
   return texture(size, size, (g,w,h) => {
