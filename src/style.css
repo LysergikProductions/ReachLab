@@ -2515,7 +2515,7 @@ body.modelInspect :is(#mark,#cargoCog),body.clean #modelDetail,#modelDetail[hidd
 #modelDetail #soloPart[hidden] {display:none}
 @media(max-width:560px){#modelDetail{flex-wrap:wrap}#modelDetail button{font-size:10px;padding:0 5px}}
 
-/* Drive-wheel speed and the corresponding keyboard steering rate. */
+/* Ground speed or drive rpm and the corresponding steering rate. */
 #steeringResponse {
   display:grid;
   grid-template-columns: minmax(157px, 2fr) minmax(0, 3fr);
@@ -2537,8 +2537,8 @@ body.modelInspect :is(#mark,#cargoCog),body.clean #modelDetail,#modelDetail[hidd
 #returnRate { color:#ffd17e }
 #steeringResponse[data-active="return"] #returnRate { background:#ffcf711a }
 #steeringResponse[data-active="turn"] #turnRate { background:#63e5d319 }
-#keyRateRatio, #rpmWindow { color:#adbcc9; font:500 10.5px Inter; font-variant-numeric:tabular-nums }
-#meanDriveRpm { color:#e0e9ef }
+#keyRateRatio, #steeringSource { color:#adbcc9; font:500 10.5px Inter; font-variant-numeric:tabular-nums }
+#steeringSpeed { color:#e0e9ef }
 #steeringRatePlot { display:block; width:100%; height:auto; max-height:86px }
 #modelDetail button[hidden],body.clean #detailMeasure{display:none}
 #modelDetail #removePanels{margin-left:3px;border:1px solid #d0e2ea42}

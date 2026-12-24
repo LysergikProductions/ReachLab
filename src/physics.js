@@ -12,8 +12,9 @@ import {trimPatches,truckParked,parkedRows,wakeParkStock,bindParked,advanceParke
 import {bladeRows, bladeSpeed, finishBlades} from './bladeContact.js'
 import {initPush, truckCart, pushContacts, advancePush} from './pushback.js'
 import { configureTurnBands, resetTurnLimit, stepTurnLimit, governGroundSpeed } from './dockSpeed.js'
-import { resetDriveRpm, sampleDriveRpm, steeringRate, baseRate } from './steeringRate.js'
-import { keyboardStep, rampSeconds } from './steeringKeys.js'
+import { resetDriveRpm, sampleDriveRpm, keySteeringRate, baseRate } from './steeringRate.js'
+import { resetFine, updateFine, liftScale } from './fineControl.js'
+import { keyboardStep } from './steeringKeys.js'
 import { configureDocks, configureTrailer, vans, inboundFreight, laneZ, van } from './shipment.js'
 import { createBed } from './suspension.js'
 import { floorHeight, floorTerrain, floorVelocity, wheelTerrain, joint, bedAt } from './dockSurface.js'
@@ -34,8 +35,9 @@ import { resetMast, stepSway, stageSpeed, finishStage, mastExtension } from './m
 import { resetHoist, metered, resistTilt, seatGoal, guideRows, slide, settleGuide } from './hoist.js'
 import { free, stable, supports, results, tryStick, carried } from './bearing.js'
 import { ForkFlex, drop, pocketBase, bladeEnd, plasticDrop } from './flex.js'
-import { CoastMeter, coastForces, fineSpeed, returnRate, validCoast, stoppedSpeed, travelDemand } from './coast.js'
+import { CoastMeter, coastForces, returnRate, validCoast, stoppedSpeed, travelDemand } from './coast.js'
 import { clearPose, remember } from './recovery.js'
+import { limitTraction, sampleTraction } from './reachTraction.js'
 import { buildWheels, swivel, dockDriveAngle, spinSpeed, finishWheel, setDriveBrake } from './wheels.js'
 import { Vector3 as V, Quaternion, Matrix3, Euler } from 'three'
 import {
@@ -195,6 +197,7 @@ export class Sim {
     this.lockCount = 0
     this.centring = false
     this.handle = 0
+    resetFine(this)
     this.tractionRef = null
     resetHoist(this)
     resetContactSound(this)
@@ -384,6 +387,7 @@ export class Sim {
     this.firstLift = this.cutoffAt = null
     this.tractionRef = null
     this.steerHold = 0
+    resetFine(this)
     this.liftTime = this.handle = this.steer = this.discAngle = this.speed = this.groundSpeed = this.peak = 0
     this.corners = cornersFor(this.cfg)
     const oldWheels = this.wheels
@@ -584,13 +588,11 @@ export class Sim {
     if (!keyboard || !command || this.steerHold * command < 0) this.steerHold = 0
     if (dt <= 0) return
     if (Math.abs(command) === 1) {
-      const held = Math.abs(this.steerHold)
-      if (keyboard) this.steerHold = command * Math.min(rampSeconds, held + dt)
       // Update the speed of the A/D movement, even during an uninterrupted
       // hold. Wheel gearing, steering limits and non-keyboard paths are fixed.
       const scale = fine ? 0.35 : 1
       const step = keyboard
-        ? keyboardStep(this.steer, command, held, dt, steeringRate(this.driveRpmSMA)*scale)
+        ? keyboardStep(this, command, dt, keySteeringRate(this)*scale)
         : command * dt * baseRate * scale
       this.turnDisc(step * this.cfg.tillerRatio, step)
     } else if (command) {
@@ -614,6 +616,8 @@ export class Sim {
     // Preserve handle response, including the faster return to neutral.
     // The height/reach governor acts downstream on propulsion only.
     this.handle = u.brake ? 0 : move(this.handle, u.drive || 0, DT * (u.drive ? handleRate : returnRate))
+    updateFine(this, u)
+    const hoistScale = liftScale(this.liftFine)
     const scale = u.fine ? 0.23 : 1
     const share = Math.min(mass / this.spec.cap, 1)
     const speed = hoistRate(this, mass, u.lift < 0)
@@ -623,7 +627,7 @@ export class Sim {
       shift: (u.side || 0) * 0.105,
       tilt: ((u.tilt || 0) * 7) / (1.82 + 0.3 * share),
     }
-    if (target.h > 0) target.h = availableLift(this, target.h * scale) / scale
+    if (target.h > 0) target.h = availableLift(this, target.h * hoistScale) / hoistScale
     const range = {
       h: [this.spec.minLift + this.slack, this.spec.lift, 2.0],
       reach: [0, this.spec.reach, 1.75],
@@ -645,10 +649,10 @@ export class Sim {
           this.deadmanTime > this.cfg.deadmanDelay)
       let v = move(
         k === 'h' ? this.liftFlow : this.act[k],
-        target[k] * scale,
+        target[k] * (k === 'h' ? hoistScale : scale),
         DT * (cut ? Math.max(acc, 5) : acc),
       )
-      if (k === 'h') v = stageSpeed(this, gripFlow(this, metered(this, v), things, u.fine), target.h * scale)
+      if (k === 'h') v = stageSpeed(this, gripFlow(this, metered(this, v), things, this.liftFine), target.h * hoistScale)
       if (k === 'tilt') v = resistTilt(this, v)
       v = clamp(
         v,
@@ -792,7 +796,8 @@ export class Sim {
     this.L.addScaledVector(row.t, d)
   }
   travelTarget(u, governed) {
-    const cap = u.fine ? Math.min(fineSpeed, this.limit) : this.limit
+    const fine = this.travelFine ?? +!!u.fine
+    const cap = travelDemand(this, 1, fine)
     const sign = Math.sign(u.drive || 0)
     // A returning lever must neither power past a reduced command nor
     // brake towards a stale, lower command when reapplied on the roll.
@@ -801,8 +806,8 @@ export class Sim {
     const moving = sign * this.speed > 0 && this.groundSpeed > stoppedSpeed
     const attained = moving ? this.groundSpeed : 0
     const pickup = moving ? attained + handleRate * cap * DT : 0
-    const request = sign ? sign * Math.min(Math.abs(travelDemand(this, u.drive, u.fine)),
-      Math.max(sign * travelDemand(this, this.handle, u.fine), pickup)) : 0
+    const request = sign ? sign * Math.min(Math.abs(travelDemand(this, u.drive, fine)),
+      Math.max(sign * travelDemand(this, this.handle, fine), pickup)) : 0
     // Coasting, stopping, and plugging retain the normal torque paths.
     // A reversal must not store up a full launch while still plugging.
     if (!governed || !sign || u.brake || this.tip || sign * request <= 0 ||
@@ -887,6 +892,7 @@ export class Sim {
         w.maxP *= 0.5
         w.gain *= 0.5
       }
+      if (!this.dock && !this.picker) limitTraction(w, u.drive)
       limitDrive(this, w)
     }
     if (gap > 0.012 || this.fallen) {
@@ -998,7 +1004,7 @@ export class Sim {
     const changing = this.command(u, things)
     finishStage(this, stageStart, changing)
     this.liftFlow = this.act.h
-    this.liftDemand=Math.max(0,u.lift||0)*(u.fine?.23:1)
+    this.liftDemand=Math.max(0,u.lift||0)*liftScale(this.liftFine)
     hydraulicDraw(this)
     const old = this.mass
     const oldFlex = this.load && (things.length || !hullsClearOfFloor(this)) ? this.flex.clone() : null
@@ -1028,8 +1034,12 @@ export class Sim {
     if (governed && !this.picker) this.limit = Math.min(this.limit, (this.h > this.spec.collapsed ? 2.9 : 5.6) / 3.6)
     // Height governs launch slew. The steering cap has its own ramp in stepTurnLimit.
     const demand = this.travelTarget(u, governed)
-    const pathTarget = this.dock && u.drive && !u.fine && !u.brake && demand * u.drive > 0 &&
-      Math.sign(u.drive) * this.speed >= -stoppedSpeed ? governGroundSpeed(this, demand) : demand
+    let pathTarget = demand
+    if (this.dock && u.drive && this.travelFine !== 1 && !u.brake && demand * u.drive > 0 &&
+        Math.sign(u.drive) * this.speed >= -stoppedSpeed) {
+      const governedTarget = governGroundSpeed(this, demand)
+      pathTarget = governedTarget + this.travelFine * (demand - governedTarget)
+    }
     const contacts = []
     // Sample rear contact before assigning front motor targets, then
     // keep the original FL, FR, RR, RL order in the impulse solver.
@@ -1284,6 +1294,7 @@ export class Sim {
       }
     // Both rolling and airborne wheels now have their final solved RPM.
     // The next steering command sees the last TPS completed wheel samples.
+    if (!this.dock && !this.picker) sampleTraction(this, this.wheels[3])
     sampleDriveRpm(this)
     this.legLeftN = this.legRightN = 0
     if (contacts.length > firstHull) {

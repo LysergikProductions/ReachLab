@@ -1,5 +1,4 @@
-// Keyboard steering uses one second of drive-wheel speed, sampled once per
-// completed physics step. All samples are magnitudes, including in reverse.
+// Keyboard and touch arrows share both curves with the wheel inspector.
 import { TPS } from './spec.js'
 import { driveIndex } from './wheels.js'
 
@@ -10,6 +9,25 @@ export function steeringRate(rpm) {
   return baseRate * (0.25 + 0.75 / (1 + x*x))
 }
 
+// Use the Ground gauge at the steering axle, including lateral motion.
+// The 9 km/h scale and 40% asymptote are simulator tuning choices.
+export function reachSteeringRate(kmh) {
+  const x = kmh / 9
+  return baseRate * (.40 + .60 / (1 + x*x))
+}
+const groundCurve = {
+  input: s => s.groundSpeed * 3.6, rate: reachSteeringRate, unit: 'km/h', step: 5
+}
+const driveCurve = {
+  input: s => s.driveRpmSMA, rate: steeringRate, unit: 'rpm', step: 100
+}
+export const steeringCurve = s => s.dock || s.picker ? driveCurve : groundCurve
+export function keySteeringRate(s) {
+  const curve = steeringCurve(s)
+  return curve.rate(curve.input(s))
+}
+
+// Retain one second of absolute drive RPM on all models.
 export function resetDriveRpm(s) {
   // Before starting, the truck has been stationary for the entire window.
   s.rpmSamples = new Float64Array(TPS)

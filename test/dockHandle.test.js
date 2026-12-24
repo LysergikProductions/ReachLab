@@ -106,3 +106,23 @@ test('4250 • replay can drive the grip with actual lift, tilt, sideshift and t
   h.update({})
   for(const part of [h.travel,h.lift,h.hat])near(part.quaternion.angleTo(new Quaternion()),0)
 })
+
+test('7500 and 4250 • Fine halves joystick and thumb stroke without changing buttons or raw inputs',()=>{
+  const {reach,dock}=bothHandles()
+  for(const [truck,grip,update] of [['7500',reach.grip,reach],['4250',dock,dock.update]]) {
+    for(const x of [-1,-.4,0,.4,1]) for(const fine of [false,true,false]) {
+      for(const joystick of [x,null]) {
+        const operatorInput=Object.freeze({fine,joystick,lift:-x,extend:x,tilt:x})
+        update(Object.freeze({cfg:{truck},handle:x,operatorInput}),true)
+        for(const [,lever,roller,hat,out,back,horn] of grip.levels) {
+          near(lever.rotation.x,-(fine?10:20)*DEG*x)
+          near(roller.rotation.z,(fine?12.5:25)*DEG*x)
+          near(hat.rotation.x,11*DEG*x)
+          near(out.position.y,-.0026*Math.max(x,0))
+          near(back.position.y,-.0026*Math.max(-x,0))
+          near(horn.position.y,-.003)
+        }
+      }
+    }
+  }
+})

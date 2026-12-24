@@ -26,7 +26,7 @@ A single steerable traction unit drives the truck. A rocker in each leg carries 
 
 The steering disc takes three turns between stops by default. The disc and overlay keep turning at full lock. Reversing immediately turns the drive unit back. The five LEDs under deck height follow the drive unit, switching from centre green to yellow at 5° and red above 30° on either side. The gearing and thresholds are modelling choices.
 
-The [rising cab](src/pickerCab.js) carries a deck 991 mm wide with the tread 114 mm above the fork tops. Both gates lift through 90° in 0.32 s. The pivot plates and ribbed end boots swing with the rails. Ribbed strips mark the fixed deck edges. The work lights sit on brackets under the guard. These details are estimates from the [photo gallery](ReachLab-2.9.1-Reference.html) and add no collision surfaces.
+The [rising cab](src/pickerCab.js) carries a deck 991 mm wide with the tread 114 mm above the fork tops. Both gates lift through 90° in 0.32 s. The pivot plates and ribbed end boots swing with the rails. Ribbed strips mark the fixed deck edges. The work lights sit on brackets under the guard. These details are estimates from the [photo gallery](guides/5500.html) and add no collision surfaces.
 
 The [Raymond maintenance manual, publication 1031794/001E](https://www.scribd.com/document/859626933/5400-5500-5600-00100-44000-MM-1031794-001E-SCH-1) describes the centre cylinder and the two side lift chains in section 7, pages 7-122 to 7-124. The simulator gives each hoist a 2:1 chain path over moving sheaves. The lift model treats the centre cylinder, the telescoping sections, the chain anchors and the guide rollers as separate moving assemblies.
 

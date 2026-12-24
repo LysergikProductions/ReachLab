@@ -1,0 +1,9 @@
+<div class="between"><label class="micro" for="turn">Rear steering angle</label><output id="turnOut" for="turn"></output></div>
+<input type="range" min="0" max="87.1" value="50" step="0.1" id="turn">
+<div class="presets"><button data-turn="0">Straight</button><button data-turn="11">11°</button><button data-turn="37.5">37.5°</button><button data-turn="70">70°</button><button data-turn="87.1">Lock</button></div>
+<div class="between"><label for="lever" class="micro">Lever input</label><output for="lever" id="leverOut"></output></div>
+<input id="lever" type="range" min="0" max="100" value="50">
+<div class="values"><div><span>Path target</span><strong id="pathOut"></strong></div><div><span>Inner drive</span><strong id="inside"></strong></div><div><span>Outer drive</span><strong id="outside"></strong></div></div>
+<p id="driveInfo"></p>
+<p class="note">Targets in km/h after the 1.5 s speed-cap transition. Negative means reverse. With both rear tires loaded, the inside target crosses zero at 71.5°.</p>
+<p class="note comparison"><b>Service manual · table 8-3</b> <span id="band"></span></p>

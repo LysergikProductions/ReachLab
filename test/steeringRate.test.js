@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Sim } from '../src/physics.js'
 import { setPhysicsRate, TPS, DT } from '../src/spec.js'
-import { resetDriveRpm, sampleDriveRpm, steeringRate } from '../src/steeringRate.js'
+import { resetDriveRpm, sampleDriveRpm, steeringRate, reachSteeringRate, keySteeringRate } from '../src/steeringRate.js'
 import { Predictor } from '../src/forecast.js'
 import { snapshot } from '../src/snapshot.js'
 import { makeTask } from '../src/forecastTask.js'
@@ -17,7 +17,7 @@ function fill(s,rpm) {
 for (const hz of [60,120,240]) {
   test('Absolute drive RPM uses the last '+hz+' ticks at '+hz+' TPS', () => {
     setPhysicsRate(hz)
-    const s = new Sim()
+    const s = new Sim({truck:'5500'})
     assert.ok(s.rpmSamples instanceof Float64Array)
     assert.equal(s.rpmSamples.length,hz)
     near(s.driveRpmSMA,0)
@@ -33,9 +33,9 @@ for (const hz of [60,120,240]) {
     }
     near(s.driveRpmSMA,0)
     fill(s,-100)
-    for (let i=0;i<.55*hz;i++) s.steering(key)
-    // The S-curve has mean gain (0.12+1)/2. At 100 rpm the plateau is 1 rad/s.
-    near(s.steer,.55*.56)
+    for (let i=0;i<hz;i++) s.steering(key)
+    // The first 100 ms are flat, then mean gain is (0.08+1)/2. At 100 rpm the plateau is 1 rad/s.
+    near(s.steer,.1*.08+.9*.54)
     const angle = s.steer
     s.steering(key)
     near((s.steer-angle)/DT,1)
@@ -72,12 +72,12 @@ test('Both powered wheels contribute equally on the 4250 even when turning in op
   near(s.driveRpmSMA,0)
 })
 
-test('Speed changes during a hold update both directions and Shift without shortening full lock',()=>{
+test('5500 RPM changes during a hold update both directions and Shift without shortening full lock',()=>{
   setPhysicsRate(120)
   for (const sign of [-1,1]) {
-    const s = new Sim({assist:false})
+    const s = new Sim({truck:'5500',assist:false})
     const u = {keySteer:true,steer:sign}
-    for (let i=0;i<.55*TPS;i++) s.steering(u)
+    for (let i=0;i<TPS;i++) s.steering(u)
     fill(s,-sign*200)
     const start=s.steer
     s.steering({...u,fine:true})
@@ -94,8 +94,9 @@ test('Speed changes during a hold update both directions and Shift without short
   }
 })
 
-test('The drive RPM adjustment leaves USB steering, scripted targets, encoder and centring alone',()=>{
+test('Ground speed and drive RPM leave USB steering, scripted targets, encoder and centring alone',()=>{
   const s = new Sim({assist:false})
+  s.groundSpeed = 3.5
   fill(s,-200)
   s.steering({usb:true,steer:1})
   s.steering({steer:.72})
@@ -106,6 +107,42 @@ test('The drive RPM adjustment leaves USB steering, scripted targets, encoder an
   s.steering({center:true})
   near(before-s.steer,2.6*DT)
 })
+
+test('7500 rate decreases continuously, more gently than a steady straight rolling 4250',()=>{
+  const dock = new Sim({truck:'4250'})
+  let previous = reachSteeringRate(0)
+  near(previous,1.6)
+  for (let n=1;n<=1290;n++){
+    const kmh=n/100
+    const rate=reachSteeringRate(kmh)
+    dock.driveRpmSMA=kmh/3.6*30/(Math.PI*dock.wheels[0].radius)
+    assert.ok(rate < previous && previous-rate < .001)
+    assert.ok(rate > keySteeringRate(dock))
+    previous=rate
+  }
+  near(reachSteeringRate(9),1.12)
+  assert.ok(Math.abs(reachSteeringRate(.0001)-1.6)<1e-9)
+})
+
+for (const hz of [60,120,240]) {
+  test('7500 responds to Ground during a hold regardless of drive spin or lock at '+hz+' TPS',()=>{
+    setPhysicsRate(hz)
+    for(const sign of [-1,1]) for(const inward of [false,true]){
+      const s=new Sim({truck:'7500',assist:false})
+      s.steerHold=sign*(inward ? .45 : 1)
+      s.steer=sign*(inward ? -1.32 : .15)
+      for(const [kmh,rpm,fine] of [[0,240,false],[9,0,false],[9,-200,false],[12.9,200,true],[5,0,true],[0,0,false]]){
+        fill(s,rpm)
+        s.groundSpeed=kmh/3.6
+        s.speed=sign*s.groundSpeed
+        const before=s.steer
+        s.steering({keySteer:true,steer:sign,fine})
+        const rate=.64+.96/(1+kmh*kmh/81)
+        near(sign*(s.steer-before)/DT,rate*(inward?1.3:1)*(fine ? .35 : 1))
+      }
+    }
+  })
+}
 
 test('The solved drive RPM enters the window once per step through travel, coast, slip and recovery',()=>{
   setPhysicsRate(60)

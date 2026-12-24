@@ -3,6 +3,7 @@ Set CHROMIUM to select an executable and PREVIEWS to save optional diagnostic JP
 """
 from pathlib import Path
 from playwright.sync_api import sync_playwright
+from launch import start_run
 import os
 
 root=Path(__file__).resolve().parents[1]
@@ -25,7 +26,7 @@ with sync_playwright() as pw:
         if(!document.querySelector('#error').hidden)throw Error(document.querySelector('#error').textContent)}
     """)
     page.goto(build.as_uri()+os.getenv('GRAPHICS','#low'))
-    page.wait_for_function("document.body.dataset.ready || !document.querySelector('#error').hidden",polling=100)
+    start_run(page, '5500')
     def tick(dt=.04):
         page.evaluate('dt=>next(dt)',dt)
         assert not errors,errors
@@ -81,7 +82,9 @@ with sync_playwright() as pw:
     guide.wait_for_load_state()
     assert guide.locator('a[href^="https://"]').count()==39
     guide.locator('[data-picked="6"]').click()
-    assert guide.locator('#gross').text_content()=='107 kg'
+    assert guide.locator('#gross').text_content()=='117 kg'
+    guide.locator('[data-picked="12"]').click()
+    assert guide.locator('#gross').text_content()=='185 kg'
     guide.close()
     press('Escape')
     # Test the automatic rack glance without a manual glance first.

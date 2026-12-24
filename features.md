@@ -2,6 +2,42 @@
 
 [Start driving](readme.md) · [Technical reference](REFERENCE.md) · [Warehouse and instrument screenshots](screenshots/)
 
+## Start a run
+
+Each fresh launch opens the truck chooser. Enter picks the Reach when using a keyboard. Selecting a truck immediately opens its options. **Back** returns to the chooser. Restarting a run keeps that run’s setup.
+
+| Truck | Initial load | Maximum quick-start load |
+| --- | --- | --- |
+| 7500 Reach | Empty forks | 2,041 kg |
+| 4250 Dockstocker | Empty forks | 1,814 kg |
+| 5500 Order Picker | Bare pallet, 29 kg | 1,361 kg |
+
+**Empty** removes the pallet. The next step is a 29 kg bare pallet. Slider readings include pallet weight. The **Order run** shortcut returns the 5500 to its 29 kg picking pallet in aisle A. Other starting weights open on the receiving floor. Full Setup retains the other scenarios and truck settings.
+
+Automatic head turns start enabled for the chosen truck. Snow on dock plates starts disabled. The quick-start choices leave your saved per-truck camera preferences intact.
+
+## Illustrated references
+
+Use **Help → Controls** in any truck. The outline identifies the active truck. Each reference opens in a new tab and remains usable without a connection.
+
+| Truck | Try this in the guide |
+| --- | --- |
+| [7500 Reach](guides/7500.html) | Extend the carriage. Watch the fork face pass the roller midpoint and compare the distance to the centre of the pallet. |
+| [4250 Dockstocker](guides/4250.html) | Move through free lift and compare the mast, guard and backrest. Try half throttle and sweep the rear steering angle through both speed limits. |
+| [5500 Order Picker](guides/5500.html) | Raise the working platform. Pick all 12 cartons and track how the two layers change the weight and balance of the pallet. |
+
+## Fine control
+
+Hold **Shift** or enable **Fine** on touch. On all three models, full travel moves the grip 10° each way and full lift or lower rotates the thumb lever 12.5°. Partial inputs scale proportionally. Releasing Fine restores the normal 20° and 25° ranges. The other switches keep their normal travel.
+
+Change ranges while holding a control and the lever eases into its new position. Travel speed demand, plugging effort and lift flow follow the same transition. Tapping Shift again mid-movement redirects the lever smoothly. Selecting Fine before moving either control gives that control the shorter stroke from the outset.
+
+## 7500 traction
+
+Reversing the travel command calls for motor braking. On dry concrete a straight full plug should bring the ground speed and tread speed through zero together. A rapid turn or wet tread can still send them apart. **V** shows the wheel speeds. **Shift + V** shows the estimated motor current, separate pack current and how much of the motor command the traction controller permits. The display cycles through **Wheelspin**, **Reducing** and **Restoring** when it intervenes. **Monitoring** means the traction controller permits full requested torque. Actual current still depends on demand and available battery power.
+
+**Plug then lock** is the separate deadman option. The lever’s traction recovery does not replace the spring brake. See [how the estimate works](REFERENCE.md#7500-traction-control).
+
 ## Touch controls
 
 The truck number opens Setup. Tap the speed or lift height to see stability, weight, tilt and fork loads. Scroll for wheel, mass and battery details. The simulator waits while you read a menu or change the setup.
@@ -57,7 +93,7 @@ Open **6 → Display** and steer. The five lights below deck height track the dr
 
 In **6 → Beacon**, the amber lens flashes twice per cycle on the fixed cover even while you are stopped. Raise the cab to see how the guard stays with the power unit. Pausing freezes the flash cycle. Stepping off or losing power turns it off.
 
-The 5500 starts with an 85° lens, a 90 mm shift to the right and turn speeds of 0.3 km/h towards the tractor and 1.5 km/h towards the forks. Each truck remembers its own settings. **Cab → FOV → Turn with travel direction** starts on for the 5500 unless you saved another preference. As the truck picks up speed forks first, the view turns and tilts down to include both bare tips near the bottom of the frame. The pallet and cartons can block the sightline. Use **End** for a closer look at the load or **Z** for the controls. Automatic turns use ground travel, so the cab waits for the truck to change direction when you brake by reversing the drive.
+The default vertical FOV is 90° in all three cabs. The 5500 starts with a 90 mm shift to the right and turn speeds of 0.3 km/h towards the tractor and 1.5 km/h towards the forks. Each truck remembers its own settings. **Cab → FOV → Turn with travel direction** follows the quick-start choice for the starting truck. As the truck picks up speed forks first, the view turns and tilts down to include both bare tips near the bottom of the frame. The pallet and cartons can block the sightline. Use **End** for a closer look at the load or **Z** for the controls. Automatic turns use ground travel, so the cab waits for the truck to change direction when you brake by reversing the drive.
 
 ### Gripping and releasing a pallet
 
@@ -69,7 +105,7 @@ An empty pallet can move before the springs yield. Choose **Cartons → Bare 29 
 
 Try **W** with the pallet still on the floor. The pallet may slide, the drive tyre may spin, or the timber may slip out. Vary the pallet mass, tyre grip and pallet / floor friction to compare. To withdraw cleanly, lower the blades clear of the deck and keep **L** down while travelling truck first. Lifting off too soon can grip the runner again.
 
-The 5500 has fixed forks. Reach, side shift, tilt, extensions and the separate drum attachment are unavailable. Use **O → Open floor** to try the full mast travel. See the [illustrated 5500 guide](ReachLab-2.9.1-Reference.html) for the dimensions and assumptions.
+The 5500 has fixed forks. Reach, side shift, tilt, extensions and the separate drum attachment are unavailable. Use **O → Open floor** to try the full mast travel. See the [illustrated 5500 guide](guides/5500.html) for the dimensions and assumptions.
 
 **6** opens thirteen live inspection views. Drag to orbit, right-drag to pan and scroll to zoom. The labels follow steering, roller speed, mast stage travel, deck height and battery readings. **R** shows the left and right fork stress estimates and colours the blades. Hover to compare the two at the same distance from the heel.
 
@@ -226,6 +262,10 @@ Press **O** to open Setup. The scene sets the initial position, load and task. R
 | The steering disc turns three revolutions from centre to either lock. It can keep spinning at the stop. | The crank stops at either limit. Continued input adds no rotation. Reversing moves the steering immediately. |
 | E and Q operate the reach mechanism. | E and Q depress the two red switches on the shared handle. The carriage stays in place. |
 
+**Tap or hold.** On the Reach and Order Picker, A/D and the mobile steering arrows make small corrections for the first 100 ms. When turning further, hold a button for one second to reach maximum steering speed. Steering back towards centre takes 450 ms to reach maximum return speed on the Reach and one second on the Order Picker. The wheel slows near straight ahead and builds speed again if you keep holding. Shift gives finer control. The Dockstocker keeps its 550 ms ramp. The direct wheel, mouse and USB controls follow their own inputs.
+
+**Compare speeds.** Press **V** and watch the steering curves. The Reach uses ground speed in km/h. Its steering rate falls more gently with speed than the Dockstocker’s in straight travel. The Dockstocker and Order Picker use the last second of drive-wheel rpm.
+
 **Count the turns.** In Cab, hold **Shift + A** past **LOCK**. On the 5500 and 7500 the disc keeps spinning while the yellow axle marker stays put. Reverse to **Shift + D** and the marker moves immediately. Count the spinner passes to the opposite lock. The defaults are three turns for the 5500 and six for the 7500. The 4250 crank stops at both limits. Each truck saves its own steering ratio.
 
 **4250 turn limits.** On low forks, 50% throttle requests 6.44 km/h. In the 8 km/h band it still requests 6.44 km/h. In the 5 km/h band the truck targets 5.00 km/h. Pull back to 25% for about 3.22 km/h in either band.
@@ -292,9 +332,9 @@ The stability display projects the support margin half a second ahead. A run can
 
 ## Optional support
 
-Open **Help (H) → Support development**. The offer appears only in Help. It has no effect on driving, saving, access to features or the licence.
+Open **Help (H) → Support development** on either layout, or use the heart in the desktop header. It has no effect on driving, saving, access to features or the licence.
 
 - **Show full link** reveals the complete PayPal destination.
 - **Copy link** works without leaving the simulator. If the browser blocks clipboard access, copy the selected text manually.
 - **Continue to PayPal** opens a new tab. PayPal handles the amount, frequency, sign-in and payment.
-- **Esc** or **Close** returns you to Help. Press **Esc** again to return to the run.
+- **Esc** or **Close** returns you to the screen you opened Support from.

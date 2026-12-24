@@ -5,7 +5,7 @@ import { wireSupport } from './donate.js'
 import {pickerSwitch,collectCase} from './picker.js'
 import {toggleGuidance} from './wireGuidance.js'
 import {pickerPanel} from './pickerPanel.js'
-import {pickerTruck} from './spec.js'
+import { quickStart } from './launch.js'
 import {brokenPair} from './flex.js'
 import { Fleet } from './fleet.js'
 import { Walker } from './walking.js'
@@ -33,7 +33,7 @@ import { View } from './view.js'
 import { Sim, levelTilt } from './physics.js'
 import { ForecastBridge } from './forecastBridge.js'
 import { assess } from './forecast.js'
-import { def, dockTruck, DT, TPS, setPhysicsRate } from './spec.js'
+import { def, specFor, dockTruck, DT, TPS, setPhysicsRate } from './spec.js'
 import { inputsAt, phase, scriptLength } from './testdrive.js'
 import { icons, $, hud, ico, toast } from './hud.js'
 import { setup, savedTillerRatio, savedCoast, rememberCoast, coastSelector } from './settings.js'
@@ -447,11 +447,15 @@ function chooseCam(mode) {
 }
 function help() {
   releaseControls()
-  const link=$('guide5500')
-  if(!link.hasAttribute('href')){
+  // Decode each self-contained guide once, only when Help is first opened.
+  for (const link of document.querySelectorAll('.pickerGuide a[data-embedded]')) {
     const bytes=Uint8Array.from(atob(link.dataset.embedded),c=>c.charCodeAt(0))
     link.href=URL.createObjectURL(new Blob([bytes],{type:'text/html;charset=utf-8'}))
     delete link.dataset.embedded
+  }
+  for (const link of document.querySelectorAll('.pickerGuide a')) {
+    if (link.id === 'guide' + sim.cfg.truck) link.setAttribute('aria-current','true')
+    else link.removeAttribute('aria-current')
   }
   $('manual').showModal()
   $('manual').querySelector('.body').scrollTop = 0
@@ -567,7 +571,7 @@ function draw() {
   const key =
     [
       sim.jawLeft||0,sim.jawRight||0,sim.releaseTravel||0,sim.clampZ||0,beaconOutput(sim), sim.mastDX||0, sim.mastDZ||0,sim.gateFraction||0,+!!sim.tethered,+!!sim.palletGripped,sim.revision,
-      sim.operatorInput?.lift||0, sim.operatorInput?.extend||0, sim.operatorInput?.side||0, sim.operatorInput?.tilt||0, sim.operatorInput?.joystick ?? 0,
+      sim.travelFine ?? 0, sim.liftFine ?? 0, +!!sim.operatorInput?.fine, sim.operatorInput?.lift||0, sim.operatorInput?.extend||0, sim.operatorInput?.side||0, sim.operatorInput?.tilt||0, sim.operatorInput?.joystick ?? 0,
       +!!sim.deadmanTime, +$('horn').classList.contains('active'),
       sim.o.x,
       sim.o.y,
@@ -706,7 +710,7 @@ function error(e) {
     (window.self !== window.top ? 'Download the HTML and open it directly in Chrome or Edge. ' : '') +
     (graphics
       ? 'This simulator needs WebGL 2. Check graphics acceleration and restart the browser.'
-      : 'If this repeats, share this message with the simulator version (3.0.2).')
+      : 'If this repeats, share this message with the simulator version (3.0.3).')
   $('error').hidden = false
 }
 function frame(now) {
@@ -993,7 +997,7 @@ function wire() {
     showSetup(runConfig)
   }
   $('help').onclick = $('keys').onclick = help
-  wireSupport()
+  wireSupport(releaseControls)
   $('mark').onclick = () => {
     $('mark').classList.toggle('on', (view.mark = !view.mark))
   }
@@ -1255,56 +1259,56 @@ function wire() {
 // before constructing any of the large textures or initial drawing buffers.
 const startLow =
   touch || window.self !== window.top || location.hash === '#low' || /-Low\.html$/i.test(location.pathname)
-$('bootStep').textContent = startLow ? 'Loading warehouse · Low graphics' : 'Loading warehouse…'
-setTimeout(() => {
-  try {
-    const scene = $('scene')
-    view = new View(scene, $('marks'), startLow, touch)
-    scene.addEventListener('webglcontextlost', () => {
-      pause(true)
-      $('error').textContent =
-        'The graphics context was lost. The simulator is paused while the browser restores it. If this persists, reopen the downloaded file in Low graphics.'
-      $('error').hidden = false
-    })
-    scene.addEventListener('webglcontextrestored', () => {
-      view.dirty = true
-      $('error').hidden = true
-      $('error').textContent = ''
-      toast('Graphics restored · P to resume')
-    })
-    wire()
-    if (touch) touchControls = wireTouch({
-      view, inspector, gauges:()=>gauges, icon:ico, release:releaseControls,
-      pedal:down=>holdPedal('touch',down),
-      pick:id=>pickerAction('collect',id),
-      showGraphs:()=>hud(sim,history,preview,assess(sim,preview),trailStart,gauges),
-      cancelWheel:()=>disc.cancel(),
-      takeTravel:()=>{ if (scripted) { scripted=false; toast('Manual control') } },
-      canDrive:()=>!walker && !sim.tip && !usb.input && !travel.on && !keys.has('Space') &&
-        !(sim.picker && (sim.gateOpen || sim.gateFraction || !sim.tethered)),
-      blocked:()=>paused || modal() || comparison.active,
-      state:()=>({sim, walker, paused})
-    })
-    document.fonts.ready.then(() => (view.dirty = true))
-    start({
-      ...def,
-      spawn: 'order',
-      low: startLow,
-      kind: 'cartons',
-      truck:'5500',
-      battery:pickerTruck.battery,
-      carriage:pickerTruck.carriage,
-      mass: 29,
-      extension: 0,
-      height: 0.17,
-      deadman: 'immediate',
-      coast: savedCoast(),
-      tillerRatio: savedTillerRatio('5500'),
-    })
-    $('bootStep').textContent = 'Drawing the first frame…'
-    document.body.dataset.ready = 'yes'
-    requestAnimationFrame(frame)
-  } catch (e) {
-    error(e)
-  }
-}, 35)
+quickStart(({truck, mass, spawn, snow, autoLook}) => {
+  $('bootStep').textContent = startLow ? 'Loading warehouse · Low graphics' : 'Loading warehouse…'
+  setTimeout(() => {
+    try {
+      const scene = $('scene')
+      view = new View(scene, $('marks'), startLow, touch)
+      scene.addEventListener('webglcontextlost', () => {
+        pause(true)
+        $('error').textContent =
+          'The graphics context was lost. The simulator is paused while the browser restores it. If this persists, reopen the downloaded file in Low graphics.'
+        $('error').hidden = false
+      })
+      scene.addEventListener('webglcontextrestored', () => {
+        view.dirty = true
+        $('error').hidden = true
+        $('error').textContent = ''
+        toast('Graphics restored · P to resume')
+      })
+      wire()
+      if (touch) touchControls = wireTouch({
+        view, inspector, gauges:()=>gauges, icon:ico, release:releaseControls,
+        pedal:down=>holdPedal('touch',down),
+        pick:id=>pickerAction('collect',id),
+        showGraphs:()=>hud(sim,history,preview,assess(sim,preview),trailStart,gauges),
+        cancelWheel:()=>disc.cancel(),
+        takeTravel:()=>{ if (scripted) { scripted=false; toast('Manual control') } },
+        canDrive:()=>!walker && !sim.tip && !usb.input && !travel.on && !keys.has('Space') &&
+          !(sim.picker && (sim.gateOpen || sim.gateFraction || !sim.tethered)),
+        blocked:()=>paused || modal() || comparison.active,
+        state:()=>({sim, walker, paused})
+      })
+      document.fonts.ready.then(() => (view.dirty = true))
+      const spec = specFor({truck})
+      view.cabProfiles.setLaunchLook(truck, autoLook)
+      start({
+        ...def,
+        truck, spawn, mass, snow,
+        low: startLow,
+        battery: spec.battery,
+        carriage: spec.carriage,
+        height: mass > def.palletKg ? 0.34 : 0.17,
+        deadman: 'immediate',
+        coast: savedCoast(),
+        tillerRatio: savedTillerRatio(truck),
+      })
+      $('bootStep').textContent = 'Drawing the first frame…'
+      document.body.dataset.ready = 'yes'
+      requestAnimationFrame(frame)
+    } catch (e) {
+      error(e)
+    }
+  }, 35)
+})

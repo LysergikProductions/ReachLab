@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Sim } from '../src/physics.js'
-import { DT, G } from '../src/spec.js'
+import { DT, G, TPS } from '../src/spec.js'
 import { Predictor, branch, stepsAhead } from '../src/forecast.js'
 import { snapshot, restore } from '../src/snapshot.js'
 import { dockDriveAngle } from '../src/wheels.js'
@@ -43,10 +43,11 @@ for (const truck of ['7500','4250']) {
   })
   test(truck + ' · plugging has full opposing torque and a fresh ramp after reversing', () => {
     const s = run(start({truck,height:1.25,charge:70}),360,{drive:1})
+    const full = truck === '7500' ? 7200 / (1 + .04 * (s.h - .6)) : 10300
     s.step({drive:-1})
     const powered = s.wheels.filter(w=>w.powered)
     assert.ok(powered.every(w=>w.brakeMode==='plug' && w.driveForce<0))
-    close(powered.reduce((sum,w)=>sum+w.maxP,0),10300*DT)
+    close(powered.reduce((sum,w)=>sum+w.maxP,0),full*DT)
     assert.equal(s.tractionRef,null)
     for(let n=0; n<720 && s.tractionRef===null; ++n) s.step({drive:-1})
     assert.ok(s.tractionRef<0 && s.tractionRef>-.04)
@@ -95,7 +96,10 @@ test('7500 · the governor coasts to a lower request and resumes from actual spe
   s.step({drive:1,mouse:true})
   close(s.tractionRef,v+s.limit*.55*DT)
   assert.ok(s.wheels[3].driveForce>=0)
+  const beforeFine=s.tractionRef
   s.step({drive:1,fine:true})
+  assert.ok(s.tractionRef>.55 && Math.abs(s.tractionRef-beforeFine)<.02)
+  run(s,Math.ceil(.36*TPS),{drive:1,fine:true})
   close(s.tractionRef,.55)
   assert.equal(s.wheels[3].brakeMode,'coast')
 })

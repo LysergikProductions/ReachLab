@@ -11,6 +11,10 @@ const errors=[]
 page.on('pageerror',err=>errors.push(err.message))
 page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
 await page.goto(pathToFileURL(resolve('ReachLab.html')).href+'#low')
+if (await page.locator('#quickStart').count()) {
+  await page.click('[data-start-truck="7500"]')
+  await page.click('#startRun')
+}
 await page.waitForFunction(()=>document.body.dataset.ready==='yes'||!document.querySelector('#error').hidden)
 await page.waitForFunction(()=>document.querySelector('#boot').hidden)
 assert.deepEqual(errors,[])

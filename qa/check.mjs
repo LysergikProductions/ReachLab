@@ -1,6 +1,7 @@
 import {boot} from './open.mjs'
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
+import {fileURLToPath} from 'node:url'
 for(const h of [60,240,120]){
  const {c,p,errors}=await boot(h,1280,720,true)
  const q=s=>p.locator(s),key=s=>p.keyboard.press(s)
@@ -15,7 +16,7 @@ for(const h of [60,240,120]){
    assert.equal(s[7],'SMA '+Math.round(h*5/12))
    assert.equal(s[5],'')
    await key('F6')
-   await q('#referenceFile').setInputFiles('verification/ReachLab-2.4.0-Reference.json')
+   await q('#referenceFile').setInputFiles(fileURLToPath(new URL('../verification/ReachLab-2.4.0-Reference.json',import.meta.url)))
    await p.waitForSelector('.referenceRow')
    assert.equal(await q('.referenceRow').count(),3)
    const next=h===240?60:h*2
@@ -25,7 +26,8 @@ for(const h of [60,240,120]){
    assert.equal((await state())[0],next+' TPS')
    await key('p')
    await key('ArrowUp')
-   for(let i=0;i<7;i++)await key('.')
+   // Nine 1/30 s steps guarantee six 20 Hz samples even if paused immediately.
+   for(let i=0;i<9;i++)await key('.')
    await key('h')
    const [d]=await Promise.all([p.waitForEvent('download'),click('#download')])
    const a=await readFile(await d.path(),'utf8')
@@ -41,7 +43,7 @@ for(const h of [60,240,120]){
    if(h===120) {
      for(const loc of ['trailer','mixed','drum','pick','rack','open']){
        await key('o')
-       await click(loc==="drum"?'[data-kind="drum"]':'[data-loc="'+loc+'"]')
+       await click(loc==="drum"?'#cargoCards [data-kind="drum"]':'[data-loc="'+loc+'"]')
        if(loc==='pick')await click('[data-truck="7500"]')
        await click('#apply')
        if(await q('#config').evaluate(e=>e.open))await click('#apply')

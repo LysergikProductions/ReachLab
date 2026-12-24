@@ -216,3 +216,12 @@
   padding:9px 8px 2px;color:var(--muted);font-size:11px}
 #driveEnergy span {display:flex;align-items:center;gap:8px;white-space:nowrap}
 #driveEnergy b {color:#f1f6fa;font:500 13px/1.35 var(--mono)}
+
+#tractionMeter:not([hidden]) {
+  display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between;
+  gap:5px; font-size:11px; padding:7px 8px 1px; color:var(--muted);
+}
+#tractionMeter span {white-space:nowrap}
+#tractionMeter b {font:500 13px/1.35 var(--mono); color:white; margin-left:4px}
+#tractionState {font-weight:600; color:var(--teal)}
+#tractionMeter:is([data-state=spin],[data-state=reduce]) #tractionState {color:var(--gold)}

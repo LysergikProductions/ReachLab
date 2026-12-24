@@ -7,6 +7,7 @@ lower detail options used on a machine without a GPU.
 import os
 from pathlib import Path
 from playwright.sync_api import sync_playwright
+from launch import start_run
 
 
 def audit(engine):
@@ -20,7 +21,7 @@ def audit(engine):
     out = Path(os.getenv('QA_DIR', 'sight-frames'))
     out.mkdir(exist_ok=True, parents=True)
     page.goto(Path(os.getenv('SIM_HTML', 'ReachLab.html')).resolve().as_uri() + ('#low' if os.getenv('LOW') else ''))
-    page.wait_for_function("document.body.dataset.ready || !document.querySelector('#error').hidden")
+    start_run(page)
 
     def click(selector):
         page.locator(selector).evaluate('e => e.click()')

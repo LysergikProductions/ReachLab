@@ -2,6 +2,7 @@
 import os
 from pathlib import Path
 from playwright.sync_api import sync_playwright
+from launch import start_run
 with sync_playwright() as pw:
     gl=['--use-angle=swiftshader','--enable-unsafe-swiftshader'] if os.getenv('SOFTWARE_GL') else []
     b=pw.chromium.launch(executable_path=os.getenv('CHROMIUM'),args=gl)
@@ -11,7 +12,7 @@ with sync_playwright() as pw:
     page.set_default_timeout(125000)
     page.add_init_script('let queue=[]; window.requestAnimationFrame=cb=>queue.push(cb)')
     page.goto(Path('ReachLab.html').resolve().as_uri()+'#low')
-    page.wait_for_function("document.body.dataset.ready || !document.querySelector('#error').hidden",polling=100)
+    start_run(page)
     def check(cond):
         page.wait_for_function(cond,polling=50,timeout=10000)
         assert not errors,errors

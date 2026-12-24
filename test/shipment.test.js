@@ -78,8 +78,16 @@ test('All starts log three shipments, all beds, rate, contact, plasticity and fr
   function verify(data,offset){
     const [keys,values]=csv([data]).split('\r\n').map(line=>line.split(','))
     assert.equal(keys.length,values.length)
-    assert.deepEqual(keys.slice(offset),[...steel,...fracture])
-    for(let i=offset;i<keys.length;i++){
+    const stop=offset+steel.length+fracture.length
+    assert.deepEqual(keys.slice(offset,stop),[...steel,...fracture])
+    assert.deepEqual(keys.slice(stop),['traction_state','traction_limit_pct','motor_est_A','motor_load_est_N','encoder_error_mps','excess_accel_mps2','motor_iq_est_A'])
+    if(data[stop] === undefined) assert.ok(values.slice(stop).every(v=>v===''))
+    else {
+      assert.equal(data[stop],'normal')
+      assert.equal(data[stop+1],100)
+      assert.ok(data.slice(stop+2).every(Number.isFinite))
+    }
+    for(let i=offset;i<stop;i++){
       if(/_(face|cause|mode)$/.test(keys[i]))assert.equal(values[i],'')
       else assert.ok(Number.isFinite(data[i]),keys[i])
     }

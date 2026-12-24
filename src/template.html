@@ -1,14 +1,15 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Reach Lab 3.0.2 • ReachWorks 5500, 7500 &amp; 4250</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Reach Lab 3.0.3 • ReachWorks 5500, 7500 &amp; 4250</title>
 <style>/*CSS*/</style></head>
 <body>
 <section id="boot" role="status" aria-live="polite">
- <div><b>REACH<span>LAB</span> <small>3.0.2</small></b>
+ <div><b>REACH<span>LAB</span> <small>3.0.3</small></b>
  <h1 id="bootStep">Opening the simulator…</h1>
  <p id="bootHelp">If this screen stays here, download the HTML file and open it in desktop Chrome or Edge.</p>
  <noscript>JavaScript is disabled in this window.</noscript>
  </div>
 </section>
+<!--LAUNCH-->
 <canvas id="scene" aria-label="3D warehouse and lift truck"></canvas><canvas id="marks"></canvas><canvas id="disc" width="448" height="424" aria-label="Cab steering control and spinner" title="Drag in circles to steer · Y toggles auto-centre · N hides the disc"></canvas>
 <header>
  <div class="brand"><svg width="34" height="34" viewBox="0 0 36 36" fill="none"><path fill="#fa4841" d="M0 0H36V36H0Z" rx="6"/><path fill="white" d="M8 7h13a6 6 0 0 1 0 12h-1l9 10h-6l-9-10H8v-4h13a2 2 0 0 0 0-4H8z"/><path fill="white" d="M8 22h4v7H8z"/></svg><strong>REACH<span>LAB</span></strong></div>
@@ -54,6 +55,9 @@
    </section>
  </div>
  <div class="space"></div>
+ <button id="headerSupport" title="Support development" aria-label="Support development" aria-haspopup="dialog" aria-controls="supportDialog">
+  <svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linejoin="round" aria-hidden="true"><path d="M12 21 3.5 12.5C-2 6 6-1 12 6c6-7 14 .1 8.5 6.5Z"/></svg><span>Support</span>
+ </button>
  <button id="clockButton" title="Compare physics rates and benchmark all three (F6)" aria-keyshortcuts="F6" aria-controls="compare">240 TPS</button>
  <div id="performanceMeter" hidden role="group" aria-label="Performance" title="New 3D frames and live physics ticks per real second. The last number is the TPS target at this speed. F3 to hide.">
   <span>FPS <b id="fpsValue">—</b></span>
@@ -83,7 +87,7 @@
  <button id="fovButton" title="Cab field of view, automatic sightlines, head turns and fork camera" aria-expanded="false" aria-controls="fovPanel" hidden>FOV</button>
  <div class="panel" id="fovPanel" hidden>
   <div class="head"><label for="fovQuick">Cab field of view</label><div class="space"></div><output for="fovQuick" id="fovQuickValue"></output><button class="resetFov" title="Reset cab field of view" data-ico="reset" aria-label="Reset cab field of view"></button></div>
-  <input type="range" id="fovQuick" min="40" max="105" value="77" step="1">
+  <input type="range" id="fovQuick" min="40" max="105" value="90" step="1">
   <div class="ends"><span>40° · Narrow</span><span>Wide · 105°</span></div>
   <label class="cameraTilt" title="Follow above eye level. Drag to take over, then lift or lower to resume."><input type="checkbox" id="autoSightQuick" checked> Follow pallet edge or fork tips</label>
   <div id="sightStatus">Finding a sightline…</div>
@@ -204,14 +208,14 @@
    <div id="wheelData">
     <div class="coastRow" id="liveCoastRow"><strong>Coast distance</strong><div id="liveCoast" class="tabs coastModes" role="group" aria-label="Coast distance for this run"></div></div>
     <div id="coastResult"><span id="coastStatus">Release travel to measure a coast.</span><span id="coastReadout"></span></div>
-    <div id="steeringResponse" title="A/D rates after 550 ms. The percentage compares the normal turning rate to its value at rest without Shift. Steering toward centre is 30% faster.">
+    <div id="steeringResponse" title="A/D maximum rates after the ramp. The time shown follows the active direction. The Reach ramps up in 450 ms towards centre and 1,000 ms away from it. Returning can be up to 30% faster. The Reach and Order Picker ease off near centre. The percentage compares the turning rate to its value at rest without Shift.">
      <div class="rateValues">
-      <div><strong id="rateHeading">A/D · 550 ms</strong><span id="keyRateRatio">100.0%</span></div>
+      <div><strong id="rateHeading">A/D · 1000 ms</strong><span id="keyRateRatio">100.0%</span></div>
       <div class="rateLine" id="turnRate"><span>Turn further</span><b id="keyMaxRate">91.7°/s</b></div>
       <div class="rateLine" id="returnRate"><span>To centre</span><b id="keyReturnRate">119.2°/s</b></div>
-      <div><b id="meanDriveRpm">0.0 rpm</b><span id="rpmWindow">SMA 240 · 1 s</span></div>
+      <div><b id="steeringSpeed">0.0 km/h</b><span id="steeringSource">Ground</span></div>
      </div>
-     <canvas id="steeringRatePlot" width="520" height="164" role="img" aria-label="A/D rates versus average drive wheel rpm. The amber curve shows steering toward centre and teal shows turning further."></canvas>
+     <canvas id="steeringRatePlot" width="520" height="164" role="img" aria-label="A/D rates versus ground speed in km/h. The amber curve shows steering toward centre and teal shows turning further."></canvas>
     </div>
     <table><thead><tr><th>Wheel</th><th>rpm</th><th>Tread</th><th>Local</th><th>Slip</th><th title="Approximate radial compression at current load">mm</th><th title="Tread moisture">Wet</th><th title="Friction coefficient">μ</th></tr></thead><tbody id="wheelRows"></tbody></table>
     <div class="caption">Speeds in km/h along each wheel. Slip = tread − local.<br>mm = tyre compression. Wet = tread moisture. μ = grip coefficient.</div>
@@ -225,7 +229,7 @@
     </div>
     <div id="packMetrics">
      <div>Voltage drop<b id="packDrop"></b></div>
-     <div>Current<b id="packAmps"></b></div>
+     <div>Pack current<b id="packAmps"></b></div>
      <div>Power<b id="packPower"></b></div>
      <div>Net load<b id="packNet"></b></div>
      <div>Resting voltage<b id="packRest"></b></div>
@@ -236,6 +240,11 @@
     <div id="driveEnergy">
      <span title="Sum of motor torque at the powered wheels. Positive points forks first.">Wheel torque <b id="driveTorque"></b></span>
      <span title="Combined electrical demand of the drives before battery limits. Negative means available regeneration.">Drive power <b id="drivePower"></b></span>
+    </div>
+    <div id="tractionMeter" hidden title="Estimated AC motor current, including the field component. Limit shows the share of requested torque allowed by traction control.">
+     <span>Motor est. <b id="tractionAmps"></b></span>
+     <span id="tractionState"></span>
+     <span>Limit <b id="tractionLimit"></b></span>
     </div>
     <div id="plugSummary" hidden title="Net battery readings during the latest plugging event, including auxiliary and hydraulic demand">
      <div><strong id="plugState"></strong><span id="plugSlip"></span></div>
@@ -533,8 +542,8 @@
  </details>
  <div id="displayOptions">
    <label for="cabFov">Cab field of view <small>Vertical · saved per model</small></label>
-   <input type="range" id="cabFov" min="40" max="105" value="77" step="1">
-   <output id="fovValue" for="cabFov">77°</output>
+   <input type="range" id="cabFov" min="40" max="105" value="90" step="1">
+   <output id="fovValue" for="cabFov">90°</output>
    <button class="resetFov" title="Reset cab field of view" data-ico="reset" aria-label="Reset cab field of view"></button>
    <label class="cameraTilt"><input type="checkbox" id="autoSight" checked> Follow pallet edge or fork tips <small>Cab only · Starts when the fork undersides clear eye level</small></label>
    <label class="cameraTilt"><input type="checkbox" id="autoLook"> Turn with travel direction <small>Cab only · End turns to the opposite view</small></label>
@@ -619,8 +628,13 @@
  <h3 class="tiltHelp">7500 and 4250 · Controls</h3>
  <p class="pickerHelp">Hold <b>W</b> to drive truck first and <b>S</b> to drive forks first. The keys stay the same whichever way you look. Hold <b>Shift</b> for fine control. In Cab, the automatic turn toward the forks angles down to keep the bare tips in view. A pallet can cover them.</p>
  <div class="pickerGuide">
-  <a id="guide5500" target="_blank" rel="noopener noreferrer" data-embedded="/*REFERENCE_5500*/">Open the illustrated 5500 reference</a>
-  <small>Lift geometry and pallet balance work offline. Photographs and original documents open online.</small>
+  <strong>Illustrated truck references</strong>
+  <nav aria-label="Illustrated truck references">
+   <a id="guide7500" target="_blank" rel="noopener noreferrer" data-embedded="/*REFERENCE_7500*/"><b>7500</b> Reach</a>
+   <a id="guide4250" target="_blank" rel="noopener noreferrer" data-embedded="/*REFERENCE_4250*/"><b>4250</b> Dockstocker</a>
+   <a id="guide5500" target="_blank" rel="noopener noreferrer" data-embedded="/*REFERENCE_5500*/"><b>5500</b> Order Picker</a>
+  </nav>
+  <small>Interactive diagrams work offline. Photographs and original documents open online.</small>
  </div>
  <div class="keylist">
  <div class="pickerHelp"><b>W / S</b>Truck first / forks first</div><div class="pickerHelp"><b>A / D</b>Steer left / right, truck first</div>
@@ -725,15 +739,18 @@
  <p>The 5500 defaults to three turns from lock to lock. Press <b>6 → Steering</b> to see the disc and spinner, or select <b>Drive</b> to watch the centre tyre steer. With <b>W</b> held, <b>A</b> turns the truck left and <b>D</b> turns it right from the console view.</p>
  <p>The 7500 wheel makes <b>six full turns from lock to lock</b> by default. Both the steering overlay and the cab wheel turn three times from centre to either stop. Hold Shift with A or D to count them slowly. Press <b>6 → Console → Operator view</b> to watch the 3D wheel.</p>
  <p>The 5500 takes <b>three turns from lock to lock</b> by default. Press <b>6 → Steering</b> to watch it turn. Setup offers <b>Lock-to-lock turns</b> for the 7500 and 5500 and <b>Steering wheel ratio</b> for the 4250. These settings leave A/D steering speed unchanged. The yellow dot and number show the actual steering angle. At LOCK the 4250 crank stops against a physical limit. The 7500 and 5500 discs can keep spinning at lock. All three steer back as soon as you reverse.</p>
- <p>Press <b>V</b> to see how drive-wheel rpm changes the A/D rate. The teal curve shows how fast you can turn further after holding a key for 550 ms. The amber curve shows the 30% higher rate when steering back toward centre. Both slow down as the drive wheels spin faster. Full lock stays at ±87.1°. Hold Shift for 35% of either rate.</p>
- <p>The speed input is the average of the last second of absolute drive-wheel rpm. At 240 TPS this uses 240 samples. The 4250 averages its two drive wheels. For average speed <i>r</i> in rpm, the normal rate is <b>1.6 × (0.25 + 0.75 / (1 + (r / 100)²))</b> rad/s. Mouse steering, USB steering and auto-centring keep their existing response.</p>
+ <p>Press <b>V</b> to see the maximum A/D steering rates. Teal shows turning further and amber shows the return to centre, up to 30% faster. The Reach and Order Picker slow down again near straight ahead. Full lock stays at ±87.1°. Hold Shift for 35% of either rate.</p>
+ <p>On the 7500, both rates decrease smoothly as ground speed rises. Spinning or locking the drive tire has no direct effect. For ground speed <i>v</i> in km/h, the normal rate is <b>1.6 × (0.4 + 0.6 / (1 + (v / 9)²))</b> rad/s.</p>
+ <p>The 4250 and 5500 use the last second of absolute drive-wheel rpm, averaging both drives on the 4250. For average speed <i>r</i> in rpm, the normal rate is <b>1.6 × (0.25 + 0.75 / (1 + (r / 100)²))</b> rad/s. Mouse steering, USB steering and auto-centring keep their existing response.</p>
  <h3>Precision travel</h3>
+ <p>With <b>Shift</b> or <b>Fine</b> active, the joystick moves up to 10° forwards or backwards and the lift thumb lever rotates up to 12.5° each way. Release Fine for the full 20° and 25° strokes. If you switch ranges while holding a control, the lever and its command adjust smoothly. Hold Fine before moving a control to start at half stroke.</p>
  <p>With <b>Travel limits by height and steering</b> enabled, the 4250 limits ground speed according to the angle of its rear wheels. The estimated defaults are <b>8 km/h from 11°</b> and <b>5 km/h from 37.5°</b> in either direction. Crossing a threshold while turning or straightening starts a 1.5-second transition from the current cap. Tune these values in <b>Setup → Steering speed limits</b>. At half throttle with the forks low, the 4250 requests 6.44 km/h. An 8 km/h cap leaves it there. The 5 km/h cap reduces that request to 5 km/h. Compare <b>Speed cap</b> with the <b>Ground</b> reading at the far left. Grip and inertia affect how quickly the truck responds.</p>
  <p>With travel limits enabled, raising the forks or extending the reach slows acceleration as well as top speed. Tap W or S for short corrections. Hold Shift for finer control. Mouse Y uses the same speed limits.</p>
  <p>On the 4250, the front wheels drive and the rear pair steers. As the rear pair unloads, the difference between the front motor targets fades. If both rear tyres lift, they can still swivel while the two front motors receive the same speed target. Momentum and uneven grip can still turn the truck.</p>
  <h3>Coasting, plugging and braking</h3>
  <p>Ease off the travel control to coast down to the new speed. The truck then holds that speed. Reapplying a lower setting while rolling works the same way. Release fully to coast to a stop. Choose Short, Medium or Long in Setup or press V to compare them during a run. Medium is the default. Longer coasts use less motor braking. On the 7500, Short has the feel of the previous Medium setting. With empty forks on level concrete, Medium is tuned for 5.6–6.1 seconds from 6 km/h to a stop. On Long, tyre resistance does most of the slowing. Press <b>V</b> to see the actual time and distance. The simulator remembers your choice when browser storage is available.</p>
  <p>Move the lever past neutral to plug. The farther you move it in the opposite direction, the harder the motor slows the truck. On the keyboard, hold Shift with the opposite travel key for a lighter plug. Release Shift for full plugging. Return to neutral before stopping if you want to avoid reversing. Watch for <b>Plug slip</b> when the tread turns against the direction of travel. Signed rpm shows which way the drive wheel is turning.</p>
+ <p>On the <b>7500</b>, an abrupt steering change or wet tyre can still break traction. The drive wheel can spin up before the controller ramps the motor current down. As the wheel grips, it gradually restores torque. In <b>Shift + V</b>, Motor est. combines the current producing torque with an estimated field current. Limit shows how much of the command traction control allows. Pack current includes every electrical load and can go negative under regeneration.</p>
  <p><b>Shift + V</b> highlights plugging in the voltage trace and holds the last event’s minimum voltage, peak drop from resting voltage and peak discharge current. These peaks include all battery loads. Wheel torque is positive forks first and sums both drives on the 4250. Drive power includes motor losses. A negative value shows available regeneration before battery limits. Braking can return energy while the wheel still turns the old way. Motor losses draw power near zero speed and driving a slipping wheel in reverse can pull voltage down further.</p>
  <p>Hold Space to simulate lifting your foot off the deadman pedal. <b>Plug then lock</b> uses motor braking first. Near 0.8 km/h of wheel speed, the spring brake takes over. With <b>Immediate lock</b> the motor cuts out and the powered wheels lock right away. The truck can skid with the powered wheels at 0 rpm. Both modes override the coast setting.</p>
  <p>Space immediately disables travel and raising. It also disables reach and side shift where fitted. You can still steer for 3 seconds before the steering angle holds. Lowering and any fitted tilt controls stay available for 25 seconds by default. Adjust the timeout from 0 to 60 seconds in Setup. Watch both timers below the drive state. The horn always works. Release Space to restore controls. These timing estimates use contactor delays from one truck configuration. Actual permissions vary.</p>
@@ -746,8 +763,8 @@
  <input id="mouseRange" type="range" min="80" max="480" step="10" value="200">
  <h3>Cab view</h3>
  <section class="pickerHelp">
- <p>The 5500 starts with an 85° field of view and a slight lean to the right so you can see past the mast. Press <b>Home</b> to return to this position or <b>Z</b> for a closer look at the console.</p>
- <p><b>Turn with travel direction</b> starts on for the 5500 unless you saved a different preference. As you drive truck first with <b>W</b>, you look toward the power unit. Driving forks first with <b>S</b> turns you toward the aisle and angles the view down. The angle adjusts to your field of view so both bare tips stay near the lower edge. A load can hide them. Stop to hold your last view.</p>
+ <p>All three cabs default to a 90° vertical field of view. The 5500 has a slight lean to the right so you can see past the mast. Press <b>Home</b> to return to this position or <b>Z</b> for a closer look at the console.</p>
+ <p><b>Turn with travel direction</b> is enabled by default on the launch screen. As you drive truck first with <b>W</b>, you look toward the power unit. Driving forks first with <b>S</b> turns you toward the aisle and angles the view down. The angle adjusts to your field of view so both bare tips stay near the lower edge. A load can hide them. Stop to hold your last view.</p>
  <p>Switch automatic turns on or off in <b>Cab → FOV</b>. Each model remembers both switch speeds and the cooldown you choose in <b>Setup</b>. The 5500 defaults to <b>0.3 km/h</b> toward the tractor and <b>1.5 km/h</b> toward the forks. If Shift or a raised platform limits travel speed, the turn threshold drops to at most 80% of the speed cap.</p>
  <p>For a closer look at the pallet, press <b>End</b> while facing the console. Press it again to return, or press <b>Z</b> from any angle. These controls also work with automatic turns off. Drag, lean or zoom to take over during a turn.</p>
  </section>
@@ -760,7 +777,7 @@
  </section>
  <p>Click FOV in the Cab toolbar or change Cab field of view in Setup. Each model remembers its own field of view and automatic turn preference. Changes to the active cab apply immediately, including while paused. Wheel zoom is temporary. Outside mouse mode, double-click the scene to return to your chosen field of view.</p>
  <p>In Cab with mouse travel off, left-drag to look up at a beam. Right-drag to shift your viewpoint through the guard gaps. Movement follows your view, so looking straight up lets you move sideways and fore or aft.</p>
- <p>Tap <b>A</b> or <b>D</b> for a small correction. Hold either key to ramp smoothly from 12% to the current steering rate in 550 ms. Releasing or changing direction resets the ramp. The first 100 ms feel the same in both directions. Steering toward centre then speeds up gradually. Hold the key through straight ahead to turn the other way at the normal rate. This works in forward and reverse. You can also drag the disc in circles. A soft beep marks full lock. The 4250 crank stops there. The 7500 and 5500 discs keep turning. Reverse by any amount to steer back immediately. The fixed arc shows the steering angle independently of the knob. Hold Shift for finer keyboard steering. Steering starts in Hold (amber). Press <b>Y</b> or click the steering gauge to toggle Auto-centre (cyan). In Hold, release A or D to leave the steering at its current angle. Tap F to return to straight travel.</p>
+ <p>Tap <b>A</b> or <b>D</b> for a small correction. On the Reach and Order Picker, taps up to 100 ms turn at 8% speed. Turning further takes one second to reach full steering speed. Returning towards centre takes 450 ms on the Reach and one second on the Order Picker. The wheel eases back to tap speed near straight ahead. Keep holding to build speed again on the other side. The Dockstocker starts at 12% and ramps up in 550 ms. Releasing or changing direction resets the ramp. This works in forward and reverse. You can also drag the disc in circles. A soft beep marks full lock. The 4250 crank stops there. The 7500 and 5500 discs keep turning. Reverse by any amount to steer back immediately. The fixed arc shows the steering angle independently of the knob. Hold Shift for finer keyboard steering. Steering starts in Hold (amber). Press <b>Y</b> or click the steering gauge to toggle Auto-centre (cyan). In Hold, release A or D to leave the steering at its current angle. Tap F to return to straight travel.</p>
  <p>While paused, drag to inspect the truck or hold a control while stepping. A new run replaces the current telemetry. Save it first if you want to compare runs.</p></div>
  <div class="page" id="handling" hidden>
  <h3>Pushback racking over the docks</h3>

@@ -8,6 +8,10 @@ const trucks = ['5500', '7500', '4250']
 const kph = x => x / 3.6
 
 for (const truck of trucks) {
+  test(truck + ' • fresh cab and lens reset both use 90°', () => {
+    assert.equal(cabDefaults(truck).cabFov, 90)
+    assert.equal(new CabProfiles().get(truck).cabFov, 90)
+  })
   const picker = truck === '5500'
   const forward = picker ? -.3 : 1.5
   const reverse = picker ? 1.5 : -3

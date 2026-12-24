@@ -1,6 +1,8 @@
+import { drive } from './wheels.js'
+import { reachPhaseAmps } from './tractionMeter.js'
 import { DEG } from './spec.js'
-import { baseRate, steeringRate } from './steeringRate.js'
-import { unwindFactor } from './steeringKeys.js'
+import { baseRate, steeringCurve } from './steeringRate.js'
+import { unwindFactor, keyRampSeconds } from './steeringKeys.js'
 import { drawRatePlot } from './ratePlot.js'
 import { massGroups } from './inertia.js'
 import { $ } from './hud.js'
@@ -69,6 +71,10 @@ function drawTrace(history, now) {
   ctx.fill()
 }
 
+const tractionLabels = {
+  normal: 'Monitoring', spin: 'Wheelspin', reduce: 'Reducing', recover: 'Restoring',
+}
+
 function packReadings(s, history) {
   const p = s.pack
   const off = s.powerLoss || p.depleted
@@ -92,6 +98,16 @@ function packReadings(s, history) {
   for (const w of s.wheels) if (w.powered) torque += w.driveForce * w.radius
   cell($('driveTorque'), str(torque, 0) + ' N·m')
   cell($('drivePower'), str(p.motorWatts / 1000) + ' kW')
+  const meter = $('tractionMeter')
+  meter.hidden = s.picker || s.dock
+  if (!meter.hidden) {
+    const w = s.wheels[drive]
+    const state = w.tractionState ?? 'normal'
+    if (meter.dataset.state !== state) meter.dataset.state = state
+    cell($('tractionAmps'), str(reachPhaseAmps(w), 1) + ' A')
+    cell($('tractionLimit'), str(100 * (w.tractionScale ?? 1), 0) + '%')
+    cell($('tractionState'), tractionLabels[state])
+  }
   const summary = $('plugSummary')
   summary.hidden = p.plugMinimum === null
   if (!summary.hidden) {
@@ -149,9 +165,9 @@ export class Inspector {
     }
     const last = this.trace.at(-1)
     const sample = !last || s.clock - last.t > (this.mode === 'battery' ? 1/24 - 1e-7 : 0.09999) ||
-      last.plug !== s.pack.plugActive
+      last.plug !== s.pack.plugActive || last.traction !== s.wheels[drive].tractionState
     if (sample) {
-      this.trace.push({ t: s.clock, v: s.pack.volts, ocv: s.pack.ocv, plug: s.pack.plugActive })
+      this.trace.push({ t: s.clock, v: s.pack.volts, ocv: s.pack.ocv, plug: s.pack.plugActive, traction:s.wheels[drive].tractionState })
       while (this.trace[0].t < s.clock - 12) this.trace.shift()
     }
     if (this.mode === 'battery') {
@@ -160,17 +176,19 @@ export class Inspector {
       this.prev = this.pack
     } else if (this.mode === 'wheel') {
       const fine = !!(s.operatorInput?.keySteer ? s.operatorInput.keyFine : s.operatorInput?.fine)
-      const cap = steeringRate(s.driveRpmSMA) * (fine ? 0.35 : 1)
+      const curve = steeringCurve(s), speed = curve.input(s)
+      const cap = curve.rate(speed) * (fine ? 0.35 : 1)
       const active = !s.steerHold ? '' : s.steer * s.steerHold < 0 ? 'return' : 'turn'
       const chart = $('steeringResponse')
       if (chart.dataset.active !== active) chart.dataset.active = active
-      cell($('rateHeading'),fine ? 'Shift A/D · 550 ms' : 'A/D · 550 ms')
+      const ms = 1000 * keyRampSeconds(s, active === 'return')
+      cell($('rateHeading'), (fine ? 'Shift A/D' : 'A/D') + ' · ' + ms + ' ms')
       cell($('keyReturnRate'),str(cap * unwindFactor / DEG,1) + '°/s')
       cell($('keyMaxRate'),str(cap / DEG,1) + '°/s')
       cell($('keyRateRatio'),str(100 * cap / baseRate,1) + '%')
-      cell($('meanDriveRpm'),str(s.driveRpmSMA,1) + ' rpm')
-      cell($('rpmWindow'),'SMA ' + s.rpmSamples.length + ' · 1 s')
-      drawRatePlot($('steeringRatePlot'), s.driveRpmSMA, fine, active)
+      cell($('steeringSpeed'),str(speed,1) + ' ' + curve.unit)
+      cell($('steeringSource'),curve.unit === 'km/h' ? 'Ground' : 'SMA ' + s.rpmSamples.length + ' · 1 s')
+      drawRatePlot($('steeringRatePlot'), curve, speed, fine, active)
       const r = s.coastMeter.run
       const label = !r ? '' : r.active ? 'Coasting' : r.partial ? 'Interrupted' : 'Last coast'
       const mode = r ? r.profile[0].toUpperCase() + r.profile.slice(1) : ''

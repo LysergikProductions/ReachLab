@@ -312,3 +312,19 @@ test('5500 • the right-foot release folds down and returns independently of th
   near(bounds(pedal).max.y,up)
   assert.ok(spring.scale.y<length)
 }))
+
+test('5500 • Fine preserves the reversed palm axis and halves both strokes through release',()=>station(({cab,s,draw})=>{
+  for(const x of [-1,-.4,0,.4,1]) for(const fine of [false,true,false]) {
+    for (const joystick of [x,null]) {
+      s.handle=x
+      s.operatorInput=Object.freeze({fine,joystick,lift:-x,extend:x})
+      draw()
+      for(const [,travel,lift,,out,back] of cab.control.levels){
+        near(travel.rotation.x,(fine?10:20)*DEG*x)
+        near(lift.rotation.z,(fine?12.5:25)*DEG*x)
+        near(out.position.y,-.0026*Math.max(0,x))
+        near(back.position.y,-.0026*Math.max(0,-x))
+      }
+    }
+  }
+}))

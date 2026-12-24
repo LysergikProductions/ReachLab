@@ -1,6 +1,7 @@
 """Check turn limits, fractional angle entry and coasting in the offline build."""
 from pathlib import Path
 from playwright.sync_api import sync_playwright
+from launch import start_run
 import os, re
 
 root = Path(__file__).resolve().parents[1]
@@ -22,7 +23,7 @@ with sync_playwright() as pw:
         if(!document.querySelector('#error').hidden)throw Error(document.querySelector('#error').textContent)}
     """)
     page.goto(build.as_uri()+'#low')
-    page.wait_for_function("document.body.dataset.ready || !document.querySelector('#error').hidden",polling=100)
+    start_run(page)
     def tick(dt=.04):
         page.evaluate('dt=>next(dt)',dt)
         assert not errors, errors

@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
+from launch import start_run
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -35,8 +36,7 @@ with sync_playwright() as pw:
         }
     """)
     page.goto(BUILD.as_uri())
-    page.wait_for_function("document.body.dataset.ready || !document.querySelector('#error').hidden",
-                           polling=100)
+    start_run(page, '5500')
     page.evaluate('document.fonts.ready')
     cdp = page.context.new_cdp_session(page)
     el = page.locator

@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
+from launch import start_run
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -117,7 +118,7 @@ with sync_playwright() as pw:
         window.drawOnce = () => frames.splice(0).forEach(cb => cb(performance.now()))
     """)
     page.goto(BUILD.as_uri() + '#low')
-    page.wait_for_function("document.body.dataset.ready || !document.querySelector('#error').hidden", polling=100)
+    start_run(page)
     page.evaluate('document.fonts.ready')
     page.evaluate('drawOnce()')
     assert page.locator('#error').is_hidden(), page.locator('#error').text_content()

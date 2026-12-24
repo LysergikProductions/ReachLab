@@ -16,10 +16,18 @@ test('A spinning drive wheel limits pallet push on snow and allows backing out',
   s.com.copy(s.world(s.mass.c))
   const b = palletBox({ id:1220,x:-16.594,y:0,z:s.o.z,yaw:Math.PI/2,mass:650,depth:0.6,lateral:0,cargoY:0.6 })
   s.stock.push(b)
-  run(s,1440,{drive:1})
+  let peakSlip = 0
+  for(let i=0;i<1440;++i){
+    s.step({drive:1})
+    if(s.wheels[3].onSnow && Math.abs(s.speed)<.01) peakSlip=Math.max(peakSlip,s.wheels[3].longSlip)
+  }
   const w = s.wheels[3], x = s.o.x
-  assert.ok(w.onSnow && w.longSlip > 2 && Math.abs(s.speed)<0.01)
-  assert.ok(s.pushN > 1000 && s.pushN < 2000)
+  assert.ok(w.onSnow && peakSlip > 2 && Math.abs(s.speed)<0.01)
+  assert.ok(w.tractionState==='recover' && w.tractionScale<.4 && Math.abs(w.longSlip)<.07)
+  // At the settled wall contact the pallet receives part of the
+  // reduced motor effort. Rolling drag takes the rest.
+  assert.ok(w.driveForce > 1000 && w.driveForce < 2000)
+  assert.ok(s.pushN > .4*w.driveForce && s.pushN < w.driveForce)
   assert.ok(fixed.every(o=>(overlap(b,o)?.depth || 0)<0.003))
   run(s,960,{drive:-0.2})
   assert.ok(s.o.x>x+0.75 && s.lifted===0)

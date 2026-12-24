@@ -17,19 +17,40 @@ function run(events, seconds = 1, cfg = {}) {
 }
 
 for (const hz of [60,120,240]) {
-  test('Quick keyboard taps, phase offsets and full rate at '+hz+' TPS', () => {
+  test('4250 keeps its original taps, phase offsets and full rate at '+hz+' TPS', () => {
     setPhysicsRate(hz)
     for (const sign of [-1,1]) {
       const start = .00219
       // Values from integrating 1.6 × (0.12 + 0.88 × smoothstep) radians/s.
       for (const [ms,degrees] of [[5,.055037132532793],[50,.5818599493031],[100,1.34252061219414],[550,28.235360144047]]) {
-        const s=run([[start,sign],[start+ms/1000,0]])
+        const s=run([[start,sign],[start+ms/1000,0]],1,{truck:"4250"})
         near(s.steer/DEG,sign*degrees)
         near(s.discAngle,s.steer*s.cfg.tillerRatio)
         near(s.steerHold,0)
       }
-      const s=run([[0,sign]],.55)
+      const s=run([[0,sign]],.55,{truck:"4250"})
       near(s.steer/DEG,sign*28.235360144047)
+      const before=s.steer
+      s.steering({keySteer:true,steer:sign})
+      near((s.steer-before)/DT,sign*1.6)
+    }
+  })
+}
+for (const hz of [60,120,240]) for (const truck of ['7500','5500']) {
+  test(truck+' · short taps, phase offsets and one-second steering ramp at '+hz+' TPS',()=>{
+    setPhysicsRate(hz)
+    for (const sign of [-1,1]) {
+      const t=.00219
+      for (const duration of [.005,.05,.10]) {
+        const s=run([[t,sign],[t+duration,0]],.2,{truck})
+        near(s.steer,sign*1.6*.08*duration)
+        near(s.discAngle,s.steer*s.cfg.tillerRatio)
+        near(s.steerHold,0)
+        near(run([[t,sign],[t+duration,-sign],[t+2*duration,0]],.3,{truck}).steer,0)
+      }
+      const s=run([[0,sign]],1,{truck})
+      // 100 ms at 8%, then 900 ms with average gain (8% + 100%) / 2.
+      near(s.steer,sign*1.6*(.1*.08+.9*.54))
       const before=s.steer
       s.steering({keySteer:true,steer:sign})
       near((s.steer-before)/DT,sign*1.6)
@@ -38,20 +59,20 @@ for (const hz of [60,120,240]) {
 }
 test('Releases and new directions start a fresh ramp even between physics steps',()=>{
   setPhysicsRate(60)
-  const tap=.5818599493031*DEG
+  const tap=.05*.08*1.6
   near(run([[.002,1],[.052,0],[.053,1],[.103,0]]).steer,2*tap)
   near(run([[.002,1],[.052,0],[.052,1],[.102,0]]).steer,2*tap)
   near(run([[.002,1],[.052,-1],[.102,0]]).steer,0)
-  near(run([[0,1],[.55,-1],[.60,0]]).steer,28.235360144047*DEG-tap)
-  near(run([[0,1],[.1,1],[.2,1],[.55,0]]).steer,28.235360144047*DEG)
+  near(run([[0,1],[.55,-1],[.60,0]]).steer,1.6*(.55*.08+.92*.9*.125*.75)-tap)
+  near(run([[0,1],[.1,1],[.2,1],[.55,0]]).steer,1.6*(.55*.08+.92*.9*.125*.75))
   near(run([[0,1],[.05,0]],1,{assist:true}).steer,0)
 })
 test('Shift scales movement without restarting the curve. Lock reverses immediately',()=>{
   setPhysicsRate(240)
-  near(run([[.007,-1,true],[.057,0]]).steer,-.35*.5818599493031*DEG)
-  near(run([[0,1],[.55,1,true],[.65,0]]).steer,28.235360144047*DEG+.35*.1*1.6)
-  const s=run([[0,1],[1.4,-1],[1.45,0]],1.6)
-  near(s.steer,s.spec.steerLimit-.5818599493031*DEG)
+  near(run([[.007,-1,true],[.057,0]]).steer,-.35*.05*.08*1.6)
+  near(run([[0,1],[1,1,true],[1.1,0]],1.2).steer,.494*1.6+.35*.1*1.6)
+  const s=run([[0,1],[1.7,-1],[1.75,0]],1.9)
+  near(s.steer,s.spec.steerLimit-.05*.08*1.6)
   assert.equal(s.lockCount,1)
   s.steering({center:true})
   for (let i=0;i<TPS;i++) s.steering({})

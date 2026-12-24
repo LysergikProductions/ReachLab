@@ -7,6 +7,7 @@ import math
 import os
 from pathlib import Path
 from playwright.sync_api import sync_playwright
+from launch import start_run
 
 
 def audit(engine):
@@ -29,7 +30,7 @@ def audit(engine):
       }
     })()""")
     page.goto(Path(os.getenv('SIM_HTML', 'ReachLab.html')).resolve().as_uri() + ('#low' if os.getenv('LOW') else ''))
-    page.wait_for_function("document.body.dataset.ready || !document.querySelector('#error').hidden")
+    start_run(page)
     assert page.locator('#projectLicence pre').text_content() == Path('LICENSE').read_text()
     key = page.keyboard.press
     click = lambda sel: page.locator(sel).evaluate("e => e.click()")

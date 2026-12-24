@@ -4,6 +4,7 @@ Install Python Playwright and Chromium. CHROMIUM, REACHLAB, PREVIEWS optional.
 import os
 from pathlib import Path
 from playwright.sync_api import sync_playwright
+from launch import start_run
 
 root = Path(__file__).resolve().parents[1]
 build = Path(os.getenv('REACHLAB', root / 'ReachLab.html')).resolve()
@@ -27,7 +28,7 @@ with sync_playwright() as pw:
       if(!document.querySelector('#error').hidden)throw Error(document.querySelector('#error').textContent)}
     """)
     page.goto(build.as_uri())
-    page.wait_for_function("document.body.dataset.ready || !document.querySelector('#error').hidden",polling=100)
+    start_run(page, '5500')
     def tick(dt=.04):
         while True:
             page.evaluate('t=>next(t)', min(.45,dt))

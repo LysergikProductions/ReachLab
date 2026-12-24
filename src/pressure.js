@@ -28,7 +28,7 @@ export function gripStart(s) {
 export function gripFlow(s, rate, things, fine) {
   if (!s.load || !s.jaws) return rate
   if (s.gripTakeup) {
-    const flow = fine ? 0.012 : 0.060
+    const flow = fine ? .060 + (.012 - .060) * fine : .060
     return clamp(rate, -Math.min(flow, s.gripStroke/DT), flow)
   }
   if (rate >= 0) return rate

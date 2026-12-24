@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 from playwright.sync_api import sync_playwright
+from launch import start_run
 
 root = Path(__file__).resolve().parents[1]
 build = Path(os.getenv('REACHLAB', root/'ReachLab.html')).resolve()
@@ -19,9 +20,11 @@ with sync_playwright() as pw:
     page = ctx.new_page()
     page.on('pageerror', lambda e: errors.append(e.stack))
     page.set_default_timeout(120000)
-    # No real checkout tab, network or system clipboard. No driving frames needed.
+    # No real checkout tab, network or system clipboard. Render the first frame only.
     page.add_init_script("""
-        window.requestAnimationFrame = () => 0
+        const frames = []
+        window.requestAnimationFrame = cb => frames.push(cb)
+        window.drawOnce = () => frames.splice(0).forEach(cb => cb(performance.now()))
         window.probe = {opens:[], links:[], copies:[], deny:false, block:false}
         Object.defineProperty(navigator, 'clipboard', {value:{async writeText(url) {
             if (probe.deny) throw new DOMException('Denied', 'NotAllowedError')
@@ -40,7 +43,8 @@ with sync_playwright() as pw:
         }
     """)
     page.goto(build.as_uri()+'#low')
-    page.wait_for_function("document.body.dataset.ready || !document.querySelector('#error').hidden", polling=100)
+    start_run(page)
+    page.evaluate('drawOnce()')
     el = page.locator
     def click(selector):
         el(selector).evaluate('e=>e.click()')
@@ -49,6 +53,11 @@ with sync_playwright() as pw:
     assert el('#error').is_hidden(), el('#error').text_content()
     assert el('#supportDevelopment').is_hidden() and el('#supportDialog').is_hidden()
     assert 'paypal' not in el('body').inner_text().lower()
+    el('#headerSupport').click()
+    assert el('#supportDialog').is_visible() and el('#manual').is_hidden()
+    assert not page.evaluate('probe.opens') and not remote
+    page.keyboard.press('Escape')
+    assert not el('dialog[open]').count()
     page.keyboard.press('h')
     assert el('#supportDevelopment').is_visible() and el('#supportDialog').is_hidden()
     click('#supportDevelopment')
@@ -101,6 +110,18 @@ with sync_playwright() as pw:
     click('#closeSupport')
     page.keyboard.press('Escape')
     assert el('dialog[open]').count() == 0
+    # Reopen in the touch layout. Its Help menu is the only support entry.
+    page.goto('about:blank')
+    page.set_viewport_size({'width':390,'height':730})
+    page.goto(build.as_uri()+'#touch')
+    start_run(page)
+    page.evaluate('drawOnce()')
+    assert el('body.rlTouch').count() == 1 and el('#headerSupport').is_hidden()
+    el('#touchMore').click()
+    el('#touchMenu [data-click="help"]').click()
+    el('#supportDevelopment').click()
+    assert el('#supportDialog').is_visible() and el('#manual').is_visible()
+    assert not page.evaluate('probe.opens')
     assert len(ctx.pages)==1 and not errors and not remote, (errors, remote)
     browser.close()
-print('Offline support passed. Disclosure, copy, denied clipboard, blocked tab, double click, safe destination and dismissal verified.')
+print('Offline support passed. Desktop header, desktop and mobile Help, disclosure, copy, denied clipboard, blocked tab, double click, safe destination and dismissal verified.')

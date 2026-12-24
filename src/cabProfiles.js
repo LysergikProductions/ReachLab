@@ -3,7 +3,7 @@
 export function cabDefaults(truck) {
   const picker = truck === '5500'
   return {
-    cabFov: picker ? 85 : 77,
+    cabFov: 90,
     autoLook: picker,
     turnForwardSpeed: picker ? 0.3 : 1.5,
     turnReverseSpeed: picker ? 1.5 : 3,
@@ -116,5 +116,7 @@ export function wireCabProfiles(view) {
     if (!el('config').open) showSetup(active)
   })
   activate('5500')
-  return { activate, showSetup }
+  // This session's quick-start choice must not overwrite saved cab settings.
+  function setLaunchLook(truck, value) { profiles.get(truck).autoLook = value }
+  return { activate, showSetup, setLaunchLook }
 }

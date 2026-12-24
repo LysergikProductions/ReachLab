@@ -318,7 +318,13 @@ kbd:is(.keyUp,.keyDown,.keyLeft,.keyRight):after{
 .keyUp{--keyRotation:-90deg}.keyDown{--keyRotation:90deg}.keyLeft{--keyRotation:180deg}
 
 .pickerGuide{background:#172a30;border:1px solid #2e565b;border-radius:8px;margin:10px 0 15px;padding:11px 14px}
-.pickerGuide a{color:var(--teal);font-size:13px;font-weight:600;text-decoration:underline;text-underline-offset:3px}
+.pickerGuide strong{font-size:12.5px;color:#ecf8f8}
+.pickerGuide nav{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(165px,100%),1fr));gap:6px;margin:8px 0}
+.pickerGuide a{display:flex;align-items:center;gap:7px;padding:7px 10px;border:1px solid #3d545c;border-radius:6px;background:#122027;color:#e4eeee;font-size:12.5px;text-decoration:none}
+.pickerGuide a b{color:var(--teal);font-size:13px}
+.pickerGuide a[aria-current]{border-color:#65cabc;background:#1a393c}
+.pickerGuide a:hover,.pickerGuide a:focus-visible{background:#235055;border-color:var(--teal)}
+.pickerGuide a::after{content:"↗";color:var(--teal);margin-left:auto}
 .pickerGuide small{display:block;font-size:11.5px;line-height:1.5;color:#bdcfd7;margin-top:5px}
 
 /* The field guide follows the active truck. Setup can be previewing another. */

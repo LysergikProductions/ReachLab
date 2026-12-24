@@ -1,3 +1,4 @@
+import { strokeScale } from './fineControl.js'
 // ReachLab Joystick 01, in the same metre frame as the vehicle.
 // The GLB origin is the travel pin. Fixed geometry was concatenated under
 // the nearest articulated node. LOD 0 preserves all 219,380 triangles.
@@ -401,6 +402,10 @@ export function installGrip(root) {
   const axis = new T.Vector3()
   function update(s, pressed = false) {
     const u = s.operatorInput
+    // Sample the same fixed-step response as the motor and hydraulic
+    // commands. Unsimulated previews can still supply just a Fine flag.
+    const travelStroke = strokeScale(s.travelFine ?? +!!u?.fine)
+    const liftStroke = strokeScale(s.liftFine ?? +!!u?.fine)
     const demand = clamp(u?.joystick ?? s.handle ?? u?.drive ?? 0,-1,1)
     const up = clamp(u ? u.lift || 0 : (s.liftFlow || 0) / .56,-1,1)
     const reach = clamp(u ? u.extend || 0 : (s.act?.reach || 0) / .25,-1,1)
@@ -409,8 +414,8 @@ export function installGrip(root) {
     const amount = Math.hypot(tilt,side)
     axis.set(tilt,0,-side).normalize()
     for (const [, lever, roller, rocker, out, back, signal] of levels) {
-      lever.rotation.x = -20 * DEG * demand
-      roller.rotation.z = -25 * DEG * up
+      lever.rotation.x = -20 * DEG * demand * travelStroke
+      roller.rotation.z = -25 * DEG * up * liftStroke
       rocker.quaternion.setFromAxisAngle(axis, 11 * DEG * Math.min(1, amount))
       out.position.y = -.0026 * Math.max(reach,0)
       back.position.y = -.0026 * Math.max(-reach,0)

@@ -22,6 +22,10 @@ async function testUSB() {
       Object.defineProperty(navigator, 'getGamepads', { value: () => window.pads, configurable: true })
     })
     await p.goto(pathToFileURL(process.argv[2] || 'ReachLab.html').href + '#low')
+    if (await p.locator('#quickStart').count()) {
+      await p.click('[data-start-truck="7500"]')
+      await p.click('#startRun')
+    }
     await p.waitForFunction(() => document.body.dataset.ready === 'yes' || !document.querySelector('#error').hidden)
     assert.equal(await p.isHidden('#error'), true)
     await p.keyboard.press('F9')

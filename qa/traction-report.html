@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ReachLab 3.0.3 · Traction tests</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0a1117;color:#f3f7fb;font:15px/1.55 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1030px;margin:auto;padding:26px 24px 52px}
+header,.top,.legend,.time,.values,.sets{display:flex;align-items:center;flex-wrap:wrap;gap:12px}
+header,.time,.top,.legend{justify-content:space-between}
+header{font-size:12px;letter-spacing:.1em;color:#bfccd3;text-transform:uppercase;padding-bottom:16px;border-bottom:1px solid #30404a}
+header strong{font-size:16px;color:white;letter-spacing:.03em}header i{color:#ff685e;font-style:normal}
+h1,h2,p{margin:0}h1{font-size:clamp(27px,4vw,39px);line-height:1.16;letter-spacing:-.04em;margin:20px 0 8px}
+h2{font-size:22px;letter-spacing:-.03em;margin:24px 0 8px}p,li{color:#c1ced8}p+p{margin-top:.75em}
+b,strong{color:#f8fafc}a{color:#79e9db;text-underline-offset:3px}section{border:1px solid #2e424f;background:#101d26;padding:18px 20px;border-radius:17px;margin-top:20px}
+button{background:#21333f;color:#ecf2f7;font:inherit;font-weight:600;border-radius:8px;padding:8px 13px;border:0;cursor:pointer}
+button[aria-pressed=true]{background:#80ebdc;color:#102128}button:hover{box-shadow:inset 0 0 0 1px #7deeda}
+.legend,.time,.top{font-size:14px}.sets{gap:6px}.top small,.time small{font:inherit;color:#b8c8d3}
+#explain{font-size:14px;margin-top:10px}
+#plots{margin:13px 0;cursor:crosshair;touch-action:pan-y}
+.plot{padding-top:9px;border-top:1px solid #334552;margin-top:9px}
+.plot svg{display:block;width:100%;height:91px;overflow:visible}
+.legend{font-size:13px;gap:6px} .values{gap:14px}
+.legend strong{font-weight:560}.values b{color:inherit}
+#time{font:600 15px ui-monospace,monospace}
+#mode{color:#81edde}#scrub{accent-color:#76e4d2;width:100%;margin:0;height:28px;cursor:pointer}
+table{font-size:14px;border-collapse:collapse;width:100%;margin:12px 0}
+td,th{padding:10px 7px;border-bottom:1px solid #30404a;text-align:right}
+th{font-size:13px;color:#abbfcd;font-weight:500}td:first-child,th:first-child{text-align:left}
+td:nth-child(4){color:#83ebdd;font-weight:640}.scroll{overflow:auto}
+details{margin-top:18px;border-top:1px solid #394955;padding:14px 0 0} summary{cursor:pointer;font-weight:650}
+details p{margin-top:12px}li{margin:8px 0}ul{padding-left:20px}
+[hidden]{display:none!important}
+#controls{margin-top:18px;gap:10px}#controls .sets{background:#101d26;border-radius:11px;padding:4px;border:1px solid #2e424f}
+#controls button{background:transparent;color:#bdccd6}
+#controls button[aria-pressed=true]{background:#315163;color:#fff}
+#controls button[aria-pressed=true]:before{content:"";display:inline-block;background:#80ebdc;height:7px;width:7px;border-radius:50%;margin-right:7px;vertical-align:2px}
+tr.selected{background:#1d3440}#stops td:nth-child(3){color:#83ebdd;font-weight:640}
+#stops td:nth-child(4){color:inherit;font-weight:400}
+#stopLine{color:#81edde;font-weight:600;font-size:14px;margin-top:6px}
+#end{white-space:nowrap}
+code{overflow-wrap:anywhere}
+@media(max-width:640px){main{padding:14px 12px 32px}section{padding:12px}button{font-size:13px;padding:8px}header{font-size:10px}td,th{font-size:12px;padding:8px 4px}.legend{font-size:12px}.values{gap:10px}header strong{font-size:14px}}
+</style>
+<main>
+<header><strong><i>R</i> &nbsp;REACHLAB &nbsp; 3.0.3</strong><span>7500 &nbsp; / &nbsp; Drive test</span></header>
+<div id="controls" class="top">
+<div class="sets" aria-label="Test" role="group">
+<button data-test="accelerate" aria-pressed="true">Acceleration</button>
+<button data-test="plug" aria-pressed="false">Plug to a stop</button>
+</div>
+<div class="sets" id="directions" aria-label="Initial travel direction" role="group" hidden>
+<button data-dir="forks" aria-pressed="true">Forks first</button>
+<button data-dir="power" aria-pressed="false">Power unit first</button>
+</div>
+</div>
+<div id="plugIntro" hidden>
+<h1>Stopping from full speed</h1>
+<p>At 0 s the operator moves the lever fully opposite the direction of travel. The test ends when the truck first stops. Negative tread speed shows the drive wheel turning against the direction of travel.</p>
+</div>
+<div id="accelIntro">
+<h1>What gives away a spinning tire?</h1>
+<p>The drive wheel speeds up faster than the truck can accelerate. The motor can still be drawing high current when that happens.</p>
+</div>
+<section>
+<div class="top"><div class="sets" aria-label="Test surface" role="group">
+<button data-run="wet" aria-pressed="true">Wet tread</button>
+<button data-run="slick" aria-pressed="false">Low grip</button>
+<button data-run="dry" aria-pressed="false">Dry floor</button>
+</div><small id="setup"></small></div>
+<p id="explain"></p>
+<p id="stopLine" hidden></p>
+<div id="plots"></div>
+<label class="time" for="scrub"><span id="time"></span><b id="mode"></b><small id="limit"></small></label>
+<input id="scrub" style="margin-left:31px;width:calc(100% - 31px)" type="range" min="0" value="0" step="1" aria-label="Time in the recorded run">
+<div class="time"><small>−0.40 s</small><small>Drag to inspect the run</small><small id="end">5.00 s</small></div>
+</section>
+<div id="plugNotes" hidden>
+<h2 id="stopTitle"></h2>
+<div class="scroll"><table aria-labelledby="stopTitle">
+<thead><tr><th>Surface</th><th>Stop time</th><th>Distance</th><th>Reverse spin</th></tr></thead>
+<tbody id="stops"></tbody>
+</table></div>
+<p id="observation"></p>
+<p>Negative pack current means the battery is receiving energy. The motor trace shows current magnitude, so it stays positive even during regeneration. If the wheel spins backwards under reverse torque, the motor can draw power again while the truck is still moving in its original direction.</p>
+<h2>How the stops were measured</h2>
+<p>Each direction starts with five seconds of straight, full travel on dry concrete. At maximum speed the same truck state is copied into three runs. The wet and low-grip runs change surface conditions at the instant the operator reverses the lever. All three runs use the lever alone, held until the truck stops. The pedal’s plug-then-lock function is inactive.</p>
+<p>Time and distance start at the command. We interpolate the first zero crossing of longitudinal truck speed between physics ticks and measure the horizontal displacement to that point. Reverse spin counts only the time the drive wheel is on the floor and turning against the truck’s motion. Both speeds must exceed 0.09 km/h.</p>
+</div>
+<div id="accelNotes">
+<h2>Same wheel RPM, different current</h2>
+<p>The wet reading is 0.25 s into the patch. In a separate dry run the speed command was adjusted until the rolling wheel matched that RPM.</p>
+<div class="scroll"><table>
+<thead><tr><th>Run</th><th>Wheel RPM</th><th>Truck km/h</th><th>Motor A</th><th>Pack A</th><th>Pack V</th></tr></thead>
+<tbody id="compare"></tbody></table></div>
+<p><b>Try the dry run.</b> When the truck reaches cruising speed, current falls sharply and voltage rises even though the tire still grips. On the wet run, spin begins while current is still high. A current-drop trigger alone would be late in one case and wrong in the other.</p>
+<h2>When the signals change</h2>
+<p id="timing"></p>
+<p>Battery power can briefly rise as the tire spins faster under torque. It falls as torque is reduced. Lower pack current means a smaller voltage drop across the pack’s internal resistance. This is why the voltage can recover while the wheel is still slipping.</p>
+</div>
+<h2>How the controller decides</h2>
+<p>It compares drive-wheel acceleration with the acceleration expected from motor torque and estimated truck mass. It compares the drive wheel with the two front load rollers, correcting for steering. It uses the change in motor speed to estimate how much torque is spinning the wheel and how much is meeting resistance.</p>
+<p>Once spin persists, the drive cuts the current limit gradually. After the wheel speeds agree again, it tests how quickly it can restore torque. The ground speed on the graph is used only to check the result.</p>
+<details open><summary>Calibration and limits</summary>
+<p id="cal"></p>
+<p>Those points set the scale. They cannot validate the truck’s proprietary control software. The model uses 30 N per torque-producing amp at the tread and an assumed 78 A running field component. The plotted motor current combines the two. Battery current includes the other electrical loads and depends on pack voltage and wheel speed.</p>
+<p>All traces come from the simulator. Each run starts with 80% charge, empty forks at 0.17 m and no snow. The acceleration test has a 0.90 s lead-in. The plugging test uses a 5.00 s run-up. Graphs show every second physics tick plus the interpolated stopping point. Stop measurements use all 240 ticks per second. The front encoders are a modelling choice. Wheel lift, side scrub and unequal tire wear can affect the estimate. A real comparison would need synchronized motor, encoder and independent ground-speed recordings.</p>
+</details>
+<details><summary>Evidence and reproducibility</summary>
+<ul>
+<li><a href="https://iparts.raymondcorp.net/iparts/docs/matrix/7500-7520_31001-Up_MM_1112860E.pdf">Raymond 7500/7520 maintenance manual, 1112860E</a>, sections 6-44 and 6-88. Motor current references and encoder diagnostics.</li>
+<li><a href="https://doi.org/10.1541/ieejias.120.281">Sakai, Sado and Hori (2000)</a> tested wheel-skid detection from motor current and rotation on an experimental electric vehicle.</li>
+<li><a href="https://patents.justia.com/patent/8131422">Crown reach-truck patent US8131422B2</a>, figures 5–7. Expected and measured acceleration, torque reduction and recovery. This describes a design, without establishing what Raymond implemented.</li>
+<li><a href="https://www.monash.edu/__data/assets/pdf_file/0017/218123/guidebook-forklifts-03.pdf#page=39">Monash University’s forklift guide</a> describes Toyota comparing front and rear wheel speeds on a stand-up reach truck. <a href="https://patents.google.com/patent/EP1225078A2/en">EP1225078A2</a> describes accounting for steering geometry.</li>
+</ul>
+<p>The source archive includes <code>qa/traction-trace.mjs</code> for a full-rate CSV and <code>qa/traction-report.mjs</code> to regenerate this page. Run either with Node from the repository root after installing dependencies. For full-speed plugging, run <code>MODE=plug DIR=1 node qa/traction-trace.mjs</code> for forks first or change <code>DIR</code> to <code>-1</code> for power unit first.</p>
+</details>
+</main>
+<script>
+const data=/*READINGS*/
+const el=id=>document.getElementById(id)
+const surfaces={dry:'Dry floor',wet:'Wet tread',slick:'Low grip'}
+const unpack=rows=>rows.map(row=>Object.fromEntries(data.fields.map((key,i)=>[key,row[i]])))
+const runs=Object.fromEntries(Object.keys(surfaces).map(name=>[name,unpack(data[name])]))
+for(const group of Object.values(data.plug)) for(const test of Object.values(group)) test.run=unpack(test.rows)
+const notes={
+ wet:'At 0 s the drive tire hits water. The tread stays saturated for 0.60 s, then it dries through rolling.',
+ slick:'At 0 s grip drops from 0.68 to 0.18. The truck reaches dry concrete again at 2.50 s.',
+ dry:'Grip stays at 0.68. The dashed vertical line marks 0 s.'
+}
+const states={normal:'Monitoring',spin:'Wheelspin',reduce:'Reducing torque',recover:'Restoring torque'}
+const charts=[
+ ['Speed',0,14,[['Ground','ground_kmh','#84ecde','km/h'],['Tread','drive_kmh','#ffbc6e','km/h']]],
+ ['Current',0,1000,[['Motor est.','motor_est_A','#84ecde','A'],['Pack','pack_A','#a6b9ff','A']]],
+ ['Pack voltage',30,38,[['Terminal','pack_V','#ffd08c','V']]]
+]
+const plugScales=[[-14,14],[-200,600],[33,39]]
+let run, plugging=false, direction='forks', surface='wet'
+const fraction=t=>(t-run[0].s)/(run.at(-1).s-run[0].s)
+const scrub=el('scrub'),plots=el('plots')
+function update(){
+ const i=+scrub.value, sample=run[i], x=100*(31+fraction(sample.s)*(plots.clientWidth-31))/plots.clientWidth
+ el('time').textContent=sample.s.toFixed(3)+' s'
+ el('limit').textContent='Traction limit '+sample.limit_pct.toFixed(0)+'%'
+ el('mode').textContent=states[sample.state]
+ scrub.setAttribute('aria-valuetext',el('time').textContent+', '+states[sample.state])
+ plots.querySelectorAll('.cursor').forEach(t=>{t.setAttribute('x1',x+'%'); t.setAttribute('x2',x+'%')})
+ for(const [,, ,lines] of charts) for(const [,key,,unit] of lines) el(key).textContent=sample[key].toFixed(unit==='A'?0:2)+' '+unit
+}
+function draw(){
+ const width=plots.clientWidth
+ plots.innerHTML=charts.map(([title,low,high,lines],j)=>{
+  if(plugging) [low,high]=plugScales[j]
+  const pad=31, X=t=>pad+fraction(t)*(width-pad), Y=v=>84-76*(v-low)/(high-low)
+  const z=X(0)
+  const zero=low<0?'<path stroke="#718894" d="M31 '+Y(0)+'H'+width+'"/>':''
+  const ticks=[...new Set([low,(low+high)/2,high,...(low<0?[0]:[])])].map(v=>'<text x="24" y="'+(Y(v)+3)+'" fill="#a6bdca" text-anchor="end" font-size="10">'+v+'</text>').join('')
+  const paths=lines.map(([,key,col],k)=>'<polyline points="'+run.map(v=>X(v.s).toFixed(1)+','+Y(v[key]).toFixed(2)).join(' ')+'" stroke="'+col+'" fill="none" stroke-width="2" '+(j===0&&k===1?'stroke-dasharray="5 3"':'')+'/>').join('')
+  const legends=lines.map(([name,key,c])=>'<span style="color:'+c+'">'+name+' <b id="'+key+'"></b></span>').join('')
+  return '<div class="plot"><div class="legend"><strong>'+title+'</strong><div class="values">'+legends+'</div></div><svg aria-hidden="true"><path stroke="#29404d" d="M31 8H'+width+' M31 46H'+width+' M31 84H'+width+'"/><path stroke="#a4b3be" stroke-dasharray="3 4" d="M'+z+' 4v83"/>'+zero+ticks+paths+'<line class="cursor" y1="3" y2="88" stroke="#fff" stroke-width="1.2"/></svg></div>'
+ }).join('')
+ update()
+}
+function showStops() {
+ const group=data.plug[direction], m=group[surface].stats
+ el('stopLine').textContent=m.start.toFixed(2)+' km/h to zero · '+m.stop.toFixed(2)+' s · '+m.distance.toFixed(2)+' m'
+ el('stopTitle').textContent='Stopping results · '+(direction==='forks'?'Forks first':'Power unit first')
+ el('stops').innerHTML=Object.entries(surfaces).map(([key,name])=>{
+  const r=group[key].stats
+  return '<tr class="'+(key===surface?'selected':'')+'"><td>'+name+'</td><td>'+r.stop.toFixed(2)+' s</td><td>'+r.distance.toFixed(2)+' m</td><td>'+r.spin.toFixed(2)+' s</td></tr>'
+ }).join('')
+ el('observation').textContent=m.spin
+   ? 'On this run, reverse spin registered at '+m.spinOnset.toFixed(2)+' s with the truck still travelling at '+m.rolling.toFixed(1)+' km/h. The tread reached '+m.lowest.toFixed(1)+' km/h. Pack draw peaked at '+Math.round(m.peakPack)+' A.'
+   : 'The wheel slowed with the truck. Its tiny reversal just before the stop stayed below the reverse-spin threshold. The controller kept the traction limit at 100%.'
+}
+function choose(key,reset=false) {
+ const time=reset||!run?(plugging ? .8 : .25):run[+scrub.value].s
+ surface=key
+ run=plugging?data.plug[direction][key].run:runs[key]
+ for(const id of ['directions','plugIntro','plugNotes','stopLine']) el(id).hidden=!plugging
+ for(const id of ['accelIntro','accelNotes']) el(id).hidden=plugging
+ el('setup').textContent='Empty forks · '+(plugging?'Full plug':'Full throttle')+' · 240 TPS'
+ el('explain').textContent=notes[key]
+ el('end').textContent=run.at(-1).s.toFixed(2)+' s'
+ if(plugging) showStops()
+ for(const [group,value] of [['run',key],['test',plugging?'plug':'accelerate'],['dir',direction]])
+   document.querySelectorAll('[data-'+group+']').forEach(b=>b.setAttribute('aria-pressed',b.dataset[group]===value))
+ scrub.max=run.length-1
+ scrub.value=run.reduce((best,row,i)=>Math.abs(row.s-time)<Math.abs(run[best].s-time)?i:best,0)
+ draw()
+}
+function testFromURL(){
+ plugging=location.hash==='#plug'
+ choose(surface,true)
+}
+document.querySelectorAll('[data-test]').forEach(b=>b.onclick=()=>{
+ const hash=b.dataset.test==='plug'?'#plug':'#acceleration'
+ if(location.hash!==hash) location.hash=hash
+})
+window.addEventListener('hashchange',testFromURL)
+document.querySelectorAll('[data-dir]').forEach(b=>b.onclick=()=>{direction=b.dataset.dir;choose(surface)})
+function jump(e){
+ const r=plots.getBoundingClientRect()
+ scrub.value=Math.round((e.clientX-r.left-31)/(r.width-31)*(run.length-1)); update()
+}
+plots.onpointerdown=e=>{plots.setPointerCapture(e.pointerId);jump(e)}
+plots.onpointermove=e=>{if(plots.hasPointerCapture(e.pointerId))jump(e)}
+scrub.oninput=update
+document.querySelectorAll('[data-run]').forEach(b=>b.onclick=()=>choose(b.dataset.run))
+window.addEventListener('resize',draw)
+const compare=[['Wet spin',runs.wet.find(x=>x.s===.25)],['Dry cruise',data.matched]]
+el('compare').innerHTML=compare.map(([name,m])=>'<tr><td>'+name+'</td>'+['wheel_rpm','ground_kmh','motor_est_A','pack_A','pack_V'].map(k=>'<td>'+m[k].toFixed(k==='pack_V'?2:1)+'</td>').join('')+'</tr>').join('')
+const wet=runs.wet, onset=wet.find(x=>x.state==='spin'), cut=wet.find(x=>x.state==='reduce'), recovered=wet.find(x=>x.state==='recover')
+const brief=wet.find(x=>x.s===.1)
+el('timing').textContent='In the wet run, the controller flags spin after about '+Math.round(onset.s*1000)+' ms. After 0.10 s the tire is turning at '+brief.drive_kmh.toFixed(1)+' km/h and the truck is travelling at '+brief.ground_kmh.toFixed(1)+' km/h. Motor current still reads '+brief.motor_est_A.toFixed(0)+' A. The current limit starts falling at about '+cut.s.toFixed(2)+' s. By '+recovered.s.toFixed(2)+' s the speeds agree again and the controller begins restoring torque.'
+const [f,r]=data.calibration
+el('cal').textContent='Raymond’s A11 service test gives 80 A cruising at 4.8 km/h and a 275 A maximum while plugging from that speed. At the same travel speed, set by the simulated lever, the model gives '+f.cruise.toFixed(1)+' A cruising and peak plug readings of '+f.peak.toFixed(1)+' A forks first and '+r.peak.toFixed(1)+' A power unit first.'
+testFromURL()
+</script>
+</html>

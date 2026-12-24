@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Sim } from '../src/physics.js'
-import { DT, TPS, setPhysicsRate } from '../src/spec.js'
+import { DT, TPS, DEG, setPhysicsRate } from '../src/spec.js'
 import { SteeringKeys } from '../src/steeringKeys.js'
 import { sampleDriveRpm } from '../src/steeringRate.js'
 
@@ -22,17 +22,18 @@ function distance(start,end,inward) {
   }
   return total
 }
-function rig(angle,rpm=0) {
-  const s=new Sim({assist:false,tillerRatio:3.25})
+function rig(angle,rpm=0,truck="4250") {
+  const s=new Sim({truck,assist:false,tillerRatio:3.25})
   s.turnDisc(angle*s.cfg.tillerRatio,angle)
-  s.wheels[3].rpm=rpm
+  for (const w of s.wheels) if (w.powered) w.rpm=rpm
   s.speed=s.wheels[3].radius*rpm*Math.PI/30
+  s.groundSpeed=Math.abs(s.speed)
   for (let i=0;i<TPS;i++) sampleDriveRpm(s)
   return s
 }
 
 for (const hz of [60,120,240]) {
-  test('A/D preserves the initial 100 ms, then unwinds faster at '+hz+' TPS',()=>{
+  test('4250 A/D preserves the initial 100 ms, then unwinds faster at '+hz+' TPS',()=>{
     setPhysicsRate(hz)
     for (const sign of [-1,1]) for (const rpm of [-100,100]) {
       // At either sign of 100 rpm the regular steering plateau is 1 rad/s.
@@ -51,7 +52,7 @@ for (const hz of [60,120,240]) {
     }
   })
 
-  test('A centre crossing splits the tick at the true crossing time at '+hz+' TPS',()=>{
+  test('4250 centre crossing splits the tick at the true crossing time at '+hz+' TPS',()=>{
     setPhysicsRate(hz)
     for (const start of [.30,.55,.70]) for (const sign of [-1,1]) for (const fine of [false,true]) {
       const rate=.64*(fine ? .35 : 1) // 200 rpm
@@ -69,7 +70,7 @@ for (const hz of [60,120,240]) {
   })
 }
 
-test('Reversals and repeated inward taps start without carrying the previous boost',()=>{
+test('4250 reversals and repeated inward taps start without carrying the previous boost',()=>{
   setPhysicsRate(120)
   const s=rig(.25)
   const k=new SteeringKeys()
@@ -85,26 +86,27 @@ test('Reversals and repeated inward taps start without carrying the previous boo
 
 test('Unwinding from lock follows the axle angle even after the disc has made extra turns',()=>{
   setPhysicsRate(240)
-  const s=rig(0)
+  const s=rig(0,0,"7500")
   s.turnDisc(-8*Math.PI)
   s.turnDisc((s.spec.steerLimit+.9)*s.cfg.tillerRatio)
   near(s.steer,.9)
   assert.ok(s.discAngle<0)
   const start=s.discAngle
-  for (let i=0;i<.6*TPS;i++) s.steering({keySteer:true,steer:-1})
-  near(s.steer,.9-1.6*distance(0,.6,true))
+  for (let i=0;i<.5*TPS;i++) s.steering({keySteer:true,steer:-1})
+  // A 100 ms tap, 350 ms ramp, then 50 ms on the return plateau.
+  near(s.steer,.9-1.6*(.008+.35*.69+.05*1.3))
   near(s.discAngle-start,(s.steer-.9)*s.cfg.tillerRatio)
 })
 
 test('USB, scripted steering, mouse disc, F and auto-centre retain their inward response',()=>{
   setPhysicsRate(60)
   for (const input of [{usb:true,steer:-1},{steer:-.4}]) {
-    const s=rig(1.4,200)
+    const s=rig(1.4,200,"7500")
     for (let i=0;i<.6*TPS;i++) s.steering(input)
     near(s.steer,1.4-1.6*.6)
   }
   for (const assist of [true,false]) {
-    const s=rig(.4,-200)
+    const s=rig(.4,-200,"7500")
     s.steering({encoder:[-.1*s.cfg.tillerRatio]})
     near(s.steer,.3)
     s.cfg.assist=assist
@@ -112,5 +114,81 @@ test('USB, scripted steering, mouse disc, F and auto-centre retain their inward 
     near(s.steer,.3-2.6*DT)
     for (let i=0;i<TPS;i++) s.steering({})
     near(s.steer,0)
+  }
+})
+
+for (const truck of ['7500','5500']) for (const hz of [60,120,240]) {
+  test(truck+' eases through straight ahead and ramps up again at '+hz+' TPS',()=>{
+    setPhysicsRate(hz)
+    for (const sign of [-1,1]) for (const fine of [false,true]) {
+      const s=rig(-sign*1.52,-sign*100,truck)
+      const rate=(fine ? .35 : 1)*(truck==='7500' ? .64+.96/(1+(s.groundSpeed/2.5)**2) : 1)
+      const u={keySteer:true,steer:sign,fine}
+      // Both ramps have mean gain (.08 + 1.3) / 2 after the tap interval.
+      const peakTime=truck==='7500' ? .45 : 1
+      const toBand=peakTime+(1.52-14*DEG-rate*(.008+(peakTime-.1)*.69))/(rate*1.30)
+      const crossing=toBand + (14*DEG)/(1.22*rate)*Math.log(1.30/.08)
+      let lastSpeed=Infinity, seen=0
+      for(let i=1;i<=Math.ceil((crossing+1.05)*hz);i++){
+        const angle=s.steer, t=i/hz
+        s.steering(u)
+        const speed=sign*(s.steer-angle)/DT
+        assert.ok(speed>0,'steering should keep moving')
+        if(t>=peakTime+DT && t<toBand) near(speed,1.3*rate)
+        if(t>toBand+DT && t<crossing){
+          assert.ok(speed<lastSpeed)
+          lastSpeed=speed
+          seen++
+        }
+        if(t>crossing && t<crossing+.1){
+          near(sign*s.steer,(t-crossing)*rate*.08)
+          near(sign*s.steerHold,t-crossing)
+        }
+        if(t>crossing+1+DT) near(speed,rate)
+        near(s.discAngle,s.steer*s.cfg.tillerRatio)
+      }
+      assert.ok(seen>4 && lastSpeed<.1*rate)
+    }
+  })
+}
+
+test('7500 return reaches full rate in 450 ms, preserving taps and the fresh outward ramp',()=>{
+  for(const hz of [60,120,240]) for(const sign of [-1,1]) {
+    setPhysicsRate(hz)
+    const s=rig(-sign*1.52,0,'7500')
+    const u={keySteer:true,steer:sign}
+    for(let i=1;i<=hz/2;i++){
+      const before=s.steer
+      s.steering(u)
+      const time=i/hz
+      // Independently integrate the cubic between tap and peak.
+      const span=Math.min(.35,Math.max(0,time-.1))
+      const gain=t=>.08+1.22*smooth(t/.35)
+      const area=.08*Math.min(time,.1)+span*(gain(0)+4*gain(span/2)+gain(span))/6
+      near(sign*s.steer,-1.52+1.6*(area+1.30*Math.max(0,time-.45)))
+      if(time>.45) near(sign*(s.steer-before)/DT,1.6*1.3)
+    }
+    s.steering({...u,steer:-sign})
+    near(Math.abs(s.steerHold),DT)
+    const before=s.steer
+    s.steering({...u,steer:-sign})
+    near(sign*(before-s.steer)/DT,1.6*.08)
+  }
+})
+
+test('Exactly straight on a tick boundary also resets the inward boost',()=>{
+  for (const hz of [60,120,240]) for (const truck of ['7500','5500']) {
+    setPhysicsRate(hz)
+    const slope=1.22/(14*DEG)
+    for (const sign of [-1,1]) {
+      const s=rig(-sign*.08/slope*Math.expm1(1.6*slope*DT),0,truck)
+      const u={keySteer:true,steer:sign}
+      s.steerHold=sign
+      s.steering(u)
+      near(s.steer,0)
+      near(s.steerHold,0)
+      s.steering(u)
+      near(s.steer,sign*.08*1.6*DT)
+    }
   }
 })

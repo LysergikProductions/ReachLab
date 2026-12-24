@@ -6,6 +6,7 @@ import { createCompactor } from './compactorArt.js'
 import { DockPlates, dockTiles } from './dockPlates.js'
 import { floorTerrain } from './dockSurface.js'
 import { drawFreight, updateStockTank, tankMesh } from './freightArt.js'
+import { FreightLabel, maxLabelRange } from './freightLabel.js'
 import { CaseArt } from './caseArt.js'
 export { updateTankArt } from './freightArt.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -76,7 +77,7 @@ let barcode, shade
 function stickers() {
   if (barcode) return
   const rand = rng()
-  barcode = new T.MeshStandardMaterial({
+  barcode = new FreightLabel({
     map: texture(256, 160, (g, w, h) => {
       g.fillStyle = '#fffdf4'
       g.fillRect(0, 0, w, h)
@@ -254,7 +255,9 @@ export class Depot {
       // Each material in this group shares its live, conservatively padded bounds.
       batch.boundingSphere ??= new T.Sphere()
     })
-    if (this.touch) for (const section of this.sections) {
+    for (const section of this.sections) {
+      section.labels = section.root.children.filter(m => m.isInstancedMesh && m.material instanceof FreightLabel)
+      if (!this.touch) continue
       section.far = distantStock(this.stockRoot, section.items)
       // Keep a local matrix for movement, but skip hundreds of empty
       // transform nodes after their decals and boards have been batched.
@@ -306,10 +309,16 @@ export class Depot {
       root.visible=this.racks.visible && relevant(bounds)
       detail.visible=!eye || bounds.distanceToPoint(eye)<(this.low ? 13 : 25)
     }
-    for (const {bounds,root,far} of this.sections) {
+    for (const {bounds,root,far,labels} of this.sections) {
       const visible = !bounds.isEmpty() && relevant(bounds)
       if (far) far.visible = !!(visible && compact && cam && bounds.distanceToPoint(eye) > 12)
       root.visible = visible && !far?.visible
+      // Cull entire batches when possible. A section can span multiple
+      // aisles, so individual labels still fade within mixed batches.
+      if (root.visible && labels.length) {
+        const near = !cam || bounds.distanceToPoint(eye) < maxLabelRange
+        for (const mesh of labels) mesh.visible = near && mesh.count > 0
+      }
     }
   }
   rebindStock(s) {

@@ -1,7 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Box3, Frustum, Group, Matrix4, PerspectiveCamera, Quaternion, Vector3} from 'three'
-import {Depot} from '../src/depot.js'
+import {Box3, Color, Frustum, Group, Matrix4, PerspectiveCamera, Quaternion, Vector3} from 'three'
+import {cargo, Depot} from '../src/depot.js'
+import {batch} from '../src/art.js'
+import {FreightLabel} from '../src/freightLabel.js'
 import {PushArt} from '../src/pushArt.js'
 import {palletBox} from '../src/geometry.js'
 import {freight} from '../src/freight.js'
@@ -17,15 +19,19 @@ function paint(t) {
   globalThis.document = {createElement:() => ({getContext:() => ctx})}
 }
 
-test('Touch stock preserves pose and hiding, with normal carton meshes and full near detail', t => {
+function stockDepot(t) {
   paint(t)
   const scene = new Group(), stockRoot = new Group()
   scene.add(stockRoot)
   const empty = {update(){},visibility(){}}
-  const depot = Object.assign(Object.create(Depot.prototype), {
+  return Object.assign(Object.create(Depot.prototype), {
     touch:true, low:true, scene, stockRoot, trailers:[], docks:empty, pushArt:empty, slope:0,
     racks:new Group(), rackSections:[], rackBounds:new Box3(), frustum:new Frustum(), clip:new Matrix4(),
   })
+}
+
+test('Touch stock preserves pose and hiding, with normal carton meshes and full near detail', t => {
+  const depot = stockDepot(t)
   const b = palletBox(freight('cartons',124,{uid:'bay-2',x:0,y:1,z:0,yaw:.6}))
   const src = palletBox(freight('cartons',1900,{x:2,y:1,z:0,source:0,cases:caseStock(orderLines[0])}))
   const s = {cfg:{slope:0},stock:[b,src],motion:0}
@@ -66,6 +72,47 @@ test('Touch stock preserves pose and hiding, with normal carton meshes and full 
   depot.low = false
   draw(40)
   assert.ok(!far.visible && root.visible)
+})
+
+test('Different pallet weights stay batched and only their labels cull at distance', t => {
+  const depot = stockDepot(t)
+  depot.touch = depot.low = false
+  const stock = [310,1250].map((mass,i) => palletBox(freight('cartons',22+i,{mass,x:i*1.5,y:1,z:0})))
+  const s = {cfg:{slope:0},stock,motion:0,o:new Vector3()}
+  depot.update(s)
+  const {labels,root} = depot.sections[0]
+  assert.equal(labels.length,2) // one weight batch, one barcode batch
+  const mass = labels.find(m => !m.material.map)
+  assert.equal(mass.count,4)
+  const colour = new Color()
+  for (const [i,b] of stock.entries()) {
+    mass.getColorAt(2*i,colour)
+    assert.equal(colour.r*4096,b.p.mass)
+  }
+  const camera = new PerspectiveCamera(90,1,.026,185)
+  const draw = (distance,expected) => {
+    camera.position.set(0,1,distance)
+    camera.updateMatrixWorld()
+    depot.visibility(camera)
+    assert.ok(root.visible)
+    assert.ok(labels.every(m => m.visible === expected))
+    assert.equal(mass.count,4)
+  }
+  draw(3,true)
+  for (const d of [40,40.0001,39.9999]) draw(d,false)
+  depot.visibility(null) // Independent cab monitor
+  assert.ok(labels.every(m => m.visible))
+  draw(40,false)
+  draw(5,true)
+
+  // A carried pallet gets a fresh batch. It needs the same fade and bias.
+  const load = new Group()
+  cargo(load,stock[0].p,true)
+  batch(load)
+  const paper = load.children.filter(m => m.material instanceof FreightLabel)
+  assert.equal(paper.length,2)
+  assert.ok([...labels,...paper].every(({material:m}) =>
+    m.transparent && !m.depthWrite && m.polygonOffset && m.polygonOffsetUnits < 0))
 })
 
 test('A loose cart near the eye restores detailed rolling hardware even far from the docks', () => {

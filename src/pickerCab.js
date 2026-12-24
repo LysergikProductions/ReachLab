@@ -753,7 +753,8 @@ export class PickerCab {
     const u=s.operatorInput
     // Signed solver travel is forks first. Reverse it only in the
     // palm's coordinates. The 5500 has no tilt or sideshift functions.
-    this.control.update({operatorInput:{
+    this.control.update({travelFine:s.travelFine,liftFine:s.liftFine,operatorInput:{
+      fine:u?.fine,
       joystick:-(u?.joystick??s.handle??u?.drive??0),
       lift:u?.lift??(s.liftFlow||0)/.42,
       extend:u?.extend||0

@@ -11,8 +11,12 @@ export const validCoast = (value) => Object.hasOwn(coastForces, value)
 // Steering and height can limit that request without rescaling the lever.
 export function travelDemand(s, drive, fine) {
   const range = s.dock ? s.spec.travelMax : s.limit
-  const speed = Math.abs(drive) * (fine ? Math.min(fineSpeed, range) : range)
-  return Math.sign(drive) * Math.min(speed, s.limit)
+  const normal = Math.min(Math.abs(drive) * range, s.limit)
+  if (!fine) return Math.sign(drive) * normal
+  // Interpolate the capped requests so a 4250 already at its steering
+  // limit does not multiply a partial input by the reduced speed cap.
+  const slow = Math.min(Math.abs(drive) * Math.min(fineSpeed, range), s.limit)
+  return Math.sign(drive) * (fine === true || fine === 1 ? slow : normal + (slow-normal)*fine)
 }
 
 // The old Medium feel is the reference for 7500 Short. Medium is fitted

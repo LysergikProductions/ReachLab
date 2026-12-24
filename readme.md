@@ -1,10 +1,24 @@
-# ReachLab 3.0.2
+# ReachLab 3.0.3
 
 Pick a mixed order from a warehouse rack with the ReachWorks 5500. Unload trailers with the 4250 Dockstocker or put freight away with the 7500 single reach. All three trucks share one warehouse, and the physics, instruments, audio and 3D models run offline.
 
 [Play ReachLab](https://lysergikproductions.com/reachlab/) · [Play on mobile](https://lysergikproductions.com/reachlab/#touch) · [English](https://lysergikproductions.com/) · [Français](https://lysergikproductions.com/fr/) · [Standalone simulator](ReachLab.html)
 
 [![A 7500 working the pushback lane over the open trailer at Dock 09](screenshots/dock-09.jpg)](https://lysergikproductions.com/reachlab/)
+
+## New in 3.0.3
+
+**Illustrated references.** Open **Help → Controls** to explore the [7500 Reach](https://lysergikproductions.com/reachlab/guides/7500.html), [4250 Dockstocker](https://lysergikproductions.com/reachlab/guides/4250.html) and [5500 Order Picker](https://lysergikproductions.com/reachlab/guides/5500.html). The [offline guides](guides/) include the diagrams, controls and calculations. Each guide links to original documents and photographs.
+
+**Quick start.** Choose Reach, Dockstocker or Order Picker. Each button goes straight to that truck’s settings. Automatic head turns start on and dock snow starts off. Choose empty forks, a bare pallet or any gross load up to the truck’s nominal capacity. The 5500 starts with a bare pallet for Order run.
+
+**Cab controls.** Each truck defaults to a 90° vertical field of view. Fine mode halves the visible travel of the joystick and lift thumb lever on all three models. Switching ranges with either control held eases both the lever and its command into the new range.
+
+**Reach traction.** A full opposite lever command now keeps the 7500 rolling through a straight reversal on dry concrete. Snow, wet tread and abrupt steering can still break grip. The motor controller lets the drive spin briefly, cuts current progressively, then eases torque back as grip returns. **Shift + V** shows the motor estimate separately from battery current. See the [test notes](verification/release-3.0.3.md) for the evidence and assumptions.
+
+**Steering and visibility.** The Reach and Order Picker take one second to reach full steering speed into a turn. On the Reach, steering back towards centre takes just 450 ms to reach full rate. The maximum rate falls smoothly with ground speed. Both trucks slow the steering near straight ahead. Distant pallet labels fade from view. The [interactive traction report](https://lysergikproductions.com/reachlab/traction/) compares acceleration and full-speed plugging. An [offline copy](verification/traction-3.0.3.html) is included in the source.
+
+**Support.** The desktop header has a heart shortcut to the support panel. Both layouts keep the same option in Help.
 
 ## New in 3.0.2
 
@@ -53,7 +67,7 @@ On all three trucks, ease off the lever to coast down to the new speed. You can 
 
 **Press K** or tap **Wire** on the 5500 in Order run. The truck starts over the wire in aisle A. Watch the [five lights on the console](screenshots/tech-wire.jpg). When they stay on, manual steering is inhibited. Use W and S to travel and Space to brake. Press K again for manual steering. Each [wide aisle](screenshots/aisle-a.jpg) has one track beside each rack.
 
-The 5500 cab starts 90 mm to the right with an 85° field of view. Default turn speeds are 0.3 km/h towards the tractor and 1.5 km/h towards the forks. The 7500 and 4250 keep their existing defaults. Each truck saves its own view and turn settings.
+All three cabs default to a 90° vertical field of view. Reset in the FOV panel returns the active cab to 90°. The 5500 cab starts 90 mm to the right. Default turn speeds are 0.3 km/h towards the tractor and 1.5 km/h towards the forks. The 7500 and 4250 retain their own turn speeds. Each truck saves its own view and turn settings.
 
 **Open the gates with Q** at rest alongside a rack. The [cab turns towards the nearer shelf](screenshots/first-case.jpg). At each stop, press E twice or tap two cartons. The picker takes [one carton at a time](screenshots/load.jpg) and [stacks it](screenshots/mixed-stack.jpg) using only the space and support already available. A hard jolt can spill cartons. If the count drops, the pick list directs you to a replacement.
 
@@ -61,7 +75,7 @@ The 5500 cab starts 90 mm to the right with an 85° field of view. Default turn 
 | --- | --- | --- | --- |
 | [![4250 stress diagram](screenshots/tech-stress.jpg)](screenshots/tech-stress.jpg) | [![Speed and slip traces](screenshots/tech-wheels.jpg)](screenshots/tech-wheels.jpg) | [![7500 with a liquid load](screenshots/tech-mass.jpg)](screenshots/tech-mass.jpg) | [![Voltage during a lift](screenshots/tech-battery.jpg)](screenshots/tech-battery.jpg) |
 
-[2.9.8 checks](verification/release-2.9.8.md) · [Homepage source](https://github.com/LysergikProductions/ReachLab/tree/gh-pages) · [5500 reference drawings and photographs](ReachLab-2.9.1-Reference.html) · [Feature guide](features.md) · [Technical reference](REFERENCE.md)
+[2.9.8 checks](verification/release-2.9.8.md) · [Homepage source](https://github.com/LysergikProductions/ReachLab/tree/gh-pages) · [5500 reference drawings and photographs](https://lysergikproductions.com/reachlab/guides/5500.html) · [Feature guide](features.md) · [Technical reference](REFERENCE.md)
 
 ## Travel calibration in 2.9.7
 
@@ -100,13 +114,13 @@ The layout is selected when the page opens. Desktop windows and touchscreen lapt
 
 ## Your first order
 
-The 5500 starts beside the first bay in aisle A with a 29 kg empty pallet. Press **K** to follow the guide wire. Hold **Up Arrow** until the prompt changes to **Q · Raise gates**. Stop, open the gates with **Q** and press **E** twice to collect the two 14 kg Cobalt cartons. The scale now reads 57 kg. Close the gates with **Q**.
+Choose **Order Picker**, leave **Order run** selected and press **Start run**. The 5500 starts beside the first bay in aisle A with a 29 kg empty pallet. Press **K** to follow the guide wire. Hold **Up Arrow** until the prompt changes to **Q · Raise gates**. Stop, open the gates with **Q** and press **E** twice to collect the two 14 kg Cobalt cartons. The scale now reads 57 kg. Close the gates with **Q**.
 
 Follow the prompt through the remaining five stops. **S** moves forks first to the next bay. **W** leads with the power unit. Use **Shift** for finer adjustments. Press **End** to see the stack or **2** for Orbit. The [completed 12-carton order](screenshots/order-complete.jpg) weighs 185 kg including its pallet. Lower it onto the floor. Keep **L** pressed while withdrawing with **W**.
 
 The 5500 turns the cab view with travel by default unless you have already saved a preference. To see the tips, choose **O → Open floor → Start empty**, start the run and hold **S**. A pallet can hide the steel. **End** looks farther down at the pallet. Adjust automatic turning in **Cab → FOV**.
 
-Press **Z** to face the controls. Press **6** for the model inspection and choose **Mast**, **Platform**, **Clamp**, **Handle** or another live close-up. **R** shows an elastic bending estimate for each blade. The [illustrated reference](ReachLab-2.9.1-Reference.html) has sliders for platform height and case count, plus the source documents and photographs. The same guide opens from **Controls** in the standalone build. External links require an internet connection.
+Press **Z** to face the controls. Press **6** for the model inspection and choose **Mast**, **Platform**, **Clamp**, **Handle** or another live close-up. **R** shows an elastic bending estimate for each blade. The [illustrated reference](https://lysergikproductions.com/reachlab/guides/5500.html) has sliders for platform height and case count, plus the source documents and photographs. The same guide opens from **Controls** in the standalone build. External links require an internet connection.
 
 | W · Truck first | S · Forks first |
 | --- | --- |
@@ -183,7 +197,7 @@ All five trailers, the stock, truck positions and batteries stay in the same run
 
 1. Save [ReachLab.html](ReachLab.html) to your computer. The versioned standalone file works the same way.
 2. Open the saved HTML in Chrome or Edge with WebGL 2 enabled. The models, warehouse, audio and fonts are included.
-3. The **5500 order picker** starts in Order run. Press **O** for Setup to choose a different truck, load or scene. Select **Start run**.
+3. Choose a truck, set your starting load and select **Start run**. Press **O** for Setup to change the scene or access more settings.
 
 | Action | Controls |
 | --- | --- |
@@ -240,7 +254,7 @@ The build produces **ReachLab.html** and separate 60, 120 and 240 TPS launchers.
 
 ## Optional support
 
-Open **Help** from the menu or press **H**, then choose **Support development** to view or copy the PayPal link. The simulator only opens PayPal when you choose **Continue to PayPal**. You choose the amount there. All features stay free for everyone.
+Click the heart in the desktop header or choose **Help → Support development** on either layout to view or copy the PayPal link. The simulator only opens PayPal when you choose **Continue to PayPal**. You choose the amount there. All features stay free for everyone.
 
 ## Scope and licence
 

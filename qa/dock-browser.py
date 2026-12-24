@@ -5,6 +5,7 @@ Optional QA_DIR saves local inspection images for visual review.
 from pathlib import Path
 import os
 from playwright.sync_api import sync_playwright
+from launch import start_run
 
 def audit(engine, low):
     browser=engine.chromium.launch(headless=True, executable_path=os.getenv("CHROMIUM"),
@@ -15,7 +16,7 @@ def audit(engine, low):
     page.on("pageerror",lambda error:errors.append(str(error)))
     page.on("console",lambda msg:errors.append(msg.text[:500]) if msg.type=="error" else None)
     page.goto(Path("ReachLab.html").resolve().as_uri()+("#low" if low else ""))
-    page.wait_for_function("document.body.dataset.ready||!document.querySelector('#error').hidden")
+    start_run(page)
     key=page.keyboard.press
     click=lambda q:page.locator(q).evaluate("el=>el.click()")
     def field(name,x):

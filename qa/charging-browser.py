@@ -10,6 +10,7 @@ import os
 import re
 
 from playwright.sync_api import sync_playwright
+from launch import start_run
 
 
 with sync_playwright() as pw:
@@ -32,7 +33,7 @@ with sync_playwright() as pw:
     """)
     url = Path(os.getenv('SIM_HTML', 'ReachLab.html')).resolve().as_uri()
     page.goto(url + ('#low' if os.getenv('LOW') else ''))
-    page.wait_for_function("document.body.dataset.ready || !document.querySelector('#error').hidden", polling=100)
+    start_run(page)
     key = page.keyboard.press
     locate = page.locator
     pictures = os.getenv('QA_DIR')

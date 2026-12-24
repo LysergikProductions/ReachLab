@@ -6,6 +6,8 @@ import { stoppedSpeed } from '../src/coast.js'
 import { TPS, setPhysicsRate } from '../src/spec.js'
 
 const powered = s => s.wheels.filter(w => w.powered)
+// Unladen, low lift and fully retracted for this whole matrix.
+const fullPlugN = (s, sign) => s.cfg.truck === '7500' ? (sign > 0 ? 7200 : 7900) : 10300
 const initial = 6 / 3.6, target = 1 // m/s
 
 function checkPlugging(start, sign) {
@@ -19,7 +21,7 @@ function checkPlugging(start, sign) {
     const s = branch(start)
     const opposite = {drive:-sign * fraction}
     s.step(opposite)
-    const limitN = coastN + fraction * (10300 - coastN)
+    const limitN = coastN + fraction * (fullPlugN(start, sign) - coastN)
     for (const w of powered(s)) {
       assert.equal(w.brakeMode, 'plug')
       assert.ok(sign * w.driveForce < 0)
@@ -105,6 +107,12 @@ for (const truck of ['7500','4250','5500']) {
     const s = new Sim({truck, coast:'medium', mass:0, spawn:'open'})
     const sign = s.picker ? -1 : 1
     for (let i=0; i<TPS; ++i) s.step({drive:sign})
+    // Fine ramps from the present command. Once its setpoint drops
+    // below actual speed the usual neutral coast force must take over.
+    s.step({drive:sign, fine:true})
+    assert.ok(s.travelFine>0 && s.travelFine<.1)
+    for (let i=1; i<.36*TPS; ++i) s.step({drive:sign,fine:true})
+    assert.equal(s.travelFine,1)
     const n = branch(s)
     n.step()
     const force = sim => powered(sim).reduce((a,w) => a + w.maxP * TPS, 0)
@@ -113,10 +121,11 @@ for (const truck of ['7500','4250','5500']) {
     assert.ok(powered(s).every(w => w.brakeMode==='coast'))
     assert.ok(Math.abs(s.speed - n.speed) < .00001)
     for (const [drive,fine] of [[1,true],[.8,false],[.1,false],[1,false]]) {
+      const full = fullPlugN(s, sign)
       s.step({drive:-sign * drive,fine})
       assert.ok(powered(s).every(w => w.brakeMode==='plug'))
-      const amount = fine ? .55/s.limit : drive
-      assert.ok(Math.abs(force(s) - (base + amount * (10300 - base))) < 1e-6)
+      const amount = drive * (1 + s.travelFine * (.55/s.limit - 1))
+      assert.ok(Math.abs(force(s) - (base + amount * (full - base))) < 1e-6)
     }
     s.step({drive:sign * .1})
     assert.ok(powered(s).every(w => w.brakeMode==='coast'))

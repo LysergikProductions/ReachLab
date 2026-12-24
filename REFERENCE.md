@@ -1,6 +1,14 @@
-# ReachLab 3.0.2 technical reference
+# ReachLab 3.0.3 technical reference
 
-Open **ReachLab.html** in a WebGL 2 browser with JavaScript enabled. The first run starts on the 5500 in aisle A. The [feature guide](features.md) covers all three models and the loading dock. The older 4250 and 7500 static export notes below apply to those vehicles only.
+Open **ReachLab.html** in a WebGL 2 browser with JavaScript enabled. The [launch screen](src/launch.js) opens before the 3D renderer. Its previews are embedded WebPs rendered from the simulator by `python qa/launch-art.py`. Choosing a truck opens its load and environment controls. The 5500 with a 29 kg pallet starts in aisle A. The [feature guide](features.md) covers all three models and the loading dock. The older 4250 and 7500 static export notes below apply to those vehicles only.
+
+## Illustrated truck guides
+
+**Help → Controls** opens the [7500](guides/7500.html), [4250](guides/4250.html) and [5500](guides/5500.html) references in separate tabs. The launcher includes all three pages in its HTML. No network or 3D rendering is needed to use the diagrams.
+
+The [guide generator](tools/truck-guides.mjs) uses [the model specifications](src/spec.js), the lift-rate functions and the first 240 mm of [mast take-up](src/mast.js) after changeover. Edit the [template and diagrams](src/reference/) or the standalone 5500 page and run `npm run build`. The door margin assumes a level chassis, vertical mast and no load. Subtracting the highest of the guard, backrest and rails from the door height gives the signed margin. The diagrams exclude floor transitions, pitch, electrical limits and impacts.
+
+The 7500 plan view uses the rocker midpoint in ReachLab. The 4250 diagram assumes both rear tires are supporting their usual share of the truck, with the turn cap settled and the forks low. The diagram gives motor speed requests. Measured wheel speeds also depend on grip, inertia and motor torque. See the [model comparisons](verification/release-3.0.3.md#illustrated-references) for configuration differences.
 
 ## Sectional doors and trailers
 
@@ -50,7 +58,7 @@ python qa/desktop-parity.py /path/to/ReachLab-2.9.2.html /path/to/ReachLab-2.9.3
 
 ## 5500 engineering notes
 
-The [reference guide](ReachLab-2.9.1-Reference.html) cross-references Raymond product information, dimensional and mast tables, operator views, maintenance information and photographs. Its drawings, speed curve and pallet balance diagrams run offline. The photographs and original publications remain linked at their sources. See also the [mast and chassis notes](PICKER-CHASSIS.md) and [cab notes](verification/5500-cab.md).
+The [reference guide](guides/5500.html) cross-references Raymond product information, dimensional and mast tables, operator views, maintenance information and photographs. Its drawings, speed curve and pallet balance diagrams run offline. The photographs and original publications remain linked at their sources. See also the [mast and chassis notes](PICKER-CHASSIS.md) and [cab notes](verification/5500-cab.md).
 
 | Portion | Implementation |
 | --- | --- |
@@ -62,7 +70,7 @@ The [reference guide](ReachLab-2.9.1-Reference.html) cross-references Raymond pr
 | Moving cab | The end boots turn with the gates. Pivot supports, deck edge strips and the light brackets under the guard rise with the platform. |
 | Grip | The [5500 handle](src/pickerHandle.js) uses a curved moulding and a side bearing inside the console. It retains the shared roller, horn and finger controls. E and Q operate case pickup and gates. |
 | Travel view | The 5500 uses the rising operator eye for both directions. With a 1.704 m eye height, 148 mm setback and 1,067 mm blade, the target pitch frames the tips up to 78.5% down the view. On short windows it reserves extra space above the speed panel. The platform supplies the local frame, so mast height cancels out. Actual fork flex, perspective and cargo occlusion still apply. |
-| Automatic turn | The 5500 starts at 85° with a 90 mm rightward offset. Trigger speeds default to 0.3 km/h truck first and 1.5 km/h forks first. A 50 ms dwell and 0.8 s cooldown limit chatter. Each threshold is capped at 80% of the available speed under the 5500 height governor or precision control. Saved preferences override the per-model starting state. |
+| Automatic turn | The 5500 starts at 90° with a 90 mm rightward offset. Trigger speeds default to 0.3 km/h truck first and 1.5 km/h forks first. A 50 ms dwell and 0.8 s cooldown limit chatter. Each threshold is capped at 80% of the available speed under the 5500 height governor or precision control. Saved preferences override the per-model starting state. |
 | Drive and contact | One central steering drive and two tandem load-roller groups. The leading roller axis sits 1.524 m forward of the drive. The effective support axis lies between the rollers at 1.435 m. The rear vertices coincide, giving three support points. The unused fourth channel preserves the earlier logging layout. |
 | Height governor | The selected service-manual option reduces the travel request from 10.4 km/h at 1.524 m to 1.609 km/h at 6.096 m. The truck can coast or slide faster than the requested speed. Wire acquisition and end magnets can request a lower speed. |
 | Source stock and cases | Four cartons on each of six extra rack pallets. Two are required per stop. Source and destination mass, centres and principal moments are recomputed after each pick. Transfers are instantaneous. Sliding and ejection use individual cartons. The pallet uses a conservative outer envelope in the main collision solver. |
@@ -278,7 +286,7 @@ Use **Cab → FOV** or **Setup** to change **Hide preview at**. The 3.0 km/h def
 
 ## Automatic cab view
 
-[Cab profiles](src/cabProfiles.js) store FOV, automatic turn, forward and reverse trigger speeds and cooldown by truck. The 7500 and 4250 start at 77° and 1.5/3.0 km/h forward/reverse. Their previous shared settings carry over. On the 5500 the previous on/off and cooldown choices carry over, with new lens and speed defaults. Home and a return to tractor travel restore the offset. Z centres the closer console view. The forks-first view still frames the bare tips.
+[Cab profiles](src/cabProfiles.js) store FOV, automatic turn, forward and reverse trigger speeds and cooldown by truck. All three cabs default to a 90° vertical field of view. Explicitly saved angles are retained until Reset. The 7500 and 4250 start at 1.5/3.0 km/h forward/reverse. Their previous shared settings carry over. On the 5500 the previous on/off and cooldown choices carry over, with new lens and speed defaults. Home and a return to tractor travel restore the offset. Z centres the closer console view. The forks-first view still frames the bare tips.
 
 **Follow pallet edge or fork tips** starts as both fork undersides clear the normal eye line. Follow blends in over 255 mm. The operator gradually leans back as the forks rise, up to a nominal 68 mm at full lift. The view leaves space below the working edge for the display. Narrow fields of view give priority to the tips or edge.
 
@@ -290,9 +298,23 @@ On the 7500, 4250 and 5500, easing off sets a lower travel target immediately. T
 
 A lower same-direction request uses the selected coast limit until the truck catches the target. [The wheel solver](src/wheels.js) retains that target throughout the coast. Torque falls as the wheel approaches it, then the motor can supply just enough power to hold speed. A complete release still targets zero. Only full releases start the distance meter. The HUD and drive-state field also show partial coasts.
 
-For a normalised opposite request of magnitude *a*, the estimated total retarding force limit is **C + a × (10,300 N − C)**. C is the current coast force limit, bounded at 10,300 N for the low-speed handoff. The calculation uses the commanded input after the mouse response curve or USB calibration. Shift and touch Fine scale it by the ratio of fine travel speed (up to 0.55 m/s) to the current speed cap. A full opposite command without Fine retains the previous maximum. The linear response is a simulation assumption. The [measurements](verification/release-2.9.9.md) show how stopping time varies with traction, direction and load.
+For a normalised opposite request of magnitude *a*, the estimated total retarding force limit is **C + a × (F − C)**. F is the model’s full plug limit. C is the current coast force limit bounded by F for the low-speed handoff. The calculation uses the commanded input after the mouse response curve or USB calibration. Shift and touch Fine scale it by the ratio of fine travel speed (up to 0.55 m/s) to the current speed cap. The 4250 and 5500 retain F = 10,300 N. The 7500 uses the current map below. The linear response is a simulation assumption. The [historical measurements](verification/release-2.9.9.md) show how stopping time varies with traction, direction and load.
 
 The 4250 divides effort between its drives after projecting travel into each wheel’s rolling direction. The 4250 and 5500 use 4,300, 3,000 and 1,850 N for Short, Medium and Long. Their brief 7,400 N Short return phase continues to decay even with the lever held partway. Automatic speed limits retain braking authority above the cap, with a 0.025 m/s allowance for small path-speed differences on turns during partial roll-off. Deadman, power loss, tip and wire-loss stops take priority.
+
+## 7500 traction control
+
+The [controller](src/reachTraction.js) has two separate jobs. First it limits the torque requested for the initial weight transfer. Then it checks whether the drive is spinning. The contact solver continues to use the surface, moisture, tyre load and combined friction limit to determine the motion. The new detector never reads those values, the true contact slip or the truck’s true velocity.
+
+**Initial command.** Let L be indicated payload divided by 2,041 kg, clamped to 0–1. The scale is a proxy for a hydraulic load signal. For retracted forks below 0.60 m, F is 7,200 − 1,200 L newtons while braking forks-first travel and 7,900 − 700 L in the other direction. Traction on take-up uses 7,400 N minus 275 L for a power-unit-first command. The factors are simulator calibration. Fork height and extension reduce that envelope. The optional travel-limit override bypasses height and extension derating during propulsion and retains the payload adjustment. Lever plugging, coast, automatic plugging and spring lock remain separate.
+
+**Sensors.** Each physics step uses the previous completed drive and load-roller encoder readings, drive steer angle, a rounded torque-current channel, indicated load and nominal truck dimensions. At radius r and encoder speed n in rpm, tread speed v = πrn/30. The difference of the front roller speeds divided by track width estimates yaw rate. Their mean gives forward speed. The controller projects these onto the rear drive’s rolling direction with the wheelbase and its lateral offset. This accounts for normal wheel speed differences in turns. The estimate can drift during lateral sliding or when a load roller lifts.
+
+**Load estimate.** The motor command supplies a signed torque-producing current estimate rounded to 1 A. At 30 N per amp, force less the equivalent rotating mass times tread acceleration estimates the resisting force. This includes rolling losses. The controller filters both this estimate and excess wheel acceleration with a 35 ms time constant. Excess acceleration compares the drive encoder with motor force divided by estimated moving mass. The detector remains defined through zero rpm.
+
+**Recovery.** Powered overspeed must exceed 0.12 m/s relative to the projected reference, with over 1.5 m/s² excess acceleration, a rotating shaft and measurable opposing load. A brief event can clear by itself. After 0.18 s of persistent spin the allowed motor effort falls towards half the estimated resistance with a 0.30 s time constant. The controller waits 80 ms below 0.045 m/s speed error before increasing torque. The recovery ramp allows a small rolling difference and responds to renewed overspeed, increasing by at most 3,200 N/s. No code snaps the wheel back to ground speed.
+
+**Instrumentation.** [Motor est.](src/tractionMeter.js) approximates AC current magnitude with perpendicular field and torque-producing components. The assumed running field is 78 A. Pack current is the simulated DC draw after motor, auxiliary, hydraulic and regeneration terms. The live CSV appends `traction_state`, `traction_limit_pct`, `motor_est_A`, `motor_load_est_N`, `encoder_error_mps`, `excess_accel_mps2` and signed `motor_iq_est_A`. The 4250 and 5500 leave these fields empty. The [evidence and reproduction notes](verification/release-3.0.3.md) explain the calibration and its limits.
 
 ## 7500 coast settings
 
@@ -376,15 +398,35 @@ The tests measure consistency within this simulator. Sampled clearance checks ca
 
 ## Keyboard steering response
 
-**A/D unwinds the steering 30% faster at full rate.** Turn right with D and then hold A to steer back toward centre. Keep holding A to turn left at the normal rate. The same rule applies on either side, in forward or reverse. Both rates decrease as drive-wheel rpm increases. The steering limit stays at ±1.52 rad (±87.1°). In Hold mode, changes in rpm leave the steering angle alone when neither key is pressed. The same model-specific gearing applies to manual steering, F centring, Y auto-centring and scripted turns.
+**A/D can unwind the steering up to 30% faster.** Turn right with D and hold A to steer back toward centre. Keep holding A to turn left. The 7500 and 5500 ease through straight ahead before accelerating into the next turn. The same rule applies on either side, in forward or reverse. The steering limit stays at ±1.52 rad (±87.1°). In Hold mode the steering angle stays put when you release both keys. The steering disc, mouse, USB controller and centring functions keep their own responses.
 
-Press **V** for Wheel speeds. The teal curve shows the normal rate for turning further. The amber curve shows the rate toward centre. The two dots track average drive-wheel speed. The highlighted row identifies the active direction. The percentage compares the normal turning rate with its stationary value. Shift multiplies both rates by 0.35.
+Press **V** for Wheel speeds. The teal curve shows the maximum rate for turning further. The amber curve shows the maximum rate toward centre. The two dots follow the speed measurement for the selected truck. The highlighted row identifies the active direction. The percentage compares the normal turning rate with its stationary value. Shift multiplies both rates by 0.35.
 
-### Response curve
+### 7500 Reach response to ground speed
 
-Let r be the simple moving average of absolute drive rpm. Every physics step adds one sample and removes the oldest. At 60, 120 or 240 TPS the window contains 60, 120 or 240 samples respectively. It always spans one simulated second. A fresh start or recovery fills the history with zeroes. For the 7500, the source is the left rear drive wheel. For the twin-drive 4250, each sample is the mean of the two front drive speeds in absolute rpm. Opposite directions therefore contribute equally. A locked wheel adds zeroes even if the truck slides.
+The Reach uses the **Ground** reading from the last physics step. This is horizontal speed at the centre of the steering axle, including sideways motion. The limit is the same in either travel direction. Spinning or locking the drive tire has no direct effect on it.
 
-With A or D held for at least 550 ms, these rates are in radians per second.
+For speed v in km/h, the following ceilings apply in radians per second once the ramp finishes and before the wheel slows near straight ahead.
+
+```
+Turn further     R(v) = 1.6 × [0.40 + 0.60 / (1 + (v / 9)²)]
+Toward centre    1.3 × R(v)
+```
+
+| Ground | Turn further | Toward centre |
+| ---: | ---: | ---: |
+| 0 km/h | 91.7°/s | 119.2°/s |
+| 6 km/h | 74.7°/s | 97.2°/s |
+| 9 km/h | 64.2°/s | 83.4°/s |
+| 12.9 km/h | 54.7°/s | 71.1°/s |
+
+The 9 km/h scale and 40% asymptote are simulator tuning choices. At the same steady speed with the wheels rolling straight, the Reach retains more steering speed than the Dockstocker.
+
+### 4250 Dockstocker and 5500 Order Picker response to drive speed
+
+Let r be the simple moving average of absolute drive rpm. Every physics step adds one sample and removes the oldest. At 60, 120 or 240 TPS the window contains 60, 120 or 240 samples respectively. It always spans one simulated second. A fresh start or recovery fills the history with zeroes. The 5500 uses its single drive wheel. For the twin-drive 4250, each sample is the mean of the two front drive speeds in absolute rpm. Opposite directions therefore contribute equally. A locked wheel adds zeroes even if the truck slides.
+
+These maximum rates apply after the ramp and away from the centre slowdown, in radians per second.
 
 ```
 Turn further     R(r) = 1.6 × [0.25 + 0.75 / (1 + (r / 100)²)]
@@ -402,17 +444,17 @@ The scale of 100 rpm and the 25% asymptote are simulator tuning choices. Both cu
 
 ### Short taps and centre crossings
 
-The normal rate starts at 12% and follows the original 550 ms smoothstep ramp. The first 100 ms are identical in either direction. At rest a 50 ms tap moves the gauge by about 0.58° and a 100 ms tap by about 1.34°. An equal tap in the opposite direction can undo either correction in Hold mode.
+**7500 Reach and 5500 Order Picker.** A/D and the mobile steering arrows use 8% of the normal speed for the first 100 ms. A 50 ms tap at rest moves the steering angle by 0.37° and a 100 ms tap by 0.73°. After 100 ms, a smoothstep raises the requested speed to the normal ceiling at 1.00 s when turning further. When steering back towards centre, the 7500 reaches its 130% ceiling at 450 ms and the 5500 at 1.00 s, provided the angle is still outside the slowdown zone. Shift scales both by 0.35. Releasing the button or changing direction starts a fresh ramp.
 
-From 100 to 550 ms, a second smoothstep adds up to 30% of the normal full rate while the key moves the steering toward zero. The sign of the steering angle determines which direction counts as unwinding. The 5500 and 7500 discs can continue past the steering stop. All three trucks use the same accelerated return curve.
+While returning, the ceiling over the last 14° falls linearly from 130% at 14° to 8% at 0°. The slower of this ceiling and the hold curve governs the axle angle. Integrating the angle-dependent ceiling gives a gradual approach to centre with enough speed to cross it. Any time left in that same physics tick starts a fresh ramp into the new turn. Angles come from the steering axle, so spinning the handwheel at lock never delays the return.
 
-If the steering crosses centre during a physics step, the solver finds when the crossing occurs. The remaining part of that step uses the ordinary rate with the same key duration. Releasing the key or reversing direction starts a fresh ramp.
+**4250 Dockstocker.** The original ramp starts at 12% and reaches full rate in 550 ms. A second smoothstep adds up to 30% between 100 and 550 ms when moving toward centre. At rest a 50 ms tap moves the steering angle by 0.58° and a 100 ms tap by 1.34°. If the steering crosses centre during a physics step, the remaining time uses the ordinary rate with the same key duration.
 
 The keyboard input queue in src/steeringKeys.js integrates the ramp over the active portion of each step. The wheel solver records its result after each step for use in the next command. The history and curve are implemented in src/steeringRate.js. The stability forecast advances a separate copy of the history. Run `node --test test/steeringKeys.test.js test/steeringRate.test.js test/unwind.test.js` for targeted checks.
 
 ## Explore the 7500
 
-- Press **1** for Cab, **2** for Orbit, **3** for Overhead, **4** for Forks on the 7500 and 4250 and **5** for Blades. The 7500 and 4250 use the original resting eye position and a 77° field of view. Steering starts with auto-centring off. Press **Y** to change it or **F** to centre.
+- Press **1** for Cab, **2** for Orbit, **3** for Overhead, **4** for Forks on the 7500 and 4250 and **5** for Blades. The 7500 and 4250 use the original resting eye position and a 90° field of view. Steering starts with auto-centring off. Press **Y** to change it or **F** to centre.
 - Press **6** with the 7500 active to see the underside. Press it again to cycle through the baseleg, joystick, body, complete truck, console, footwell and display. The first three views offer **Isolate**. Use **Esc** to return to the warehouse in Orbit.
 - Drag to turn the inspection camera, right-drag to pan, scroll to zoom and double-click to reset the angle and framing. Press **U** for a clear view.
 - The warehouse and load are hidden during inspection. The simulation keeps running until you press **P** to pause. Use **A** and **D** with the simulation running to watch the drive unit, centre rocker, steering links and caster turn together.
@@ -443,6 +485,8 @@ The browser check and both static exports also use Python Playwright and Chromiu
 ```sh
 python -m pip install playwright
 python -m playwright install chromium
+python qa/quick-start.py
+python qa/support-browser.py
 python qa/spinner-browser.py
 python qa/display-browser.py
 python qa/dock-display-browser.py

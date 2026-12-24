@@ -1,4 +1,5 @@
 import { manifest, mixedManifest, mixedVan, receipt, chepVan, empty7, empty9, aboard } from './shipment.js'
+import { reachMotorAmps, reachPhaseAmps } from './tractionMeter.js'
 import { mastExtension } from './mast.js'
 import { driveIndex } from './wheels.js'
 import { G, DEG, DT, payloadKg } from './spec.js'
@@ -365,6 +366,8 @@ const engineeringColumns = ['physics_tps','usb_input','mast_right_mm','mast_aft_
   ...['left','right'].flatMap(side=>['damage_pct','fatigue_pct','crack_depth_pct','damage_at_mm','broken',
     'crack_depth_mm','K_MPa_sqrt_m','Kc_MPa_sqrt_m','crack_face','crack_cause','break_mode','crack_at_break_mm']
     .map(field=>side+'_fork_'+field))]
+const tractionColumns = ['traction_state','traction_limit_pct','motor_est_A','motor_load_est_N',
+  'encoder_error_mps','excess_accel_mps2','motor_iq_est_A']
 export function runSample(s, u, preview, win) {
   const row = sample(s, u, preview, win)
   row.push(s.spec.name, +s.cfg.snow)
@@ -415,6 +418,11 @@ export function runSample(s, u, preview, win) {
       f?.crack ? f.face : '',f?.cause||'',f?.mode||'',f?.criticalDepthMM||0)
   }
   if(s.picker)row.push(s.h+.114,s.gateFraction,+s.tethered,+s.palletGripped,s.load?.cases?.length??(s.cfg.spawn==='order'?s.stock.find(b=>b.p.uid==='order-5500')?.p.cases.length??0:0),s.gripN,s.dragN,s.entryN,s.releaseTravel)
+  if (!s.picker && !s.dock) {
+    const w = s.wheels[driveIndex(s)]
+    row.push(w.tractionState ?? 'normal', 100 * (w.tractionScale ?? 1),
+      reachPhaseAmps(w), w.roadForce, w.encoderError, w.excessAccel, reachMotorAmps(w.driveForce))
+  } else for (const _ of tractionColumns) row.push(undefined)
   return row
 }
 export function csv(data) {
@@ -426,7 +434,7 @@ export function csv(data) {
     : columns
   return (
     [
-      (live ? labels.concat(surfaceColumns, shippingColumns,engineeringColumns,picker?['platform_m','gate_fraction','tethered','stringer_gripped','order_cases','runner_capacity_N','runner_pull_N','runner_entry_limit_N','pedal_fraction']:[]) : labels).join(','),
+      (live ? labels.concat(surfaceColumns, shippingColumns,engineeringColumns,picker?['platform_m','gate_fraction','tethered','stringer_gripped','order_cases','runner_capacity_N','runner_pull_N','runner_entry_limit_N','pedal_fraction']:[],tractionColumns) : labels).join(','),
       ...data.map((row) => row.map((v) => (typeof v === 'number' ? +v.toFixed(6) : (v ?? ''))).join(',')),
     ].join('\r\n') + '\r\n'
   )
@@ -435,7 +443,7 @@ export function save(data, cfg) {
   const a = document.createElement('a')
   a.href = URL.createObjectURL(new Blob([csv(data)], { type: 'text/csv;charset=utf-8;' }))
   a.download =
-    'ReachLab-3.0.2-' + Math.round(1/DT) + 'TPS-' +
+    'ReachLab-3.0.3-' + Math.round(1/DT) + 'TPS-' +
     cfg.spawn +
     '-' +
     (cfg.spawn==='trailer' ? manifest(cfg).total : cfg.mass) +

@@ -10,6 +10,7 @@ from hashlib import sha256
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
+from launch import start_run
 
 ROOT = Path(__file__).resolve().parents[1]
 PROFILES = [
@@ -57,8 +58,7 @@ def run(browser, build, profile, label):
     page.on('pageerror', lambda e: errors.append(e.stack))
     page.add_init_script(CLOCK)
     page.goto(build.resolve().as_uri() + ('#low' if low else ''))
-    page.wait_for_function("document.body.dataset.ready || !document.querySelector('#error').hidden",
-                           polling=100)
+    start_run(page, '5500')
 
     def tick(dt=.04):
         page.evaluate('dt => tick(dt)', dt)

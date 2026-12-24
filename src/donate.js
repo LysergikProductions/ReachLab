@@ -28,7 +28,7 @@ export function openPayPal(browser = window) {
   }
 }
 
-export function wireSupport() {
+export function wireSupport(beforeOpen = () => {}) {
   const dialog = document.getElementById('supportDialog')
   const show = document.getElementById('showSupportUrl')
   const destination = document.getElementById('supportUrl')
@@ -39,8 +39,8 @@ export function wireSupport() {
   destination.textContent = payPalUrl
   show.onchange = () => { destination.hidden = !show.checked }
 
-  const trigger = document.getElementById('supportDevelopment')
-  trigger.onclick = () => {
+  for (const trigger of document.querySelectorAll('#supportDevelopment, #headerSupport')) trigger.onclick = () => {
+    beforeOpen()
     ++action
     status.textContent = ''
     show.checked = false

@@ -1,3 +1,4 @@
+import { resetFine } from './fineControl.js'
 import { stepCases } from './caseMotion.js'
 import { manualGuidance } from './wireGuidance.js'
 import { updateGrippers } from './pickerClamp.js'
@@ -171,6 +172,7 @@ export class Fleet {
     }
     s.operatorInput={}
     s.handle=s.steerHold=0
+    resetFine(s)
     s.centring=false
     s.v.set(0,0,0)
     s.L.set(0,0,0)

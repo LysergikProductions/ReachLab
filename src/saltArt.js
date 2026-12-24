@@ -2,6 +2,7 @@
 // ends, with a separate thin exterior film and a numbered shipping label.
 // Cargo meshes stay direct children of the node for Depot's instance pool.
 import * as T from 'three'
+import { FreightLabel } from './freightLabel.js'
 import { mesh, rng, texture } from './art.js'
 import { blockX, blockZ, sole, bearerThickness } from './palletDims.js'
 import { palletSpec } from './shipment.js'
@@ -257,8 +258,9 @@ function buildStack() {
 const ticket = new T.PlaneGeometry(),
   tickets = new Map()
 let sheet, gross
-class ShippingTicket extends T.MeshStandardMaterial {
+class ShippingTicket extends FreightLabel {
   onBeforeCompile(s) {
+    super.onBeforeCompile(s)
     s.uniforms.saltTickets = { value: sheet }
     s.vertexShader =
       'varying vec2 vPaper;\n' +

@@ -48,7 +48,8 @@ test('left drive tyre compliance changes without changing grip or chassis mass',
   }
 })
 test('drive traction saturates, then the wheel almost locks before ground motion stops', () => {
-  const s = run(new Sim({ mu: 0.15 }), 1, { drive: 1 }),
+  // Catch the initial spin before the reach controller restores grip.
+  const s = run(new Sim({ mu: 0.15 }), .8, { drive: 1 }),
     w = s.wheels[drive]
   assert.ok(s.groundSpeed * 3.6 < 1.5 && w.tread * 3.6 > 11.5 && w.longSlip > 2.6)
   near(w.rpm, (w.tread * 60) / (0.343 * Math.PI))

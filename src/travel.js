@@ -1,3 +1,4 @@
+import { strokeScale } from './fineControl.js'
 import { clamp, DT, travelSign } from './spec.js'
 import { travelDemand } from './coast.js'
 import { $, toast } from './hud.js'
@@ -232,8 +233,8 @@ export class Travel extends Lever {
     }
     const c = this.command
     const h = c === 0 ? 0 : this.pos
-    const percent = 50 - 50 * h
-    const fine = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight')
+    const fine = s.travelFine ?? +(this.keys.has('ShiftLeft') || this.keys.has('ShiftRight'))
+    const percent = 50 - 50 * h * strokeScale(fine)
     $('stick').style.setProperty('--accent', c < 0 ? '#ffd084' : c > 0 ? '#71f6e1' : '#eef5fb')
     $('grip').style.top = percent + '%'
     $('stroke').style.top = Math.min(percent, 50) + '%'

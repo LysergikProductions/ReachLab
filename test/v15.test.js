@@ -68,12 +68,14 @@ test('The 5.375 s turn shows a left crossing before wheel lift while the live li
   const u = inputsAt(5.375),
     s = turn(1290)
   const preview = new Predictor().read(s, u)
-  // 2.4.0 moves the rail and carriage masses with the flexing mast.
+  // The tall, loaded launch breaks traction even with the height
+  // governor disabled. The 7500 current cut changes the approach to
+  // the turn. Check the forecast against actual events below.
   assert.ok(Math.abs(s.mastDX) + Math.abs(s.mastDZ) > 0)
-  assert.equal(Math.round(s.line.margin * 1000), 126)
-  assert.equal(Math.round(preview.line.margin * 1000), -647)
+  assert.equal(Math.round(s.line.margin * 1000), 132)
+  assert.equal(Math.round(preview.line.margin * 1000), -588)
   assert.deepEqual(preview.crossing, { t: 9 * DT, edge: 3 })
-  assert.equal(preview.lift, 54 * DT)
+  assert.equal(preview.lift, 51 * DT)
   const warning = assess(s, preview)
   assert.ok(warning.level === 'red' && warning.ahead)
   verify(s, u, preview)
@@ -99,7 +101,7 @@ test('Immediate lock can cross the rear edge and return inside the same half-sec
   s.cfg.deadman = 'immediate'
   const p = new Predictor().read(s, u)
   assert.ok(s.line.margin > 0 && p.line.margin > 0 && p.closest.margin < 0)
-  assert.deepEqual(p.crossing, { t: 44 * DT, edge: 2 })
+  assert.deepEqual(p.crossing, { t: 40 * DT, edge: 2 })
   assert.equal(assess(s, p).title, 'Rear edge')
   assert.equal(assess(s, p).level, 'red')
   verify(s, u, p)

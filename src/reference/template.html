@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en-CA">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{title}} · ReachLab 3.0.3 technical reference</title>
+<style>
+@font-face{font-family:Inter;src:url(data:font/woff2;base64,{{inter}}) format("woff2");font-weight:100 900}
+@font-face{font-family:Barlow;src:url(data:font/woff2;base64,{{barlow}}) format("woff2");font-weight:700}
+{{css}}
+</style>
+</head>
+<body id="top">
+<header><nav aria-label="Reference guide">
+ <div class="brand"><svg width="34" height="30" viewBox="0 0 34 30" aria-hidden="true"><path fill="#c62633" d="M0 3h8v23H0zM11 3h5v19h18v4H11z"/><path d="M19 3h12v15H19z" fill="#17232b"/></svg>ReachLab <span>3.0.3</span></div>
+ <div class="links"><a href="#lift">Lift</a><a href="#parts">Parts</a><a href="#motion">{{flavour}}</a><a href="#speed">Hydraulics</a><a href="#sources">Sources</a></div>
+ <button onclick="window.print()">Print guide</button>
+</nav></header>
+<main>
+ <div class="heading">
+  <div><div class="eyebrow">Machine reference &nbsp; / &nbsp; 36 V &nbsp; / &nbsp; {{model}}</div><h1>{{title}}</h1></div>
+  <p>{{intro}}</p>
+ </div>
+ <section id="lift" class="panel split" aria-label="Upright lift geometry">
+  <figure class="blueprint">
+   <svg id="mast" viewBox="0 0 470 520" role="img" aria-label="Side elevation of the upright truck with the selected fork height and dock header"></svg>
+   <figcaption><span>Fork surface</span><span>Dock opening</span><span>Highest point</span></figcaption>
+  </figure>
+  <div class="settings">
+   <div class="between"><label class="micro" for="height">Fork height</label><span id="phase"></span></div>
+   <output class="number" for="height" id="heightOut"></output>
+   <input id="height" type="range" min="{{min}}" max="{{max}}" value="{{start}}">
+   <div class="presets">{{modes}}</div>
+   <div class="values">
+    <div><span>Rail top</span><strong id="rail"></strong></div>
+    <div><span>Overall</span><strong id="overall"></strong></div>
+    <div><span>Door margin</span><strong id="margin"></strong></div>
+   </div>
+   <h3 id="highPoint"></h3>
+   <p>{{note}}</p>
+   <p class="note">Door margin compares the empty, upright model with a 2.840 m doorway on level ground. It excludes cargo, pitch and trailer movement.</p>
+  </div>
+ </section>
+ <section id="parts">
+  <div class="heading"><div><div class="eyebrow">01 &nbsp; / &nbsp; Anatomy</div><h2>Find the moving parts</h2></div><p>{{anatomy}}</p></div>
+  <div class="panel split anatomy">
+   <figure><img alt="{{title}} in ReachLab, viewed from the load end" width="648" height="550" src="data:image/webp;base64,{{image}}">{{pins}}</figure>
+   <div class="settings parts">{{parts}}</div>
+  </div>
+ </section>
+ <section id="motion">
+  <div class="heading"><div><div class="eyebrow">02 &nbsp; / &nbsp; {{flavour}}</div><h2>{{diagramTitle}}</h2></div></div>
+  <div class="panel split motion">
+   <figure class="blueprint"><svg id="plan" viewBox="0 0 470 340" role="img" aria-label="Interactive plan view of the {{title}}"></svg><figcaption>{{caption}}</figcaption></figure>
+   <div class="settings">{{motion}}</div>
+  </div>
+ </section>
+ <section id="speed">
+  <div class="heading"><div><div class="eyebrow">03 &nbsp; / &nbsp; Hydraulics</div><h2>Lift response under load</h2></div><p>Change the gross mass on the forks to compare the commanded lift and lowering rates at full lever travel.</p></div>
+  <div class="twin">
+   <div class="panel settings">
+    <div class="between"><label class="micro" for="mass">Load including pallet</label><output id="loadOut" for="mass"></output></div>
+    <input type="range" id="mass" min="0" max="{{cap}}" value="900">
+    <svg id="curve" role="img" aria-label="Lift and lowering rates by load" viewBox="0 0 470 184"></svg>
+    <div class="values pair"><div><span>Raise</span><strong id="raise"></strong></div><div><span>Lower</span><strong id="lower"></strong></div></div>
+    <p class="note">The model interpolates between the plotted points. Valve opening, mast changeover and available electrical power affect actual motion.</p>
+   </div>
+   <div class="panel settings">
+    <h3>{{model}} · simulation settings</h3>
+    <dl>{{dimensions}}</dl>
+    <p class="note">The nominal load applies at the stated load centre. ReachLab cannot determine a real truck’s capacity at a particular lift height, extension or attachment setting.</p>
+   </div>
+  </div>
+ </section>
+ <section id="sources">
+  <div class="heading"><div><div class="eyebrow">04 &nbsp; / &nbsp; Evidence</div><h2>Model and reference checks</h2></div></div>
+  <div class="audit">{{audit}}</div>
+  <h3>Photographs and documents</h3>
+  <div class="docs">{{docs}}</div>
+  <p class="note">ReachWorks is the simulator brand. Drawings illustrate the virtual truck. The linked Raymond and Toyota material opens online and may show other equipment or model years. For real equipment, follow the truck’s data plate and operator manual.</p>
+ </section>
+</main>
+<footer><span>ReachLab 3.0.3 &nbsp; / &nbsp; {{model}} &nbsp; / &nbsp; Simulation reference</span><a href="#top">Back to top ↑</a></footer>
+<script>
+const model = {{config}}
+{{js}}
+</script>
+<!--
+{{credits}}
+-->
+</body>
+</html>

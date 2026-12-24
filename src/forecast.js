@@ -160,6 +160,8 @@ export function point(s) {
     pedal: s.deadmanTicks,
     steer: s.steer,
     steerHold: s.steerHold,
+    travelFine:s.travelFine, travelFineFilter:s.travelFineFilter,
+    liftFine:s.liftFine, liftFineFilter:s.liftFineFilter,
     driveRpmSMA: s.driveRpmSMA,
     rpmCursor: s.rpmCursor,
     speed: s.speed,
@@ -229,6 +231,8 @@ export function agrees(expected, s) {
       expected.rightTip === s.flex.right.tip &&
       expected.steer === s.steer &&
       expected.steerHold === s.steerHold &&
+      expected.travelFine === s.travelFine && expected.travelFineFilter === s.travelFineFilter &&
+      expected.liftFine === s.liftFine && expected.liftFineFilter === s.liftFineFilter &&
       expected.driveRpmSMA === s.driveRpmSMA &&
       expected.rpmCursor === s.rpmCursor &&
       expected.speed === s.speed &&

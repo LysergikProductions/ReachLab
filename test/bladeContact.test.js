@@ -147,6 +147,12 @@ for(const truck of ['7500','4250']){
         meter=captureContact(meter,s)
       }
       clear(s,!wood)
+      // The lower reach-truck plug limit changes the time of separation.
+      // Give the peak meter its one-second window after clearing the load.
+      for (let i=0; i<TPS && (meter.right.force.length || meter.right.tip.length); i++) {
+        s.step({drive:-.3})
+        meter=captureContact(meter,s)
+      }
       assert.equal(meter.right.force.length+meter.right.tip.length,0)
     })
   }

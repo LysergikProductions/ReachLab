@@ -7,6 +7,7 @@ dock-browser.py. To test a distribution copy, set SIM_HTML to its file path.
 import os
 from pathlib import Path
 from playwright.sync_api import sync_playwright
+from launch import start_run
 
 
 def audit(engine):
@@ -20,7 +21,7 @@ def audit(engine):
             if m.type == 'error' or 'feedback loop' in m.text.lower() else None)
     path = Path(os.getenv('SIM_HTML', 'ReachLab.html')).resolve()
     page.goto(path.as_uri() + ('#low' if os.getenv('LOW') else ''))
-    page.wait_for_function("document.body.dataset.ready || !document.querySelector('#error').hidden")
+    start_run(page)
     key = page.keyboard.press
     tap = page.touchscreen.tap
     click = lambda selector: page.locator(selector).evaluate('e => e.click()')

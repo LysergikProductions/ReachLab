@@ -132,8 +132,8 @@ export function batch(g, shadows = true, register = null) {
     // Individually movable cargo must keep its own local transform.
     if (!m.isMesh || m.isInstancedMesh || m.userData.unbatched) return
     const a = m.material,
-      key =
-        m.geometry.id + '/' + (a.map || a.transparent ? a.uuid : a.type + '|' + a.metalness) + '/' + m.castShadow
+      materialKey = a.map || (a.transparent && !a.batchByColor) ? a.uuid : a.type + '|' + a.metalness,
+      key = m.geometry.id + '/' + materialKey + '/' + m.castShadow
     if (!by.has(key)) by.set(key, [])
     by.get(key).push(m)
   })

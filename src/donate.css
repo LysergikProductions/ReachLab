@@ -1,4 +1,12 @@
-/* Keep optional support inside the field guide. */
+/* Support is always accessible through Help, with a desktop shortcut. */
+#headerSupport {border:1px solid #ffffff24; border-radius:7px; gap:7px; height:34px; font-size:12px}
+#headerSupport svg {color:#ff8178}
+#headerSupport:hover {background:#ff817819; border-color:#ff817865}
+body.rlTouch #headerSupport {display:none}
+@media(max-width:1500px){
+  #headerSupport span {display:none}
+  #headerSupport {padding:0; width:32px; flex:none}
+}
 #supportDevelopment {
   margin-left: auto;
   color: var(--muted);
@@ -59,4 +67,7 @@
   #supportDialog h1 { font-size: 19px }
   .supportChoice { padding: 12px }
   .supportActions button { flex-grow: 1 }
+}
+@media(max-width:765px) {
+  header:has(#dispatch:not([hidden])) .brand {display:none}
 }

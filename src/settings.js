@@ -3,7 +3,7 @@ import {demoDepthMM,tipComparison} from './fracturePreset.js'
 import { manifest, configureTrailer } from './shipment.js'
 import { bedProfile } from './bedprofile.js'
 import { packPreview } from './battery.js'
-import { types, configure, receiving, drumSizes } from './freight.js'
+import { types, configure, receiving, drumSizes, bareTestPallet } from './freight.js'
 import { forkLength, sleeve } from './sleeves.js'
 import { thumbnails } from './thumbnails.js'
 import { def, truck, specFor, clamp, blockSize, validTillerRatio, ratioForTurns, turnsForRatio } from './spec.js'
@@ -531,7 +531,7 @@ export function setup(onApply, showCabSettings) {
       $('waterMass').textContent = (draft.fill * 10).toLocaleString('en-CA') + ' L'
       $('waterCog').textContent = Math.round((draft.cargoY + 0.127) * 1000) + ' mm'
     }
-    const bare=draft.spawn==='pick' && draft.truck==='5500' && draft.kind==='cartons' && draft.mass===29
+    const bare = bareTestPallet(draft)
     if(bare)$('lotSummary').textContent='Bare pallet · 29 kg'
     for(const key of ['depth','cargoY','lateral'])
       for(const prefix of ['slide-','num-'])$(prefix+key).disabled=bare

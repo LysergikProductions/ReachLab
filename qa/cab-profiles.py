@@ -6,11 +6,12 @@ import os
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
+from launch import start_run
 
 root = Path(__file__).resolve().parents[1]
 build = Path(os.getenv('REACHLAB', root / 'ReachLab.html')).resolve()
 fields = ['cabFov', 'turnForwardSpeed', 'turnReverseSpeed', 'turnCooldown']
-defaults = {'5500': [85, 0.3, 1.5, 0.8], '7500': [77, 1.5, 3, 0.8], '4250': [77, 1.5, 3, 0.8]}
+defaults = {'5500': [90, 0.3, 1.5, 0.8], '7500': [90, 1.5, 3, 0.8], '4250': [90, 1.5, 3, 0.8]}
 custom = {'5500': [91, 0.4, 1.1, 0], '7500': [79, 2.2, 3.1, 0.9], '4250': [72, 1.8, 2.6, 1.2]}
 turn = {'5500': True, '7500': False, '4250': False}
 errors, remote = [], []
@@ -40,8 +41,7 @@ with sync_playwright() as pw:
         assert not errors, errors
 
     def ready():
-        page.wait_for_function("document.body.dataset.ready || !document.querySelector('#error').hidden",
-                               polling=100)
+        start_run(page, '5500', turn=turn['5500'])
         tick()
 
     def click(selector):
@@ -89,14 +89,14 @@ with sync_playwright() as pw:
 
     page.goto(build.as_uri() + '#low')
     ready()
-    live('5500', 85)
+    live('5500', 90)
     setup()
     for model, expected in defaults.items():
         select(model, expected)
-        live('5500', 85)
+        live('5500', 90)
     click('#config .buttons .exit')
     tick()
-    live('5500', 85)
+    live('5500', 90)
     print('Default FOV, auto-turn settings, direction labels and Cancel passed', flush=True)
 
     for model, profile in custom.items():
@@ -120,7 +120,7 @@ with sync_playwright() as pw:
     apply('4250', custom['4250'][0])
     click('#fovButton')
     click('#fovPanel .resetFov')
-    live('4250', 77)
+    live('4250', 90)
     click('#autoLookQuick')
     turn['4250'] = True
     edit('fovQuick', 74)
@@ -131,14 +131,14 @@ with sync_playwright() as pw:
     select('7500', custom['7500'])
     select('5500', custom['5500'])
     click('#config .resetFov')
-    select('5500', [85, *custom['5500'][1:]])
+    select('5500', [90, *custom['5500'][1:]])
     live('4250', 74)
     click('#config .buttons .exit')
     tick()
     live('4250', 74)
     setup()
-    select('5500', [85, *custom['5500'][1:]])
-    apply('5500', 85)
+    select('5500', [90, *custom['5500'][1:]])
+    apply('5500', 90)
     print('Reload, independent quick edits and both FOV reset buttons passed', flush=True)
 
     # Simulate a user upgrading from a build with one shared camera preference.
@@ -150,7 +150,7 @@ with sync_playwright() as pw:
     turn = dict.fromkeys(defaults, False)
     page.reload()
     ready()
-    live('5500', 85)
+    live('5500', 90)
     setup()
     select('5500', [*defaults['5500'][:3], legacy[3]])
     select('7500', legacy)

@@ -2,6 +2,7 @@
 // digit atlas. The tank's local fill plane is carried by its instance colour.
 // These material subclasses survive batch() cloning on the truck and in stock.
 import { CaseArt } from './caseArt.js'
+import { FreightLabel } from './freightLabel.js'
 import { runnerWidth } from './palletDims.js'
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
@@ -28,8 +29,9 @@ function digits() {
 }
 // A different texture for each mass would turn every rack label into a draw.
 // One 4-digit field, left-padded with blank cells, plus the kg suffix.
-class MassPlate extends T.MeshStandardMaterial {
+class MassPlate extends FreightLabel {
   onBeforeCompile(shader) {
+    super.onBeforeCompile(shader)
     shader.uniforms.digits = { value: digits() }
     shader.vertexShader =
       'varying vec2 vTicket;\n' +

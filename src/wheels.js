@@ -3,6 +3,7 @@
 // for specimen data and assumptions behind the elastic and spin models.
 import { cornersFor, clamp, DT, G } from './spec.js'
 import { coastLimit, fineSpeed, returnRate, stoppedSpeed, retainingHold, travelDemand } from './coast.js'
+import { reachEffort } from './reachTraction.js'
 export const drive = 3
 export const driveIndex = s => s.dock ? 0 : drive
 export function buildWheels(cfg) {
@@ -60,6 +61,9 @@ export function buildWheels(cfg) {
       rpm: 0,
       longSlip: null,
       driveForce: 0,
+      shaftSpeed: 0, roadForce: 0, excessAccel: 0, encoderError: 0, errorRate: 0,
+      tractionState: 'normal', tractionScale: 1,
+      tractionDirection: 0, tractionTime: 0, tractionLimit: 0,
       brakeMode: 'neutral',
       coastHandle: 0,
       brakeTorque: 0,
@@ -120,20 +124,22 @@ export function setDriveBrake(s, w, u) {
   // requested. Brake to zero until the ramp allows reverse torque.
   if (u.drive * w.target < 0) w.target = 0
   const speed = Math.sign(u.drive) * w.rolling
+  const fine = s.travelFine ?? +!!u.fine
   if (speed < -stoppedSpeed) {
     w.coastHandle = returning
     w.brakeMode = 'plug'
     // Blend the extra opposing effort continuously from neutral. Apply
     // this before the 4250 torque split, battery and tyre constraints.
-    const base = Math.min(fullPlugForce, coastLimit(s, w, returning))
+    const full = s.dock || s.picker ? fullPlugForce : reachEffort(s, u.drive, true)
+    const base = Math.min(full, coastLimit(s, w, returning))
     // Shift gives digital controls the same smaller command as a lever
     // requesting the fine travel speed at the current truck limit.
-    const scale = u.fine && s.limit > fineSpeed ? fineSpeed / s.limit : 1
+    const scale = s.limit > fineSpeed ? 1 + fine * (fineSpeed / s.limit - 1) : 1
     const amount = Math.min(1, Math.abs(u.drive) * scale)
-    w.maxP = (base + amount * (fullPlugForce - base)) * DT
+    w.maxP = (base + amount * (full - base)) * DT
   } else if (speed > stoppedSpeed && speed > Math.abs(w.target) &&
       s.groundSpeed <= s.limit + overspeedMargin &&
-      (s.dock ? Math.abs(travelDemand(s, u.drive, u.fine)) < s.limit : u.fine || Math.abs(u.drive) < 1)) {
+      (s.dock ? Math.abs(travelDemand(s, u.drive, fine)) < s.limit : fine > 0 || Math.abs(u.drive) < 1)) {
     // Keep the new target in the implicit motor solve so it can catch
     // the roll. A partial 4250 input still at the cap is not an ease-off.
     w.coastHandle = returning
@@ -142,6 +148,8 @@ export function setDriveBrake(s, w, u) {
   } else {
     w.coastHandle = Math.abs(s.handle)
     w.brakeMode = 'drive'
+    // A held reversal can enter drive with the tyre still unloaded.
+    if (!s.dock && !s.picker) w.maxP = Math.min(w.maxP, DT * reachEffort(s, u.drive, false))
   }
 }
 const shrink = (p, bound) => Math.sign(p) * Math.max(0, Math.abs(p) - bound)
