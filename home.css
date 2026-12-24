@@ -48,6 +48,20 @@ h2{font-weight:650;letter-spacing:-.038em;font-size:clamp(23px,1.85vw,34px)}
 .shot small{display:block;line-height:1.45;font-size:clamp(13px,.98vw,18px);margin-top:6px;color:var(--soft)}
 .shot:hover img{border-color:var(--gold)}
 .shot:hover svg{color:var(--gold)}
+.guides{border-top:1px solid var(--line);padding-block:28px}
+.guides small{color:var(--soft);font-size:.65em;font-weight:400;letter-spacing:0;white-space:nowrap}
+.guide-links{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(13px,1.3vw,26px);margin-top:16px}
+.guide-links a{display:flex;align-items:center;gap:10px;padding:13px 16px;min-height:48px;border:1px solid #394047;border-radius:7px;background:#161c21;font-size:clamp(16px,1.2vw,21px);font-weight:600;letter-spacing:-.02em}
+.guide-links b,.guide-links svg{color:var(--gold)}
+.guide-links svg{margin-left:auto;flex:none}
+.guide-links a:hover,.guide-links a:focus-visible{border-color:var(--gold);background:#202528}
+@media(max-width:1180px){
+ .guide-links a{padding:12px;gap:8px;font-size:15px}
+}
+@media(max-width:1090px){
+ .guides{padding-block:24px}
+ .guide-links{grid-template-columns:1fr;gap:9px}
+}
 footer{justify-content:space-between;gap:16px;border-top:1px solid var(--line);padding-block:24px 32px;font-size:14px;color:var(--soft)}
 footer a{color:#edf0f3;display:flex;align-items:center;gap:8px}
 dialog{width:fit-content;max-width:98vw;max-height:98dvh;border:1px solid #434a50;border-radius:10px;background:#12171c;padding:0;color:inherit;box-shadow:0 14px 74px #000b}
