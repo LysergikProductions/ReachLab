@@ -1,6 +1,18 @@
-# ReachLab 3.0.1 technical reference
+# ReachLab 3.0.2 technical reference
 
 Open **ReachLab.html** in a WebGL 2 browser with JavaScript enabled. The first run starts on the 5500 in aisle A. The [feature guide](features.md) covers all three models and the loading dock. The older 4250 and 7500 static export notes below apply to those vehicles only.
+
+## Sectional doors and trailers
+
+[Warehouse steelwork](src/warehouseArt.js) builds the same shutter assembly at docks 01–11. The shutter rises 3.05 m at the five bays selected by the trailer manifest. Its runners, cables, covers, lamps and number plate belong to the fixed surround. The surround follows its own camera cutaway. The compactor keeps its dedicated opening. Removing the signs leaves the collision clearances unchanged.
+
+[Trailer art](src/trailerArt.js) moves with the bed. The inner and outer wall faces are single-sided and point away from each other. The roof ribs clear the lamp lenses. A 40 mm projection on the fixed fascia leaves 15 mm beyond the wall ribs.
+
+## Blade contact and fork bars
+
+The [bar load calculation](src/barLoad.js) combines the pallet reaction with the direct contact rows solved on each attached blade. Each row contributes force and a signed moment about the heel using the deformed contact point. The separate vertical, longitudinal and pitch inputs retain couples even when the net force cancels. The kN display also includes lateral force, for which the elastic bar models have no separate response. Steel weight enters the stress calculation only for the parts still attached. The 4250 transfers the additional moment to the trunnions. The 7500 uses its tilt pin.
+
+Normal pallet handling uses filtered pressure readings. Direct contact or a fracture switches both forks to the live sample. The cargo scale and the vehicle dynamics are independent of this display. High readings extrapolate the elastic model with its guides constrained. The estimate cannot predict guide separation or bar failure.
 
 ## Rack aisle exits
 
@@ -357,7 +369,7 @@ The tests measure consistency within this simulator. Sampled clearance checks ca
 | Triplex, reeving, tilt and sideshift | dockMast.js, dockTilt.js, dockCarriage.js |
 | Guard, station and control handle | dockGuard.js, dockCab.js, dockHandle.js, handle.js, reachButtons.js, cab.js, tiller.js |
 | Motion, mass, sway and contacts | spec.js, inertia.js, mast.js, geometry.js, bearing.js |
-| Fork sections and stress | flex.js, bladeContact.js, bladeReadout.js, forkmesh.js, dockStress.js, dockModes.js, dockBasis.js |
+| Fork sections and stress | flex.js, bladeContact.js, bladeReadout.js, forkmesh.js, barLoad.js, dockStress.js, dockModes.js, dockBasis.js |
 | Steering speed governor | dockSpeed.js, physics.js, snapshot.js |
 | Instruments, fork feed and automatic lean | reachDisplay.js, cab.js, cabSight.js, sightSolver.js, sightWorker.js |
 | Inspection camera and controls | walkaround.js, view.js, main.js, template.html |

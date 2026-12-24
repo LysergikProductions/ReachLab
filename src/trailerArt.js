@@ -1,15 +1,15 @@
 // Parked tri-axle van. Open the wall for the camera only.
 // All truck, door, cargo and trailer contacts live in the physics world.
 import * as T from 'three'
-import { group, box, cyl, decal, sign, texture, batch, rng, pi } from './art.js'
+import { group, box, cyl, decal, texture, batch, rng, pi } from './art.js'
 import { van, vans } from './shipment.js'
 import { warehouse } from './spec.js'
-import { REAR_X } from './pushSpec.js'
 import { joint, bedAt } from './dockSurface.js'
 
 const {mouth, centre, length:depth, inside, opening:rearClear, ceiling:headroom} = van
 const length = 16.1544
 const mid = mouth - depth / 2, nose = mouth - depth
+const roofHeight = headroom + 0.021
 const zinc = 0x94a3af, dark = 0x283442, rubber = 0x1c222a, yellow = 0xfdb928
 const paint = map => new T.MeshStandardMaterial({map, roughness: 0.91, metalness: 0.04})
 const number = i => String(i).padStart(2, '0')
@@ -121,9 +121,11 @@ function liner(g,w,h) {
 }
 
 function ceiling(o) {
-  box(o,0xe5ecee,mid,headroom+0.042,centre,depth,0.042,2.60)
+  box(o,0xe5ecee,mid,roofHeight+0.021,centre,depth,0.042,2.60)
+  // The lenses define the available headroom. Keep the transverse
+  // ribs behind the lamp housings where the two cross.
   for(let j=0;j<32;j++)
-    box(o,zinc,mouth-0.25-j*0.5,headroom+0.009,centre,0.04,0.018,inside)
+    box(o,zinc,mouth-0.25-j*0.5,headroom+0.014,centre,0.04,0.014,inside)
   for(let j=0;j<6;j++){
     box(o,0x728493,mouth-0.91-j*2.72,headroom+0.013,centre,0.86,0.015,0.198)
     box(o,0xf9fcff,mouth-0.91-j*2.72,headroom+0.005,centre,0.75,0.01,0.132,'lit')
@@ -134,8 +136,11 @@ function ceiling(o) {
 function sideWall(g, side, mat) {
   const z=centre+side*inside/2
   const skin=centre+side*1.295
-  box(g,0xeff2f3,mid,headroom/2,skin,depth,headroom,0.01)
-  decal(g,mat,mid,headroom/2,z,depth,headroom,side===1?pi:0)
+  // The metal skin used to have an extra inward face just 0.95 mm
+  // behind the liner. Opposing single-sided sheets keep the full
+  // interior width and exterior profile, even on a 16-bit depth buffer.
+  decal(g,0xeff2f3,mid,roofHeight/2,centre+side*1.30,depth,roofHeight,side===1?0:pi).name='Outer skin'
+  decal(g,mat,mid,roofHeight/2,z,depth,roofHeight,side===1?pi:0).name='Inner liner'
   box(g,zinc,mid,0.157,z,depth,0.307,0.014)
   box(g,0x586772,mid,0.305,z,depth,0.014,0.021)
   box(g,0xdfe8e9,mid,0.319,z,depth,0.009,0.025)
@@ -191,64 +196,25 @@ function landing(g, yard) {
   batch(g,false)
 }
 
-function facade(g, sill) {
-  // The shelter surrounds the real opening at the rear sill. Keep the
-  // rubber skirt outside the clear width used by the collision model.
-  const jamb=(3.36-rearClear)/2
-  // Overlapping shelter flaps bridge the moving rear door and fixed lintel.
-  box(g,0x212c37,mouth-0.06,3.635,centre,0.12,0.77,3.78)
+// The frame, lift gear, interlocks and number belong to the building.
+// Only the van's rear header and sill travel with the sprung body.
+function rearHeader(sill) {
   box(sill,0x26333e,mouth-0.20,headroom+0.435,centre,0.07,0.87,3.36)
-  box(g,rubber,-17.6,3.914,centre,0.81,0.21,3.78)
-  for(const side of [-1,1]) {
-    const z=centre+side*(rearClear+jamb)/2
-    box(g,rubber,-17.649,1.635,z,0.773,4.16,jamb)
-    box(g,zinc,-17.223,2.08,centre+side*1.618,0.08,4.16,0.066)
-    box(g,0x334351,-17.201,1.395,z-0.055*side,0.124,3.59,0.171)
-    box(g,yellow,-17.134,1.395,z-0.102*side,0.007,2.75,0.032)
-    box(g,0x172939,-17.17,2.405,centre+side*1.74,.158,.5,.194)
-    box(g,zinc,-17.236,2.403,centre+side*1.625,.102,.166,.222)
-    cyl(g,0x26443e,-17.06,2.52,centre+side*1.74,0.065,0.08,'x')
-    cyl(g,0x46f6a0,-17.06,2.29,centre+side*1.74,0.065,0.08,'x','lit')
-    box(g,0xe7a132,-17.17,3.02,centre+side*1.38,0.12,0.38,0.24)
-  }
-  // Bolt the cargo board to the rear push-back beam above the opening.
-  box(g,dark,REAR_X+.074,3.27,centre,.018,.264,2.304)
-  const header=texture(1088,182,(ctx,w,h)=>{
-    ctx.fillStyle='#ffc245'
-    ctx.fillRect(0,0,w,h)
-    ctx.fillStyle='#191e22'
-    for (const edge of [0, w-172]) for(let n=0;n<3;n++){
-      const a=edge+52*n+14
-      ctx.beginPath()
-      ctx.moveTo(a+19,0);ctx.lineTo(a+45,0);ctx.lineTo(a+2,h);ctx.lineTo(a-24,h)
-      ctx.fill()
-    }
-    ctx.font='700 56px Arial'
-    ctx.textAlign='center'
-    ctx.fillText('LOW CLEARANCE',w/2,75)
-    ctx.font='bold 74px Arial'
-    ctx.fillText('2.79 m',w/2,154)
-  })
-  // Mount the warning on the raised door above the collapsed mast sightline.
-  decal(g,paint(header),-17.11,3.59,centre,2.46,0.41,pi/2)
   box(sill,yellow,mouth-0.147,3.12,centre,0.039,0.072,2.484)
-  box(g,0x465661,-17.181,3.59,centre,0.064,0.445,3.218)
-  for(let i=0;i<3;i++) box(g,0x94a4ac,-17.14,3.42+0.145*i,centre,0.023,0.127,3.151)
   box(sill,0x8f9ca7,mouth-0.08,headroom+0.018,centre,0.18,0.036,2.624)
   box(sill,0xfdf8e9,mouth-0.13,2.877,centre,0.08,0.032,1.72,'lit')
   for (let side of [-1,1]) box(sill,zinc,-18.06,headroom/2,centre+side*(inside+rearClear)/4,0.12,headroom,(inside-rearClear)/2)
-  batch(g,false)
   batch(sill,false)
 }
 
 // Build and batch one shell. All vans share the same geometries, timber
 // floor, liners and lighting materials. Each keeps its own transform.
 function shell() {
-  const template=new T.Group(), yard=group(template), entrance=group(template)
+  const template=new T.Group(), yard=group(template)
   const sill=group(template), deck=group(template), roof=group(template), end=group(template)
   const left=group(template), right=group(template)
   landing(deck,yard)
-  facade(entrance,sill)
+  rearHeader(sill)
   ceiling(roof)
   const map=texture(96,512,liner)
   map.wrapS=T.RepeatWrapping
@@ -256,20 +222,13 @@ function shell() {
   const linerMaterial=paint(map)
   sideWall(left,-1,linerMaterial)
   sideWall(right,1,linerMaterial)
-  box(end,0xb5c4cd,nose-0.076,headroom/2,centre,0.152,headroom,2.60)
+  box(end,0xb5c4cd,nose-0.076,roofHeight/2,centre,0.152,roofHeight,2.60)
   box(end,0x647787,nose+0.002,0.201,centre,0.011,0.402,inside)
   for(let i=-2;i<=2;i++) box(end,zinc,nose,1.588,centre+0.491*i,0.009,2.37,0.044)
   batch(end,false)
-  return {entrance,yard,sill,deck,roof,end,left,right}
+  return {yard,sill,deck,roof,end,left,right}
 }
 
-const bayLabels = {
-  2: ['SALT', '#075b65'],
-  5: ['MIXED FREIGHT', '#254778'],
-  7: ['OUTBOUND', '#176047'],
-  9: ['OUTBOUND', '#176047'],
-  11: ['CHEP PALLETS', '#154d99'],
-}
 class TrailerArt {
   constructor(scene, spec, portal, model) {
     // Mesh coordinates are relative to the original salt bay. Only the
@@ -277,23 +236,18 @@ class TrailerArt {
     const root=this.root=group(scene,0,0,spec.centre-centre)
     this.centre=spec.centre
     this.portal=portal
-    const {entrance,yard,sill,deck,roof,end,left,right}=model
-    this.entrance=entrance
+    const {yard,sill,deck,roof,end,left,right}=model
     this.yard=yard
     this.body=group(root)
-    root.add(entrance,yard)
+    root.add(yard)
     this.body.add(sill,deck,roof,end,left,right)
     this.sill=sill
     this.roof=roof
     this.nose=end
     this.side=[left,right]
-    const door=number(spec.door)
-    const [name, colour]=bayLabels[spec.door]
-    const label=door+'   /   '+name
-    root.name='Dock '+label
-    const board=sign(label,colour,'#fafcff',9.4,'900')
-    decal(this.entrance,board,REAR_X+.085,3.27,centre,2.256,.24,pi/2)
-    decal(end,sign('53   /   0'+door,'#2c3b49','#fafcff',3.6),nose+0.008,2.254,centre,1.06,0.292,pi/2)
+    this.skin=this.side.map(g=>g.getObjectByName('Outer skin'))
+    this.liner=this.side.map(g=>g.getObjectByName('Inner liner'))
+    root.name='Trailer at dock '+number(spec.door)
   }
   update(s) {
     // Pitch about this van's rear sill to match its moving floor contact.
@@ -309,19 +263,24 @@ class TrailerArt {
       target.x < -12 && Math.abs(target.z-this.centre)<3.2)
     const atDoor = outside && !top &&
       ((target.x < -16.05 && eye.x > -19.3) || (eye.x < -17 && target.x > -19.3))
-    this.portal.visible = this.sill.visible = this.entrance.visible = !top && !atDoor
+    this.portal.visible = this.sill.visible = !top && !atDoor
     this.roof.visible = !outside || (!top && !atDoor && target.x > -15.5)
     this.nose.visible = !outside || (!top && eye.x > nose+0.05)
     for (let i=0;i<2;i++) {
       const side=i===0?-1:1
-      this.side[i].visible = !outside ||
-        (!top && (eye.z-this.centre)*side < 1.21)
+      const offset=(eye.z-this.centre)*side
+      this.side[i].visible = !outside || (!top && offset < 1.21)
+      // Avoid submitting the reverse face of each distant wall. Keep
+      // both sheets near the truck for the independent fork camera.
+      const margin=mode==='Walk'?0:mode==='Orbit'?Infinity:3
+      this.skin[i].visible=offset>=1.30-margin
+      this.liner[i].visible=offset<=inside/2+margin
     }
   }
 }
 export function trailers(scene, portals) {
   const model=shell()
-  // Clone before fitting the unique signs. Keep one apron and one set of
+  // Clone the common shell for each bay. Keep one apron and one set of
   // numbered staging markings for the whole receiving floor.
   const models=vans.map((_,i)=>i===0 ? model :
     Object.fromEntries(Object.entries(model).map(([key,g])=>[key,g.clone()])))

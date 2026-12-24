@@ -90,7 +90,7 @@ All five trailers are at the dock in every run. Press **F2** to find them. You c
 | 07 and 09 | Empty outbound trailers | 0 each | 0 kg each |
 | 11 | 24 stacks of 15 individual blue CHEP pallets | 360 | 10,440 kg |
 
-The **Trailer** start selects the 4250 and lines up the empty forks with the selected lane at Dock 02. The ordinary **Dock** start keeps your chosen truck and faces the centre of the door. Six shutters stay closed. The trash compactor occupies Dock 12.
+The **Trailer** start selects the 4250 and lines up the empty forks with the selected lane at Dock 02. The ordinary **Dock** start keeps your chosen truck and faces the centre of the door. Look for the two-digit teal plate above each door. Green lights identify the five raised shutters. The other six shutters stay closed with red lights. Door positions are fixed for the run. The trash compactor occupies Dock 12.
 
 Click the receiving counter next to the ReachLab logo and choose a door to see the pallet positions, live suspension loads and bed heights. Hover over a tile at Dock 05 for its weight and, for a tote, its fill level. Each trailer moves independently when a truck crosses its plate or a pallet leaves the floor.
 
@@ -149,6 +149,8 @@ The charger runs on simulation time. From 20% it takes about 4 h 10 min to reach
 Choose **O → Push test → Empty → Start run**. Press **5** and ease towards the pallet with **Shift + S** on the 5500 or **Shift + W** on the other trucks. The bare tips will meet the face of the first pallet. A glancing hit can move a tip sideways, a push above the centre of the steel can lift it, and a straight push through the centre mainly compresses it. Reversing unloads the blades. Try the same contact on one side only.
 
 **Blade contact** tracks each fork separately. The two live values are the magnitude of the contact force and the resulting tip displacement. The direction describes the largest component. Heel means towards the truck and Nose means away from it. Peaks are independent maxima over the last second in this view. Vertical labels beside the blades include carried weight. The new contact table isolates the extra movement from pushing, scraping and striking objects.
+
+With standard forks on the 4250 or 7500, press **R** to compare **Fork bar stress** with **Blade contact**. Each fork reading combines carried load and direct contact. Hover over it to see the force components. A bare blade pressing against a rack can show a large force while the cargo scale stays at zero. The upper and lower bars respond to vertical and fore-and-aft force and leverage about the heel. The estimates exclude sideways loading. A detached tip stops contributing once it separates.
 
 ### Compare springback and permanent set
 

@@ -1,3 +1,4 @@
+import {barSample, direct, resultant, separated} from './barLoad.js'
 import {pickerStress} from './pickerStress.js'
 import {stressField} from './strainField.js'
 import {dockStress, tiltHold} from './dockStress.js'
@@ -50,8 +51,8 @@ export function wireStrain() {
     </button>
    </div>
    <div class="strainFigures">
-    <div title="Left blade normal force from cargo">Left fork<b id="strainLeft"></b></div>
-    <div title="Right blade normal force from cargo">Right fork<b id="strainRight"></b></div>
+    <div title="Left fork reaction">Left fork<b id="strainLeft"></b></div>
+    <div title="Right fork reaction">Right fork<b id="strainRight"></b></div>
     <div id="holdDetails" title="Ideal static tilt cylinder pressure to hold this pose. Assumes a 76.2 mm bore."><span id="holdLabel">Tilt hold</span><b id="strainHold"></b></div>
    </div>
    <div id="strainBars" title="Move across a bar to probe either field. Click to pin the section, click again to release.">
@@ -63,11 +64,12 @@ export function wireStrain() {
    <details id="strainNotes"><summary>How this estimate works</summary>
     <p id="pickerEstimate" hidden>Each band shows bending stress from the heel to the tip of one 5500 fork. The calculation uses the measured load and centre of pressure, the weight of the tapered blade and a fixed root. Slope estimates the elastic change in angle at the tip. The larger of the two root moments appears above. Local clamp forces and stress concentrations are excluded.</p>
     <p id="barEstimate">Colours show peak von Mises stress across each of 33 bands, from the operator’s left to right. Hover to read a section or click to pin it. Twist is the spread of section angles.</p>
+    <p id="reactionEstimate">Each fork reading combines deck pressure with direct contact on the attached blade. Arrows indicate the dominant direction. The bar colours use the signed vertical force, fore-and-aft force and moment about the heel. Side force counts in the reading but is outside the bar model. Direct contact and fractured forks use live inputs. Cargo weight stays separate.</p>
     <p>Drag the title to move the panel, or double-click it to reset.</p>
     <p id="reachEstimate">CarriageLab 02.1 elastic responses use 542 mm fork spacing here. The estimate combines the current force readouts and pressure centres with steel weight. Tilt hold assumes a 76.2 mm bore and zero return pressure.</p>
     <p id="dockEstimate" hidden>The 4250 uses separate 804 mm solid models for the two bars. The load estimate combines the measured fork forces and pressure centres with the weight of the steel. The model omits local stresses around the locking slots.</p>
-    <p id="dockPressure" hidden>Tilt hold balances the weight of the mast, carriage, forks and supported cargo at the trunnions. Both cylinders share the load. The estimate assumes a 60 mm bore, 35 mm rod and zero opposing pressure. Rod pressure pulls the mast back. Cap pressure pushes it forward.</p>
-    <p>Impacts, longitudinal inertia, welds, wear and plastic deformation are outside this model. Never use these values for load limits or hydraulic adjustments.</p>
+    <p id="dockPressure" hidden>Tilt hold balances the weight of the mast, carriage, forks and supported cargo and direct blade reactions at the trunnions. Both cylinders share the load. The estimate assumes a 60 mm bore, 35 mm rod and zero opposing pressure. Rod pressure pulls the mast back. Cap pressure pushes it forward.</p>
+    <p>The bars use a linear elastic estimate. Impact waves, permanent bar deformation and local weld stresses are outside this model. Never use these values for load limits or hydraulic adjustments.</p>
    </details>`
   $('bladeTools').after(panel)
   // Keep the plot movable so it can be pulled clear of the heel in
@@ -160,6 +162,24 @@ export function wireStrain() {
     bar.style.background=values?'linear-gradient(90deg,'+Array.from(values,v=>
        colourTable[Math.min(300,Math.round(v))]).join(',')+')':'#40505f'
   }
+  // Keep direction in the label so the numeric field remains compact.
+  function component(force,positive,negative) {
+    return (Math.abs(force)/1000).toFixed(2)+' kN '+(force<0?negative:positive)
+  }
+  function showReaction(side,b) {
+    const node=$('strain'+side)
+    const x=b.contactFx||0, y=(b.contactFy||0)-b.force, z=b.contactFz||0
+    const arrow=!direct(b) || resultant(b)<5 ? '' :
+      Math.abs(x)>Math.max(Math.abs(y),Math.abs(z)) ? (x>0?' →':' ←') :
+      Math.abs(y)>=Math.abs(z) ? (y>0?' ↑':' ↓') : (z>0?' heel':' tip')
+    node.parentNode.firstChild.data=side+' fork'+arrow
+    node.parentNode.title=picker ? 'Blade normal force from cargo' :
+      [component(y,'up','down'),component(z,'towards heel','towards tip'),
+       component(x,'right','left')].join(' · ')
+    set('strain'+side,(resultant(b)*.001).toFixed(2)+' kN')
+  }
+  const loadKey=b=>[b.force.toFixed(0),b.at.toFixed(4),b.contactFx||0,b.contactFy||0,
+    b.contactFz||0,b.contactMx||0,separated(b)?b.plastic.fracture.at:''].join('/')
   let dock,picker
   const reachTip=$('holdDetails').title
   return (s,gauges)=>{
@@ -168,7 +188,7 @@ export function wireStrain() {
     if(dock!==!!s.dock || picker!==!!s.picker){
       picker=!!s.picker
       $('pickerEstimate').hidden=!picker
-      $('barEstimate').hidden=picker
+      $('barEstimate').hidden=$('reactionEstimate').hidden=picker
       panel.querySelector('h2').textContent=picker?'Fork bending':'Fork bar stress'
       button.title=picker?'5500 fork bending stress (R)':'Fork bar stress and tilt pressure · standard forks (R)'
       for(const [i,line] of [...bars.querySelectorAll('.strainLine')].entries()){
@@ -198,27 +218,39 @@ export function wireStrain() {
     const changed=owner!==s
     if (!changed && now-last<65) return false
     last=now
-    const {left:l,right:r}=gauges.flex
-    const blocked=picker&&(s.flex.left.plastic?.fracture?.broken||s.flex.right.plastic?.fracture?.broken)?'Fork separated':s.tip?'Truck tipped':s.underForce>25?'Support under forks':
-       gauges.backrestKg>5?'Backrest load bypasses forks':''
-    const hold=dock&&!blocked?tiltHold(gauges,s):null
-    const next=[hold?.chamber,hold?.tiltMPa.toFixed(2),l.force.toFixed(0),r.force.toFixed(0),l.at.toFixed(4),r.at.toFixed(4),
-        gauges.shift.toFixed(4),gauges.tilt.toFixed(2),blocked].join('|')
+    const sample=picker?gauges:barSample(gauges,s)
+    const {left:l,right:r}=sample.flex
+    const contact=!picker && (direct(l)||direct(r))
+    const blocked=picker&&(separated(s.flex.left)||separated(s.flex.right))?'Fork separated':
+      s.tip?'Truck tipped':s.underForce>25 && !contact?'Support under forks':
+      sample.backrestKg>5?'Backrest load bypasses forks':''
+    const hold=dock&&!blocked?tiltHold(sample,s):null
+    const next=[hold?.chamber,hold?.tiltMPa.toFixed(2),loadKey(l),loadKey(r),
+        sample.shift.toFixed(4),sample.tilt.toFixed(2),blocked].join('|')
     if (!changed && next===key) return false
     key=next
     owner=s
-    const result=blocked?null:picker?pickerStress(gauges):dock?dockStress(gauges,s,hold):stressField(gauges,s.cfg.carriage)
+    const result=blocked?null:picker?pickerStress(sample):dock?dockStress(sample,s,hold):stressField(sample,s.cfg.carriage)
     current=result
     field=current
     if (field) field.revision=++revision
     paint('strainUpper',current?.upper,current?.upperTwist)
     paint('strainLower',current?.lower,current?.lowerTwist)
-    set('strainLeft',(l.force*.001).toFixed(2)+' kN')
-    set('strainRight',(r.force*.001).toFixed(2)+' kN')
+    showReaction('Left',l)
+    showReaction('Right',r)
     if(dock)set('holdLabel',hold?'Tilt · '+hold.chamber.toLowerCase():'Tilt hold')
-    set('strainHold',current ? picker?(current.root/1000).toFixed(2)+' kN·m':current.load.tiltMPa.toFixed(2)+' MPa' : '—')
-    const flag=blocked ? blocked+' · estimate unavailable' : current.unseated ?
-      'Guide may unload · fixed contact assumed' : ''
+    else if(!picker)set('holdLabel',current?.load.tiltMPa<0?'Tilt · reverse':'Tilt hold')
+    set('strainHold',current ? picker?(current.root/1000).toFixed(2)+' kN·m':Math.abs(current.load.tiltMPa).toFixed(2)+' MPa' : '—')
+    const notes=[]
+    if(blocked)notes.push(blocked+' · estimate unavailable')
+    else {
+      if(contact)notes.push('Direct blade contact')
+      if(contact && Math.max(Math.abs(l.contactFx||0),Math.abs(r.contactFx||0))>50)
+        notes.push('Side force excluded from bar stress')
+      if(current.unseated)notes.push('Guide may unload · fixed contact assumed')
+      if(current.upperPeak>300||current.lowerPeak>300)notes.push('Elastic estimate above colour scale')
+    }
+    const flag=notes.join(' · ')
     $('strainFlag').hidden=!flag
     set('strainFlag',flag)
     read()

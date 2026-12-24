@@ -120,7 +120,10 @@ export function bladeRows(s,contacts,parked=false){
     const out=rows[side<0?0:1]
     for(const row of c.pair?[c.normal,c.t,c.u]:[c.normal,c.sideways,c.longitudinal]){
       const {x,y,z}=(row.axis||row.n).clone().applyQuaternion(inv).multiplyScalar(second?-1:1)
-      out.push({u,m,row,x,y,z,dx,dy,mx:u*x+dx*z,my:u*y+dy*z})
+      // Pitch about the physical heel uses the actual contact point.
+      // The compliance terms below use the local, deflected surface.
+      const pitch=p.y*z-p.z*y
+      out.push({u,m,row,x,y,z,dx,dy,pitch,mx:u*x+dx*z,my:u*y+dy*z})
     }
   }
   if(!rows)return
@@ -166,16 +169,16 @@ export function finishBlades(s,block,beams){
     }
     if(!b.contactX && !rows?.length)continue
     const active=[]
-    let fx=0,fy=0,fz=0
+    let fx=0,fy=0,fz=0,mx=0
     if(rows)for(const a of rows){
       if(a.bearing)continue
       const f=impulse(a.row)/DT
       if(!f)continue
       a.force=f
       active.push(a)
-      fx+=a.x*f; fy+=a.y*f; fz+=a.z*f
+      fx+=a.x*f; fy+=a.y*f; fz+=a.z*f; mx+=a.pitch*f
     }
-    b.contactFx=fx; b.contactFy=fy; b.contactFz=fz
+    b.contactFx=fx; b.contactFy=fy; b.contactFz=fz; b.contactMx=mx
     if(!active.length&&!b.contactX)continue
     changed=true
     if(!b.contactX)for(const key of fields)b[key]=new Float64Array(count)

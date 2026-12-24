@@ -113,28 +113,6 @@ function laneLabels(root){
   })
 }
 
-function clearance(g,z){
-  const map=texture(896,106,(c,w,h)=>{
-    c.fillStyle='#ffd33f'
-    c.fillRect(0,0,w,h)
-    c.fillStyle='#1a2021'
-    for(const start of [0,w-121])for(let j=0;j<2;j++){
-      const x=start+58*j
-      c.beginPath()
-      c.moveTo(x+31,0)
-      c.lineTo(x+59,0)
-      c.lineTo(x+28,h)
-      c.lineTo(x,h)
-      c.fill()
-    }
-    c.textAlign='center'
-    c.font='900 80px Arial'
-    c.fillText('RACK   '+(railBase[0]-.18).toFixed(2)+' m',w/2,81,w-260)
-  })
-  const label=new T.MeshLambertMaterial({map})
-  for(const k of [-1,1])decal(g,label,FRONT_X+.002,railBase[0]-.091,z+.7*k,1.003,.118,pi/2)
-}
-
 export function pushFrame(parent){
   const root=group(parent), finish=perforations(), labels=laneLabels(root)
   root.name='Over-door push-back structure'
@@ -147,7 +125,6 @@ export function pushFrame(parent){
   }
   for(const [i,l] of lanes.entries())
     labels.add(l.door-1,i%9,FRONT_X+.002,l.y-.11,l.z,pi/2,.247,.073)
-  clearance(root,depot.docks[1])
   batch(root)
   labels.finish()
   return root

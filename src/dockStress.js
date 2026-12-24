@@ -1,5 +1,6 @@
 // Distinct 4250 solid calibration and trunnion balance. All inputs are
 // read-only. No collision, motion or forecast result depends on this file.
+import {barSample,direct} from './barLoad.js'
 import {Vector3} from 'three'
 import {dockSection as section} from './flex.js'
 import {G, DEG, dockTruck as t} from './spec.js'
@@ -51,6 +52,16 @@ export function tiltHold(gauges,s) {
     for(const v of [gauges.flex.left,gauges.flex.right])
       add(v.force/(G*Math.cos(gauges.tilt*DEG)),h,-t.head-v.at)
   }
+  // Transfer each direct blade wrench from its heel to the trunnion.
+  // The gravity balance above already includes cargo and retained steel.
+  const sample=barSample(gauges,s)
+  for(const b of [sample.flex.left,sample.flex.right]){
+    if(!direct(b))continue
+    const heel=new Vector3(0,sample.h??t.minLift,-t.head).sub(dockPivot).applyQuaternion(q)
+    const f=new Vector3(b.contactFx||0,b.contactFy||0,b.contactFz||0).applyQuaternion(q)
+    const m=new Vector3(b.contactMx||0,0,0).applyQuaternion(q)
+    torque-=heel.cross(f).x+m.x
+  }
   const retract=torque>=0
   const area=Math.PI/4*(60**2-(retract?35**2:0))
   const tiltN=torque/(arms[0]+arms[1])
@@ -58,7 +69,7 @@ export function tiltHold(gauges,s) {
 }
 
 export function dockStress(gauges,s,hold=tiltHold(gauges,s)) {
-  const field=stressKernel(gauges,{...hold,modes:dockModes(gauges)},table)
+  const field=stressKernel(gauges,{...hold,modes:dockModes(barSample(gauges,s))},table)
   field.spanMM=804
   return field
 }

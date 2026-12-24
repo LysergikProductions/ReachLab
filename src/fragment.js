@@ -75,7 +75,7 @@ export function makeFragment(s,side,parked=false){
   blade.force=blade.rate=blade.armN=0
   blade.profile=null
   for(const k of ['contactX','contactY','contactZ','contactDX','contactDY'])blade[k]=null
-  blade.contactFx=blade.contactFy=blade.contactFz=0
+  blade.contactFx=blade.contactFy=blade.contactFz=blade.contactMx=0
   blade.tip=drop(blade,length)
   blade.angle=-Math.atan(tangent(blade,length))
   const {centre,shape,radius,I}=material(blade,parts)

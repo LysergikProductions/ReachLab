@@ -1,10 +1,18 @@
-# ReachLab 3.0.1
+# ReachLab 3.0.2
 
 Pick a mixed order from a warehouse rack with the ReachWorks 5500. Unload trailers with the 4250 Dockstocker or put freight away with the 7500 single reach. All three trucks share one warehouse, and the physics, instruments, audio and 3D models run offline.
 
 [Play ReachLab](https://lysergikproductions.com/reachlab/) · [Play on mobile](https://lysergikproductions.com/reachlab/#touch) · [English](https://lysergikproductions.com/) · [Français](https://lysergikproductions.com/fr/) · [Standalone simulator](ReachLab.html)
 
 [![A 7500 working the pushback lane over the open trailer at Dock 09](screenshots/dock-09.jpg)](https://lysergikproductions.com/reachlab/)
+
+## New in 3.0.2
+
+**Receiving doors** — Docks 01–11 share one sectional door design. The same lift hardware, tracks, controls and teal number plates appear at the open and closed bays. Door 12 keeps its compactor. The door plates and rack beams no longer carry cargo names or clearance signs. Open the receiving counter to check the contents of a trailer.
+
+**Dock and trailer rendering** — The header ends now clear the ribbed warehouse wall. Inside each trailer, the lining and the outer skin face opposite directions so the side panels stay steady as the camera moves.
+
+**Fork bar stress** — Press **5** and **R** on the 4250 or 7500 with standard forks. Direct blade contact now contributes to each fork reading, the upper and lower bar estimates and the tilt pressure. A bare fork pressing against a rack can load the bars with zero cargo on the scale. See the [3.0.2 checks](verification/release-3.0.2.md).
 
 ## New in 3.0.1
 

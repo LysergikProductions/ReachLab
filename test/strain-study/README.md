@@ -12,7 +12,7 @@ The offline calibration uses the coupled hook-bar model in `bars.js` and the qua
 
 The simulator uses **542 mm between fork centres**. The earlier wall study used 650 mm. This changes the overhang and the moment transmitted to the guides. Calibration here also allows different forces and pressure centres on each fork.
 
-The field consumes the same per-blade normal forces and pressure centres as the filtered instruments. For the local calculation the load is assumed vertical in the upright truck frame. The shank and tapered blade share the 95.25 kg pair mass according to the truck inertia model. The tilting hardware uses 28% of the selected carriage mass, apportioned to the slide and tilt carrier in the 38 to 25 ratio of the wall study.
+For ordinary pallet handling the field uses filtered per-blade normal forces and pressure centres, assuming vertical loading in the upright truck frame. During direct contact or after fracture the field reads live deck pressure and adds signed vertical and longitudinal contact forces and their moment about each heel. Detached tips no longer contribute weight. Lateral forces appear in the kN readout only. The shank and tapered blade share the 95.25 kg pair mass according to the truck inertia model. The tilting hardware uses 28% of the selected carriage mass, apportioned to the slide and tilt carrier in the 38 to 25 ratio of the wall study.
 
 In the tilted coordinates, positive X points towards the fork tips and Y upwards. A tine supplies a force F along X, a downward force V and a clockwise moment M about the heel. The upper return force is (M + 59 V − 133 F) / 361, using N and mm. The upper seat receives −V and the lower shank patch receives F minus the upper return force. Moving the attachment points independently preserves the left and right pressure centres.
 
@@ -47,7 +47,7 @@ Verification covers three reference poses and 57 seeded random poses with indepe
 
 ## Limits
 
-The model assumes continuous contact at the guides. A significantly negative calculated guide reaction triggers an unloading warning. Values in that state extrapolate the constrained elastic model. Readouts are withheld during material underside support, appreciable load bypass through the backrest, or tip-over. Extensions and the gripper disable the stress display on both trucks. Fore-aft inertia, chassis inclination, impact pressures, welds, plasticity, fatigue, guide wear and actual contact separation are outside the local study. The reconstructed dimensions and nominal material properties need physical validation. Never use these estimates to set pressures, determine a safe load or choose a repair.
+The model assumes continuous contact at the guides. A significantly negative calculated guide reaction triggers an unloading warning. Values in that state extrapolate the constrained elastic model. The estimate is withheld for underside support without a measured direct reaction, appreciable load bypass through the backrest, or tip-over. Extensions and the gripper disable the stress display on both trucks. Fore-aft inertia, chassis inclination, impact pressures, welds, plasticity, fatigue, guide wear and actual contact separation are outside the local study. The reconstructed dimensions and nominal material properties need physical validation. Never use these estimates to set pressures, determine a safe load or choose a repair.
 
 ## Reproduction
 

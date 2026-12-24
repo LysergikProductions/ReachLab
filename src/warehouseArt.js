@@ -3,7 +3,8 @@
 import * as T from 'three'
 import { box, cyl, rod, group, batch, pi, texture, decal, sign, rng } from './art.js'
 import { warehouse, depot, drain, aisleCentres, bayWidth, levels, rackRuns as runs, door as opening } from './spec.js'
-import { vans } from './shipment.js'
+import { van, vans } from './shipment.js'
+import { REAR_X } from './pushSpec.js'
 
 const { west, east, north, south } = warehouse
 const width = east - west, depth = south - north
@@ -199,51 +200,115 @@ export function floorTexture(low) {
   })
 }
 
-// Occupied bays use the open shelters and lights in TrailerArt.
+// One sectional shutter serves both the closed and raised positions.
 // Door dimensions are the clear panel, excluding guides and rubber seals.
 const { width:doorWidth, height:doorHeight, post }=opening
-function curtain(door, index) {
-  box(door,0x1b2731,-.018,doorHeight/2,0,.586,doorHeight,doorWidth)
-  for(let j=0;j<7;j++) {
-    const h=doorHeight/7,y=(j+.5)*h
-    box(door,0xdadcd7,.302,y,0,.056,h-.008,doorWidth-.012)
-    // A single glazed sight port with a dark rubber gasket. The number
-    // is painted on the next section up and leaves with the shutter.
-    if(j===3) {
-      box(door,0x293035,.341,y,0,.022,.237,.475)
-      box(door,0x141f29,.355,y,0,.008,.194,.432)
-      box(door,0x425363,.361,y+.060,0,.004,.047,.426)
-      box(door,0x728188,.362,y+.084,0,.005,.008,.426)
-    } else if(j===4) {
-      decal(door,sign(String(index+1),null,'#232529',1.26,'900'),.332,y,0,.371,.295,pi/2)
-    } else {
-      for(const sign of [-1,1]) box(door,0xc4c9c8,.332,y+.081*sign,0,.005,.012,doorWidth-.068)
-    }
-    if(j<6) for(const k of [-1,1]) {
-      box(door,zinc,.34,y+h/2,k*1.17,.018,.108,.077)
-      box(door,steel,.353,y+h/2,k*1.17,.016,.021,.093)
-    }
+// A shared vertical texture lets mipmaps filter seams and shallow ribs
+// below a pixel, without layering parallel faces on the shutter.
+let shutterFinish
+function curtain(door) {
+  if(!shutterFinish){
+    const map=texture(16,7*256,(g,w,h)=>{
+      g.fillStyle='#dadcd7'
+      g.fillRect(0,0,w,h)
+      for(let j=0;j<7;j++){
+        const centre=(j+.5)*256
+        g.fillStyle='#26313b'
+        g.fillRect(0,centre-128,w,5)
+        g.fillStyle='#f4f6ef'
+        g.fillRect(0,centre-123,w,2)
+        if(j===3)continue
+        for(const side of [-1,1]){
+          const y=centre+side*51
+          g.fillStyle='#c4c9c8'
+          g.fillRect(0,y-4,w,8)
+          g.fillStyle='#ecede7'
+          g.fillRect(0,y-4,w,2)
+          g.fillStyle='#a9b1b1'
+          g.fillRect(0,y+3,w,2)
+        }
+      }
+    })
+    // A depth tie with the projecting hinges or window belongs to the hardware.
+    shutterFinish=new T.MeshStandardMaterial({map,metalness:.06,roughness:.83,depthFunc:T.LessDepth})
+  }
+  const y=doorHeight/2
+  box(door,shutterFinish,.277,y,0,.106,doorHeight,doorWidth)
+  // Raised hinges and a single glazed sight port with a rubber gasket.
+  box(door,0x293035,.341,y,0,.022,.237,.475)
+  box(door,0x141f29,.355,y,0,.008,.194,.432)
+  box(door,0x425363,.361,y+.060,0,.004,.047,.426)
+  box(door,0x728188,.362,y+.084,0,.005,.008,.426)
+  for(let j=1;j<7;j++) for(const k of [-1,1]) {
+    box(door,zinc,.34,j*doorHeight/7,k*1.17,.018,.108,.077)
+    box(door,steel,.353,j*doorHeight/7,k*1.17,.016,.021,.093)
   }
   box(door,charcoal,.309,.029,0,.073,.055,doorWidth)
   box(door,amber,.345,.093,0,.014,.072,doorWidth-.042)
-  box(door,charcoal,.03,doorHeight+.08,0,.706,.16,doorWidth+.44)
-  // Guides and red interlock lights on the closed doors.
-  for(const side of [-1,1]) {
-    box(door,0x27333e,.02,doorHeight/2,side*(doorWidth/2+.112),.65,doorHeight,.224)
-    box(door,0x728397,.35,doorHeight/2,side*(doorWidth/2+.07),.044,doorHeight,.116)
-    box(door,amber,.38,1.02,side*1.334,.016,1.91,.026)
-    box(door,0x172939,.35,2.37,side*1.53,.137,.5,.198)
-    for(const [y,on] of [[2.48,true],[2.27,false]]) {
-      cyl(door,0x0f151b,.43,y,side*1.53,.078,.04,'x')
-      cyl(door,on?0xfc3732:0x0b483d,.453,y,side*1.53,.063,.018,'x',on?'lit':'')
-      box(door,0x172939,.457,y+.079,side*1.53,.093,.015,.164)
-    }
-  }
 }
+
+// All fixed hardware belongs to the wall sector. It stays put as the
+// sprung trailer moves and follows the portal in the cutaway cameras.
+function dockDoor(frame, index, open) {
+  const id=number(index+1)
+  const raised=3.05
+  const top=raised+doorHeight+.16
+  const shutter=group(frame,0,open?raised:0,0)
+  shutter.name='Sectional door '+id
+  curtain(shutter)
+
+  // Frame origin is x = -17.54 m. Keep the dark fascia 40 mm proud
+  // of the cladding so that its ends clear the 25 mm corrugations.
+  const back=west-frame.position.x
+  const jamb=(3.36-van.opening)/2
+  box(frame,0x212c37,back-.04,3.625,0,.16,.75,3.75)
+  box(frame,0x1c222a,-.192,3.914,0,.59,.21,3.78)
+  box(frame,charcoal,-.055,doorHeight+.1,0,.51,.20,doorWidth+.44)
+  for(const side of [-1,1]){
+    const z=side*(van.opening+jamb)/2
+    box(frame,0x1c222a,-.109,2.08,z,.773,4.16,jamb)
+    box(frame,0x334351,.339,1.395,z-.055*side,.124,3.59,.171)
+    box(frame,amber,.406,1.395,z-.102*side,.007,2.75,.032)
+    // Guide channel and continuous lift cable beside the shutter.
+    const rail=side*1.31
+    box(frame,steel,.267,top/2,rail,.12,top,.068)
+    box(frame,zinc,.339,top/2,rail,.028,top,.045)
+    for(const h of [4.29,5.82])
+      box(frame,steel,-.082,h,rail,.585,.085,.093)
+    const drive=1.38*side
+    box(frame,0x293741,.288,4.59,drive,.054,2.96,.092)
+    for(const k of [-1,1])box(frame,zinc,.332,4.59,drive+.024*k,.016,2.88,.012)
+    box(frame,0x313e49,.344,3.025,drive,.125,.423,.28)
+    box(frame,0xe7a132,.37,3.02,drive,.12,.38,.256)
+    box(frame,amber,.436,3.182,drive,.017,.032,.26)
+    for(const y of [2.884,3.137])for(const k of [-1,1])
+      box(frame,steel,.433,y,drive+.086*k,.009,.017,.017)
+    // Matched red/green interlocks retain the operating state of the bay.
+    const lamp=side*1.74
+    box(frame,zinc,.304,2.403,side*1.625,.102,.166,.222)
+    box(frame,0x172939,.37,2.405,lamp,.158,.5,.194)
+    for(const [y,lit,colour,off] of [[2.52,!open,0xfc3732,0x382228],[2.29,open,0x46f6a0,0x0b483d]]){
+      cyl(frame,0x0f151b,.459,y,lamp,.078,.032,'x')
+      cyl(frame,lit?colour:off,.48,y,lamp,.063,.018,'x',lit?'lit':'')
+      box(frame,0x172939,.472,y+.083,lamp,.093,.015,.164)
+    }
+    box(frame,steel,.278,top,drive,.268,.256,.218)
+    cyl(frame,amber,.284,top,drive,.112,.184,'z')
+  }
+  cyl(frame,zinc,.284,top,0,.036,3.05,'z')
+  cyl(frame,charcoal,.284,top,0,.08,1.25,'z')
+  // Rear rack beam. Short boards leave the yellow lift covers visible.
+  const face=REAR_X-frame.position.x+.074
+  box(frame,0x283442,face,3.27,0,.018,.264,.918)
+  const board=decal(frame,sign(id,'#075b65','#fafcff',3.7,'900'),face+.013,3.27,0,.89,.24,pi/2)
+  // Keep the decal clear of its backing even on 16-bit depth buffers.
+  board.material.polygonOffsetUnits=-2
+  board.name='Dock number '+id
+}
+
 function dock(g, z, index, open) {
   const frame=group(g,-17.54,0,z)
   const waste = index === 11
-  if (!open && !waste) curtain(frame,index)
   for(const side of [-1,1]) {
     cyl(frame,amber,.31,.53,side*post,.11,1.06)
     cyl(frame,steel,.31,.02,side*post,.172,.04)
@@ -251,16 +316,11 @@ function dock(g, z, index, open) {
   }
   // The compactor has a dedicated control panel and a closed rear wall.
   if (waste) return
+  dockDoor(frame,index,open)
   box(frame,0x556975,-.322,1.33,2.13,.177,.5,.36)
   box(frame,0x284055,-.228,1.39,2.13,.019,.16,.28)
   box(frame,0xa0b5c3,-.406,3.08,2.13,.035,3,.038)
   for(const j of [-1,1]) cyl(frame,j<0?0xee4433:0x209357,-.199,1.205,2.13+j*.072,.041,.053,'x')
-  // Overhead tracks continue above the shutter.
-  for(const side of [-1,1]) {
-    box(frame,zinc,-.264,4.12,side*1.43,.099,2.7,.075)
-    for(const h of [3.48,5.36]) box(frame,steel,-.353,h,side*1.43,.19,.1,.087)
-  }
-  box(frame,steel,-.232,5.46,0,.16,.12,3.32)
 }
 
 function exit(g,x,z,angle) {

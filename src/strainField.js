@@ -62,7 +62,9 @@ export function stressKernel(gauges,load,basis) {
   // Only positive slide is stored. Mirror BOTH load resultants and
   // bar stations to recover negative slide. No symmetry in the load
   // split or in the longitudinal pressure centres is assumed.
-  const reverse = gauges.shift < 0 || (gauges.shift === 0 && (x>u || (x===u && z>w)))
+  const symmetric=x===u && y===v && z===w
+  const reverse = gauges.shift < 0 || (gauges.shift === 0 &&
+    (x>u || (x===u && (z>w || (z===w && y>v)))))
   const modes = reverse ? [c,s,u,v,w,x,y,z] : load.modes
   const field = {
     upper:new Float64Array(33), lower:new Float64Array(33),
@@ -79,7 +81,7 @@ export function stressKernel(gauges,load,basis) {
   }
   // Suppress small left/right differences from envelope pruning in a
   // strictly centred symmetric case by keeping the larger local estimate.
-  if (gauges.shift===0 && x===u && z===w)
+  if (gauges.shift===0 && symmetric)
     for (const a of [field.upper,field.lower])
       for (let j=0;j<16;j++) a[j]=a[32-j]=Math.max(a[j],a[32-j])
   field.upperPeak = Math.max(...field.upper)
