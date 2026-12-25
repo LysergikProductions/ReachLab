@@ -9,6 +9,7 @@ import { Sim } from '../src/physics.js'
 import { CabSight } from '../src/cabSight.js'
 import { CabMonitor, homeEye, placeInCab } from '../src/cab.js'
 import { travelPose } from '../src/cabTurn.js'
+import { cabDefaults } from '../src/cabProfiles.js'
 import { DEG, TPS } from '../src/spec.js'
 import { tipLocal, toe } from '../src/flex.js'
 import { forkRot, face, loadBase, loadRot } from '../src/inertia.js'
@@ -30,7 +31,7 @@ const scene = new Group(), truck = new Vehicle(scene)
 const hz = 60, dt = 1/hz
 assert.equal(TPS % hz,0)
 const v = Object.assign(Object.create(View.prototype),{
-  mode:'Cab', truck, detail:-1, cabFov:Number(process.env.FOV || 90), zoom:1, autoSight:true, cabTurn:{},
+  mode:'Cab', truck, detail:-1, zoom:1, autoSight:true, cabTurn:{},
   w:1280, h:800, lcdInset:14, depot:{wall:{},frameTrailers:noop}, cam:new PerspectiveCamera(77,1.6,.026,95),
 })
 v.monitor = new CabMonitor(v)
@@ -58,6 +59,7 @@ function targets(s,eye) {
 
 function sweep(model,mass) {
   const s = new Sim({truck:model, height:.17, mass, spawn:'open'})
+  v.cabFov = Number(process.env.FOV || cabDefaults(model).cabFov)
   const sight = new CabSight(()=>null)
   const rest = travelPose(s, v.cabFov)
   Object.assign(v,{sight, current:s, ...rest, eye:rest.eye.clone()})
@@ -101,8 +103,7 @@ function sweep(model,mass) {
       const corners = [[-.5,-.5],[-.5,.5],[.5,-.5],[.5,.5]].map(([x,y])=>screen.localToWorld(new V(x,y,0)).project(camera))
       const visible = corners.every(inFrame)
       if (visible) fullGlass++
-      // At rest the 7500 looks down past the overhead display. Once the
-      // gaze has risen through level, the whole display should be visible.
+      // Once the gaze has risen through level, keep the whole display visible.
       if (s.dock || v.tilt >= 0) assert.ok(visible, 'display clipped during automatic lean')
       maxGlassBottom=Math.max(maxGlassBottom,...corners.map(c=>(1-c.y)*400))
       minLeftGlass=Math.min(minLeftGlass,...corners.map(c=>(1+c.x)*640))

@@ -89,9 +89,9 @@ def audit(engine):
     check('full', 'dock-cab-large', True)
     click('#monitor')
     check('preview', 'dock-cab-restore')
-    tap(295, 301)
+    tap(380, 240)
     check('full', 'dock-cab-tap')
-    tap(244, 318)
+    tap(327, 255)
     check('preview', 'dock-cab-tap-collapse')
     inspect()
     check('preview', 'dock-preview', True)
@@ -116,9 +116,9 @@ def audit(engine):
         check('preview', 'dock-stopped-' + direction)
 
     # The low-height straight cap returns after centring the rear tyres.
-    run_until('d', f'{steer} > 86 && {limit} === 4')
+    run_until('d', f'{steer} > 86 && {limit} === 5')
     check('preview', 'dock-lock', True)
-    assert read('limit') == '4.0'
+    assert read('limit') == '5.0'
     run_until('f', f'{steer} === 0 && {limit} === 12.9')
     check('preview', 'dock-centred')
     assert read('limit') == '12.9'

@@ -2564,3 +2564,25 @@ body.cabview:has(#inspectModel:not([hidden]), #fovPanel:not([hidden])) :is(#runN
   .cabview #inspectModel:not([hidden]){font-size:0;gap:0;padding-inline:7px}
   .cabview #inspectModel:not([hidden]) kbd{display:inline-block}
 }
+
+/* Keep the 7500's instrument glass clear at the default 98° travel view.
+   Its left edge is about 27% of the viewport height left of centre. */
+@media (max-width: calc(1870px + 52vh)) {
+  body.cabview #cameras[data-cab-model="7500"] {
+    flex-wrap: wrap;
+    justify-content: space-between;
+    width: clamp(270px, 50vw - 27vh - var(--pad) - 8px, 432px);
+  }
+  .cabview [data-cab-model="7500"] > i {flex-basis:100%; height:0}
+  .cabview [data-cab-model="7500"] button[data-cam] {padding-inline:5px !important; gap:4px}
+  .cabview [data-cab-model="7500"] button[data-cam] svg {display:none}
+  .cabview:has([data-cab-model="7500"]) #strainPanel {--strainTop:calc(var(--bar) + var(--pad) + 90px)}
+  .cabview:has([data-cab-model="7500"]) #restart {top:calc(var(--bar) + var(--pad) + 90px)}
+}
+@media (max-width: calc(820px + 54vh)) {
+  .cabview [data-cab-model="7500"] button[data-cam] {font-size:0 !important; padding-inline:2px !important}
+  .cabview [data-cab-model="7500"] button[data-cam] svg {display:block}
+  .cabview [data-cab-model="7500"] #strainToggle span {display:none}
+  .cabview [data-cab-model="7500"] > button:not([data-cam],#fovButton) {width:28px; padding:0}
+  .cabview [data-cab-model="7500"] #fovButton {padding:0 5px}
+}

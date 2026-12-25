@@ -100,7 +100,8 @@ test('A level monitor follows mast sway but does not arc with fork tilt', () => 
   near(s.local(cam.position).distanceTo(initial.clone().add(v(.023,0,-.085))), 0)
   const fixed = cam.position.clone()
   monitorCamera(s, cam, true)
-  assert.ok(cam.position.distanceTo(fixed) > .03)
+  near(cam.position.distanceTo(fixed), 0)
+  near(cam.getWorldDirection(v(0,0,0)).applyQuaternion(s.q.clone().invert()).y, Math.sin(4 * Math.PI / 180))
 })
 
 test('The yellow heading dot follows steering even when the spinner crosses it', () => withCab(ui => {

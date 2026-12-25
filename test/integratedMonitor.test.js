@@ -4,6 +4,7 @@ import { Group, PerspectiveCamera, Vector3 } from 'three'
 import { CabMonitor, integratedMode, homeEye, neutralGuideY } from '../src/cab.js'
 import { createDockDisplay, createReachDisplay, previewWindow } from '../src/reachDisplay.js'
 import { Sim } from '../src/physics.js'
+import { face } from '../src/inertia.js'
 import { truck, TPS, setPhysicsRate } from '../src/spec.js'
 import { mastExtension } from '../src/mast.js'
 
@@ -309,5 +310,35 @@ test('Mobile preview skips duplicate passes and refreshes immediately when enlar
     assert.equal(m.target.width,352)
     assert.equal(ren.passes,3)
     assert.equal(culls,3)
+  },
+))
+
+test('Reticle calibration follows reach and truck changes on both cab displays', () => screenTest(
+  ({view, monitor:m}) => {
+    for (const separate of [false,true]) for (const truck of ['7500','4250','7500']) {
+      const s = new Sim({truck, mass:0, height:.8, tilt:0})
+      view.current = s
+      view.separateForkMonitor = separate
+      view.cam.lookAt((s.dock ? view.truck.deck.dockDisplay : view.truck.deck.display).screen.getWorldPosition(new Vector3()))
+      view.cam.updateMatrixWorld()
+      m.size = 1
+      for (const reach of [0, s.spec.reach]) {
+        s.reach = reach
+        m.draw(s)
+        assert.equal(m.mode,separate ? 'separate' : 'preview')
+        const expected = neutralGuideY(m.cam, s.flex.length, s)
+        for (const line of [...m.guides, m.zero])
+          assert.ok(Math.abs((line.position.y-m.screen.position.y)*2/m.screen.scale.y-expected)<1e-10)
+        if (!separate) for (const mark of m.marks)
+          assert.ok(Math.abs(mark.position.y*2-expected)<1e-10)
+        if (!s.dock) for (const side of [-1,1]) {
+          const tip = s.world(face(s).add(new Vector3(side*s.spec.forkOffset,0,-s.flex.length)))
+          const line = (separate ? m.guides : m.marks)[side < 0 ? 0 : 1]
+          const x = line.position.x - side * (.5-153/512) * line.scale.x
+          const projectedX = 2*x / (separate ? m.screen.scale.x : 1)
+          assert.ok(Math.abs(projectedX - tip.project(m.cam).x)<1e-10)
+        }
+      }
+    }
   },
 ))

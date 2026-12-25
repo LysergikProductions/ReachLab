@@ -1,3 +1,4 @@
+import { lensOnMast, mastLens } from './reachCamera.js'
 import { reachConsole } from './reachCab.js'
 import { createReachDisplay, createDockDisplay, displayOff, previewWindow } from './reachDisplay.js'
 import { mastExtension } from './mast.js'
@@ -284,32 +285,40 @@ export function mastDetail(g, j) {
     }
   }
 }
-// A virtual lens moves sideways to see past a pallet. Its longitudinal
-// and vertical offsets stay fixed so picking up a pallet cannot move zero.
-const lensHeight = 0.098,
-  lensForward = 0.013
+// The 4250 monitor and the independent Forks view can look past a load.
+const lensHeight = 0.098, lensForward = 0.013
 const sideLens = (s) => (s.load ? 0.538 + (s.load.dx || 0) : 0)
 export function monitorCamera(s, cam, followForkTilt = false) {
-  const offset = new V(sideLens(s), lensHeight, -lensForward)
   cam.quaternion.copy(s.q)
-  if (followForkTilt) {
-    const rotation = forkRot(s)
-    offset.applyQuaternion(rotation)
-    cam.quaternion.multiply(rotation)
+  const rotation = followForkTilt && forkRot(s)
+  if (rotation) cam.quaternion.multiply(rotation)
+  if (s.dock) {
+    const offset = new V(sideLens(s), lensHeight, -lensForward)
+    if (rotation) offset.applyQuaternion(rotation)
+    cam.position.copy(s.world(face(s).add(offset)))
+  } else {
+    // Optional electronic tilt changes aim around the fixed optical centre.
+    // Nothing on the moving head, including a newly seated load, moves it.
+    cam.position.copy(s.world(lensOnMast(s)))
   }
-  // The level 7500 feed is tied to the non-tilting reach head. A high
-  // tilt pin now makes the heel describe an arc beneath this lens.
-  // On the 4250 the whole mast tilts and carries the lens with it.
-  const origin = followForkTilt || s.cfg?.truck === '4250' ? face(s) :
-    new V(s.shift + (s.mastDX || 0), s.h, -spec.head - s.reach + (s.mastDZ || 0))
-  cam.position.copy(s.world(origin.add(offset)))
   cam.updateMatrixWorld()
 }
 
-// A straight, unloaded tip at zero tilt, in the lens frame. Compute this
-// once when the screen is built. Neither the solver nor tilt drives the lines.
-export const neutralGuideY = (cam, length = spec.forkLength) =>
-  (-cam.projectionMatrix.elements[5] * lensHeight) / (length - lensForward)
+// A straight, level, unloaded tip with the current reach and tool.
+// The reference never follows tilt, load motion or blade deflection.
+const neutralDepth = (length, s) => s?.dock ? length - lensForward : length + (s?.reach || 0) + mastLens.z
+export const neutralGuideY = (cam, length = spec.forkLength, s) =>
+  -cam.projectionMatrix.elements[5] * (s?.dock ? lensHeight : mastLens.y) / neutralDepth(length, s)
+
+// Each guide has a tick 153 texels from the centre edge of a 512-wide
+// strip. Keep those ticks on the centred tip positions as the forks
+// recede from the mast. The integrated screen scales from 16:9 below.
+const tick = 153
+function guideSpan(cam, length = spec.forkLength, s) {
+  if (s?.dock) return .0995
+  const focalX = cam.projectionMatrix.elements[5] / (16 / 9)
+  return .0995 * focalX * spec.forkOffset / neutralDepth(length, s) * (512 / tick)
+}
 
 // Match the 0.0° precision of the tilt instrument even with bent tips.
 export const levelMark = (s) => Math.abs(s.tilt) < 0.05
@@ -400,10 +409,11 @@ export class CabMonitor {
     this.screenBounds = this.screen.geometry.boundingBox.clone().expandByScalar(0.001)
     const guideY = -0.0043 + 0.05597 * neutralGuideY(cam)
     this.guides = []
+    const span = guideSpan(cam)
     for (const side of [-1, 1]) {
       const guide = lit(
         texture(512, 32, (c) => {
-          const x = side < 0 ? 359 : 153
+          const x = side < 0 ? 512 - tick : tick
           for (const [colour, weight] of [
             ['#091e17de', 10],
             ['#70ff58', 5],
@@ -420,7 +430,7 @@ export class CabMonitor {
         }),
         true,
       )
-      this.guides.push(decal(g, guide, side * 0.04975, guideY, 0.01925, 0.0995, 0.00622))
+      this.guides.push(decal(g, guide, side * span / 2, guideY, 0.01925, span, 0.00622))
     }
     // The stationary lines mark nominal tip height. This separate zero
     // flag tells mechanical level apart from elastic sag or a tilting lens.
@@ -626,14 +636,17 @@ export class CabMonitor {
     }
     monitorCamera(s, this.cam, this.view.followForkTilt)
     if (compact) this.view.depot.visibility(this.cam)
-    // Calibrate to the installed, unloaded blade length once at a change
-    // of tool. Pitch, bending and load motion never drive the guides.
-    if (this.guideLength !== s.flex.length) {
-      this.guideLength = s.flex.length
-      const y = -0.0043 + 0.05597 * neutralGuideY(this.cam, this.guideLength)
-      for (const line of this.guides) line.position.y = y
-      this.zero.position.y = y
+    // Reproject for changes of reach, truck or attachment, including
+    // switches between trucks with the same installed blade length.
+    const y = -0.0043 + 0.05597 * neutralGuideY(this.cam, s.flex.length, s)
+    const span = guideSpan(this.cam, s.flex.length, s)
+    for (let i=0; i<2; i++) {
+      const line = this.guides[i]
+      line.position.x = i ? span / 2 : -span / 2
+      line.position.y = y
+      line.scale.x = span
     }
+    this.zero.position.y = y
     this.zero.visible = !!this.view.showForkZero && levelMark(s)
     if (embedded) {
       const scaleX = (16 / 9) / (aspect * this.screen.scale.x)

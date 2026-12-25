@@ -11,7 +11,7 @@ import { Fleet } from './fleet.js'
 import { Walker } from './walking.js'
 import { PushReadout } from './pushReadout.js'
 import { Wayfinding } from './wayfinding.js'
-import { SteeringKeys } from './steeringKeys.js'
+import { SteeringKeys, resetSteeringRamp } from './steeringKeys.js'
 import { ReachButtons } from './reachButtons.js'
 import { setDetail } from './walkaround.js'
 import { advanceFixed, maxElapsed } from './frameClock.js'
@@ -136,7 +136,7 @@ function clearKeys() {
   reachButtons.reset()
   steeringKeys.reset()
   lastSteer = 0
-  if (sim) sim.steerHold = 0
+  if (sim) resetSteeringRamp(sim)
 }
 function recordSteering(e) {
   if (e.code !== 'KeyA' && e.code !== 'KeyD' && !e.code.startsWith('Shift')) return
@@ -153,7 +153,7 @@ function pause(value) {
     holdPedal()
     if(walker) clearKeys()
     steeringKeys.reset(steerDirection(), fineSteering())
-    if (sim && Math.sign(sim.steerHold) !== steerDirection()) sim.steerHold = 0
+    if (sim && Math.sign(sim.steerHold) !== steerDirection()) resetSteeringRamp(sim)
     usb?.hush()
     pulseLeft=0
     brakePending = false
@@ -176,6 +176,7 @@ function updateSteering() {
   $('assistLabel').textContent = cfg.assist ? 'Auto-centre' : 'Hold'
 }
 function refreshModel() {
+  $('cameras').dataset.cabModel = sim.cfg.truck
   showCoast(cfg.coast)
   updateSteering()
   const t = sim.spec
@@ -710,7 +711,7 @@ function error(e) {
     (window.self !== window.top ? 'Download the HTML and open it directly in Chrome or Edge. ' : '') +
     (graphics
       ? 'This simulator needs WebGL 2. Check graphics acceleration and restart the browser.'
-      : 'If this repeats, share this message with the simulator version (3.0.4).')
+      : 'If this repeats, share this message with the simulator version (3.0.5).')
   $('error').hidden = false
 }
 function frame(now) {

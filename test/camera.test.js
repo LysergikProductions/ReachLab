@@ -1,9 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { PerspectiveCamera, Euler, Vector3 as V } from 'three'
+import { Group, Raycaster, PerspectiveCamera, Euler, Vector3 as V } from 'three'
 import { Sim } from '../src/physics.js'
 import { face, forkRot } from '../src/inertia.js'
 import { neutralGuideY, levelMark, monitorCamera, forkCamera } from '../src/cab.js'
+import { truckBoxes } from '../src/geometry.js'
+import { reachAssembly } from '../src/reachAssembly.js'
+import { cameraGuard } from '../src/reachCamera.js'
 import { truck as T } from '../src/spec.js'
 
 const lens = () => new PerspectiveCamera(52, 16 / 9, 0.021, 100)
@@ -35,30 +38,68 @@ test('Cab monitor defaults to a carriage-level lens with no tilt-induced rotatio
       })
       guides.forEach((y, i) => {
         assert.ok(y > last[i] && Math.abs(y) < 0.9)
-        if (tilt === 0 && !mass) close(y, neutralGuideY(cam))
-        if (tilt > 0) assert.ok(y > neutralGuideY(cam))
-        if (tilt < 0) assert.ok(y < neutralGuideY(cam))
+        if (tilt === 0 && !mass) close(y, neutralGuideY(cam, T.forkLength, s))
+        if (tilt > 0) assert.ok(y > neutralGuideY(cam, T.forkLength, s))
+        if (tilt < 0) assert.ok(y < neutralGuideY(cam, T.forkLength, s))
       })
       last = guides
     }
   }
 })
 
-test('Cab monitor translates with carriage height, side shift and reach on an inclined truck', () => {
+test('7500 monitor rises with the mast carriage and stays back through reach and side shift', () => {
+  const cam = lens()
   for (const mass of [0, 2041]) {
-    const s = new Sim({ mass, height: 0.35, tilt: 2 })
-    s.q.setFromEuler(new Euler(-0.14, 2.1, 0.035, 'YXZ'))
-    const cam = lens()
+    const s = new Sim({truck:'7500', mass, height:.35, tilt:2})
+    s.q.setFromEuler(new Euler(-.14, 2.1, .035, 'YXZ'))
     monitorCamera(s, cam)
-    const origin = s.local(cam.position).sub(face(s))
-    for (const [h, reach, shift] of [
-      [T.free, 0.3, -T.side],
-      [T.lift, T.reach, T.side],
-    ]) {
-      Object.assign(s, { h, reach, shift })
-      monitorCamera(s, cam)
-      close(s.local(cam.position).sub(face(s)).distanceTo(origin), 0)
-      assert.ok(cam.quaternion.equals(s.q))
+    const start = s.local(cam.position)
+    for (const h of [.35, T.free, T.lift]) for (const reach of [0,.3,T.reach])
+      for (const shift of [-T.side,0,T.side]) for (const tilt of [-3,0,4]) {
+        Object.assign(s, {h, reach, shift, tilt})
+        monitorCamera(s, cam)
+        const position = s.local(cam.position)
+        close(position.y - start.y, h - .35)
+        close(position.x, start.x)
+        close(position.z, start.z)
+        assert.ok(cam.quaternion.equals(s.q))
+        if (!tilt) {
+          const tip = s.world(face(s).add(new V(T.forkOffset, 0, -T.forkLength)))
+          close(tip.project(cam).y, neutralGuideY(cam, T.forkLength, s))
+        }
+      }
+  }
+})
+
+test('7500 pallet pickup leaves both cab feeds at the mast and the independent Forks view outboard', () => {
+  const s = new Sim({truck:'7500', mass:1100, height:1.4, extension:T.reach, shift:T.side})
+  const cam = lens(), full = lens(), pallet = s.load
+  for (const follow of [true,false]) {
+    s.load = null
+    monitorCamera(s, cam, follow)
+    const before = cam.matrixWorld.clone()
+    forkCamera(s, full)
+    const empty = full.position.clone()
+    s.load = pallet
+    monitorCamera(s, cam, follow)
+    assert.ok(cam.matrixWorld.equals(before))
+    forkCamera(s, full)
+    assert.ok(full.position.distanceTo(empty) > .5)
+    close(s.local(full.position).sub(face(s)).x, .538 + (pallet.dx || 0))
+  }
+})
+
+test('4250 monitor still travels with the slide and looks around a load', () => {
+  for (const mass of [0,1100]) for (const follow of [false,true]) {
+    const s = new Sim({truck:'4250', height:.35, mass})
+    const cam = lens()
+    for (const shift of [-T.side,T.side]) for (const tilt of [-3,0,5]) {
+      Object.assign(s, {shift, tilt})
+      monitorCamera(s, cam, follow)
+      const offset = new V(mass ? .538 + (s.load.dx || 0) : 0, .098, -.013)
+      if (follow) offset.applyQuaternion(forkRot(s))
+      close(s.local(cam.position).sub(face(s)).distanceTo(offset),0)
+      close(neutralGuideY(cam, s.flex.length, s), -.098*cam.projectionMatrix.elements[5]/(s.flex.length-.013))
     }
   }
 })
@@ -108,4 +149,41 @@ test('Guides are fixed at straight zero through loading, changes in tilt and ind
     assert.equal(levelMark({tilt: sign * 0.049}), true)
     assert.equal(levelMark({tilt: sign * 0.051}), false)
   }
+})
+
+test('7500 mast lens, guard contact and pallet stop match their separate moving frames', () => {
+  const body = new Group(), slide = new Group(), cam = lens()
+  const assembly = reachAssembly(body, slide, () => {})
+  const lensFace = body.getObjectByName('Mast camera glass')
+  assert.ok(lensFace)
+  const s = new Sim({truck:'7500', height:1.3, mass:0})
+  s.q.setFromEuler(new Euler(.014, .83, -.015, 'YXZ'))
+  for (const reach of [0,.033,.1,.25,.4,T.reach]) for (const shift of [-T.side,0,T.side])
+    for (const tilt of [-3,0,4]) {
+      Object.assign(s, {reach,shift,tilt,mastDX:.018,mastDZ:-.031})
+      assembly.update(s)
+      slide.position.copy(face(s))
+      slide.quaternion.copy(forkRot(s))
+      body.updateMatrixWorld()
+      slide.updateMatrixWorld()
+      monitorCamera(s, cam)
+      const optical = lensFace.localToWorld(new V(0,-.5,0))
+      close(s.world(optical).distanceTo(cam.position),0)
+      const boxes = truckBoxes(s)
+      const guard = boxes.find(b => b.pocketPart === 'camera')
+      const pad = boxes.find(b => b.pocketPart === 'stop')
+      const centre = s.local(guard.o)
+      close(centre.distanceTo(optical.clone().add(new V(0,0,guard.l[2]-cameraGuard.recess))),0)
+      close(guard.e[2].distanceTo(new V(0,0,1).applyQuaternion(s.q)),0)
+      close(s.local(pad.o).distanceTo(slide.localToWorld(new V(.119,.058,.042))),0)
+      if (!tilt) {
+        // Both nominal tip positions must clear the linkage and guard
+        // without masking any steel during the cab camera render pass.
+        for (const side of [-1,1]) {
+          const line = slide.localToWorld(new V(side*T.forkOffset,0,-T.forkLength)).sub(optical)
+          const ray = new Raycaster(optical, line.clone().normalize(), cam.near, line.length())
+          assert.equal(ray.intersectObjects([body,slide]).length,0)
+        }
+      }
+    }
 })

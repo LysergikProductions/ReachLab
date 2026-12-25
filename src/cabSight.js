@@ -1,7 +1,7 @@
 // Both the worker and local fallback use the same sampled truck geometry.
 import { SightTester, bestSightline } from './sightSolver.js'
 import { Vector3, Matrix4, Box3 } from 'three'
-import { homeEye, placeInCab } from './cab.js'
+import { placeInCab } from './cab.js'
 import { travelPose } from './cabTurn.js'
 import { forkMinimum } from './forkmesh.js'
 import { tipLocal, toe } from './flex.js'
@@ -125,8 +125,7 @@ var instanceMatrix = new Matrix4(),
       return { parts: this.parts, changed: this.changed, retired: o }
     }
   }
-var centreEye = homeEye(),
-  minimumEye = new Vector3(-0.255, 1.635, -0.172),
+var minimumEye = new Vector3(-0.255, 1.635, -0.172),
   maximumEye = new Vector3(0.233, 2.092, 0.206)
 function smoothStep(t, A, e) {
   let i = clamp((t - A) / (e - A), 0, 1)
@@ -151,7 +150,8 @@ function createSightWorker() {
 // lift envelopes. Positive Z is rearward in the cab. Stay inside the same
 // eye box as manual lean, including the 4250's offset operator stance.
 export function naturalEye(s) {
-  const start = placeInCab(travelPose(s).eye,s).y
+  const eye = travelPose(s).eye
+  const start = placeInCab(eye.clone(),s).y
   const rise = smoothStep(s.h, start, s.spec.lift)
   // The operator stands off centre on the 4250. Favour one sustained
   // gap through the guard instead of trading sides as each rib crosses.
@@ -161,7 +161,9 @@ export function naturalEye(s) {
   // A slight dip near the 4250's top stop opens the gap under the
   // last guard rib, exposing more of the underside behind the edge.
   const drop = .064 * rise + (s.dock ? .034 * smoothStep(rise, .7, 1) : 0)
-  return new Vector3(x, y - drop, centreEye.z + .068 * rise)
+  // Begin at this truck's travel stance. Both sightlines finish just
+  // inside the rear limit of the manual lean box.
+  return new Vector3(x, y - drop, eye.z + (.204 - eye.z) * rise)
 }
 function visibilityPoints(t, A, e = placeInCab(travelPose(t).eye, t)) {
   if (A.kind === 'pallet') return A.points

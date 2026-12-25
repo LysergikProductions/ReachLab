@@ -11,7 +11,7 @@ from launch import start_run
 root = Path(__file__).resolve().parents[1]
 build = Path(os.getenv('REACHLAB', root / 'ReachLab.html')).resolve()
 fields = ['cabFov', 'turnForwardSpeed', 'turnReverseSpeed', 'turnCooldown']
-defaults = {'5500': [90, 0.3, 1.5, 0.8], '7500': [90, 1.5, 3, 0.8], '4250': [90, 1.5, 3, 0.8]}
+defaults = {'5500': [90, 0.3, 1.5, 0.8], '7500': [98, 1.5, 3, 0.8], '4250': [90, 1.5, 3, 0.8]}
 custom = {'5500': [91, 0.4, 1.1, 0], '7500': [79, 2.2, 3.1, 0.9], '4250': [72, 1.8, 2.6, 1.2]}
 turn = {'5500': True, '7500': False, '4250': False}
 errors, remote = [], []

@@ -34,7 +34,7 @@ for (const truck of ['4250','7500']) {
     }
     advance(1/60,180)
     assert.equal(sight.kind,'tips')
-    assert.ok(view.eye.z-home.z>.06 && view.eye.z<=.206)
+    assert.ok(Math.abs(view.eye.z - .204) < 1e-6 && view.eye.z > home.z)
     assert.ok(view.tilt>.5)
     s.h=.5
     advance(1/60,180)

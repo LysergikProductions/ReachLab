@@ -228,13 +228,12 @@ export class View {
   setCabFov(value) {
     const picker = this.current?.picker
     const pose = this.mode === 'Cab' ? this : this.cabPose
-    const reach = this.current?.cfg?.truck === '7500'
-    const rest = reach && travelPose(this.current, this.cabFov)
+    const rest = !picker && travelPose(this.current, this.cabFov)
     const tips = picker && this.mode === 'Cab' && this.look === 0 && this.tilt === pickerTipPitch(this.cabFov, this.h)
     const rear = !picker && this.mode === 'Cab' && this.look === Math.PI && this.tilt === rearPitch(this.cabFov)
     this.cabFov = clamp(Math.round(value), 40, 105)
     if (this.mode === 'Cab') this.zoom = 1
-    if (reach && pose?.look === rest.look && pose.tilt === rest.tilt)
+    if (rest && pose?.look === rest.look && pose.tilt === rest.tilt)
       pose.tilt = travelPose(this.current, this.cabFov).tilt
     if (rear) this.tilt = rearPitch(this.cabFov)
     if (tips) {
@@ -244,7 +243,7 @@ export class View {
     if (this.cabTurn.motion) {
       this.cabTurn.motion.zoom = 1
       const motion = this.cabTurn.motion
-      if (reach && motion.direction > 0) motion.pitch = travelPose(this.current, this.cabFov).tilt
+      if (!picker && motion.direction > 0) motion.pitch = travelPose(this.current, this.cabFov).tilt
       if (!picker && motion.direction < 0) motion.pitch = rearPitch(this.cabFov)
       if (picker && motion.direction > 0 && !motion.manual) motion.pitch = pickerTipPitch(this.cabFov, this.h)
     }
@@ -352,13 +351,11 @@ export class View {
     else {
       const pose = travelPose(this.current, this.cabFov)
       this.eye = pose.eye
-      if (this.autoSight || this.current?.cfg?.truck === '7500') {
-        if (!this.autoSight || !above || Math.cos(this.look) < 0) {
-          this.look = pose.look
-          this.tilt = pose.tilt
-        } else this.look = Math.atan2(Math.sin(this.look), Math.cos(this.look))
-        this.cabTurn.reset()
-      }
+      if (!this.autoSight || !above || Math.cos(this.look) < 0) {
+        this.look = pose.look
+        this.tilt = pose.tilt
+      } else this.look = Math.atan2(Math.sin(this.look), Math.cos(this.look))
+      this.cabTurn.reset()
     }
     if (this.autoSight) {
       this.dirty = true
@@ -458,10 +455,11 @@ export class View {
       const turn = this.cabTurn.motion
       if (turn && !turn.manual && turn.direction > 0) turn.pitch = pitch
     }
-    // Keep the existing toolbar allowance for the raised-mast view on
-    // short windows. The travel view deliberately favours the console.
-    const toolbar = document.getElementById('cameras').getBoundingClientRect().bottom
-    this.lcdInset = clamp(toolbar + 4 - .15 * this.h, 0, 36)
+    // The upper-left corner of the 7500 glass is 5.1% down the canvas
+    // at its default lens. Clear the fixed header on shorter displays
+    // without changing magnification or following the wrapping toolbar.
+    const header = document.querySelector('header').getBoundingClientRect().bottom
+    this.lcdInset = clamp(header + 1 - .051 * this.h, 0, 36)
     this.dpr = Math.min(devicePixelRatio || 1, this.low ? 1 : 1.5)
     const scale = this.dpr * (this.low ? .79 : 1)
     const pixels = this.touch && this.low ? Math.min(scale, Math.sqrt(900000 / (this.w * this.h))) : scale

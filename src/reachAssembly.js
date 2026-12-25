@@ -7,6 +7,7 @@ import * as T from 'three'
 import { activeStress, stressColour } from './strain.js'
 import { box, cyl, mesh, group } from './art.js'
 import { DEG, truck } from './spec.js'
+import { mastLens, cameraGuard } from './reachCamera.js'
 import { tiltPivot } from './inertia.js'
 import { bakeTrim } from './trim.js'
 
@@ -36,8 +37,14 @@ const mm = 0.001
 function block(g, colour, x, y, f, width, height, depth) {
   return box(g, colour, x * mm, y * mm, -f * mm, width * mm, height * mm, depth * mm)
 }
+// Spend the close-up geometry on the ram and the hose wrap. Small pipes
+// and fasteners share lighter profiles, with the same radii and axes.
+const pipe = new T.CylinderGeometry(1, 1, 1, 8)
+const stud = new T.CylinderGeometry(1, 1, 1, 12)
 function bearing(g, colour, x, y, f, r, length, axis = 'x') {
-  return cyl(g, colour, x * mm, y * mm, -f * mm, r * mm, length * mm, axis)
+  const part = cyl(g, colour, x * mm, y * mm, -f * mm, r * mm, length * mm, axis)
+  if (r <= 16) part.geometry = r <= 9 ? pipe : stud
+  return part
 }
 function fastener(g, x, y, f, r, depth, colour = bright) {
   const geo = new T.CylinderGeometry(r * mm, r * mm, depth * mm, 6)
@@ -134,7 +141,28 @@ function guides(g, front) {
     }
   }
 }
+// Recessed lens and skid plate on the rear lifting frame. The front pin
+// lies 774 mm above the level heel. The rear pin sits 227 mm behind it.
+function mastCamera(g) {
+  const x = mastLens.x / mm, y = mastLens.y / mm - 774, f = 227 - mastLens.z / mm
+  const front = f + cameraGuard.recess / mm, w = cameraGuard.width / mm
+  const depth = cameraGuard.depth / mm, h = cameraGuard.height / mm
+  block(g, paint, x, y - h/2 + 2, front - depth/2, w, 4, depth)
+  block(g, ink, x, y + 2, front - depth + 3, w, h - 4, 6)
+  block(g, black, x, y, f - 19, 38, 26, 23)
+  for (const k of sides) {
+    block(g, paint, x + k * (w/4 + 10), y + 2, front - 6, w/2 - 20, h - 4, 12)
+    block(g, slate, x + k * 78, y + 2, front - 21, 30, h - 4, 18)
+    bearing(g, steel, x + k * 53, y, front, 4.5, 2, 'z')
+    bearing(g, gold, x + k * 32, y - h/2, front - 14, 3, 1, 'y')
+  }
+  bearing(g, edge, x, y, f - 6, 12, 5, 'z')
+  bearing(g, black, x, y, f - 2.5, 10, 3, 'z')
+  bearing(g, 0x284d66, x, y, f - .5, 7, 1, 'z').name = 'Mast camera glass'
+  bearing(g, 0x9cd2ee, x - 2, y + 3, f + .2, 1.3, .4, 'z')
+}
 function fixed(g) {
+  mastCamera(g)
   guides(g, false)
   // The anchor is recessed between the mast rails.
   for (const k of sides) {
@@ -161,10 +189,48 @@ function fixed(g) {
   }
   bearing(g, steel, 0, -20, -185, 12, 128)
 }
+// The short service loop stays on the travelling head. The illustrated
+// route goes from the hard line to the upper port above the tilt trunnion.
+// Each turn shares its edges with a dark seam and a narrow yellow stripe.
+function tiltFeed(g) {
+  const path = new T.CatmullRomCurve3([
+    [-86,-535,56], [-85,-535,30], [-64,-525,-14],
+    [-25,-533,-43], [-12,-561,-48], [-12,-586,-48],
+  ].map(([x,y,f]) => new T.Vector3(x * mm,y * mm,-f * mm)))
+  const turns = 12, sides = 8
+  const { normals, binormals } = path.computeFrenetFrames(turns, false)
+  const centres = path.getSpacedPoints(turns)
+  const point = (t, a, radius) => {
+    const i = Math.min(turns - 1, Math.floor(t)), u = t - i
+    const mix = values => values[i].clone().lerp(values[i+1], u)
+    return mix(centres).addScaledVector(mix(normals), -radius * mm * Math.cos(a))
+      .addScaledVector(mix(binormals), radius * mm * Math.sin(a))
+  }
+  function strip(colour, start, end, r0, r1) {
+    const points = [], index = []
+    for (let i = -1; i < turns; i++) for (let j = 0; j <= sides; j++) {
+      const v = j / sides, angle = v * 2 * Math.PI, k = points.length
+      const along = offset => T.MathUtils.clamp(i + v + offset, 0, turns)
+      points.push(point(along(start),angle,r0), point(along(end),angle,r1))
+      if (j < sides) index.push(k,k+1,k+2, k+1,k+3,k+2)
+    }
+    const geo = new T.BufferGeometry().setFromPoints(points).setIndex(index)
+    geo.computeVertexNormals()
+    mesh(g, geo, colour, 0, 0, 0)
+  }
+  strip(0xb3a938, 0, .09, 8.7, 9)
+  strip(0x242729, .09, .79, 9, 8.2)
+  strip(black, .79, 1, 8.2, 8.7)
+  bearing(g, steel, -86, -535, 58, 10.5, 20, 'z')
+  bearing(g, steel, -12, -590, -48, 10, 15, 'y')
+  bearing(g, gold, -12, -600, -48, 10, 5, 'y')
+}
 function travelling(g) {
   guides(g, true)
+  tiltFeed(g)
   block(g, ink, 0, -130, 95, 508, 82, 14)
-  block(g, edge, 0, -782, 7, 266, 22, 118)
+  // The transverse tie sits above the optical path between the shoes.
+  block(g, edge, 0, -728, 7, 244, 16, 118)
   for (const k of sides) {
     bearing(g, black, 86*k, -430, 66, 6, 516, 'y')
     for (const y of [-184,-673]) bearing(g, steel, 86*k, y, 66, 8, 23, 'y')
@@ -204,8 +270,10 @@ function cradle(g) {
     block(g, steel, k * 112.5, -295, 7, 23, 210, 8)
     block(g, slate, k * 35.5, -468, 3, 21, 51, 36)
     bearing(g, slate, k * 35.5, -476, -11, 26, 21)
-    fastener(g, k * 53.5, -476, -11, 9, 5)
+    fastener(g, k * 53.5, -476, -11, 9, 5, gold)
   }
+  // Exposed end of the keeper beside the polished tilt rod.
+  bearing(g, bright, -62, -476, -11, 3, 12)
   block(g, paint, 0, -138, 35.5, 596, 40, 39)
   block(g, paint, 0, -471.5, 35.5, 596, 53, 39)
   block(g, edge, 0, -194.5, 50, 584, 15, 68)
@@ -224,10 +292,13 @@ function actuator(parent, name, tilt, body) {
   const barrel = body(parent, name + ' cylinder', g => {
     const back = tilt ? -64 : 34, end = tilt ? 60 : 252, radius = tilt ? 43 : 36
     bearing(g, paint, 0, 0, (back + end) / 2, radius, end - back, 'z')
-    bearing(g, ink, 0, 0, back + 7, radius + 1, 14, 'z')
+    bearing(g, ink, 0, 0, back + 6.5, radius + 1, 15, 'z')
     bearing(g, slate, 0, 0, end + 9.5, radius + 2, 19, 'z')
     bearing(g, gold, 0, 0, end + 19.5, radius - 11, 2, 'z')
-    if (!tilt) {
+    if (tilt) {
+      // A small clearance lets the port rock under the fixed coupling.
+      bearing(g, edge, -12, 38, 0, 11, 12, 'y')
+    } else {
       block(g, edge, 0, 0, 22, 44, 36, 32)
       bearing(g, edge, 0, 0, 0, 20, 44)
     }
@@ -281,23 +352,16 @@ function slide(g) {
   block(g, slate, 0, 634, -48, 828, 22, 46)
   for (let i = -4; i <= 4; ++i)
     block(g, paint, 84 * i, 753, -50, 14, 216, 30)
-  // Operator-identified blue depth stop and recessed camera, based on
-  // photo 0450. The virtual sight line may move to see past a payload.
-  block(g, blue, 119, 58, -53, 174, 70, 42)
-  block(g, black, 119, 54, -21, 166, 56, 22)
-  block(g, edge, 119, 27, -37, 150, 6, 12)
-  for (const x of [45, 193]) bearing(g, bright, x, 87, -34, 5, 11, 'z')
-  block(g, paint, -119, 58, -65, 174, 70, 18)
-  block(g, black, -119, 58, -48, 77, 54, 16)
-  for (const k of sides) {
-    block(g, ink, -119 + k * 83, 58, -37, 8, 70, 38)
-    block(g, ink, -119, 58 + 31 * k, -37, 158, 8, 38)
-    bearing(g, steel, -119 + k * 66, 58, -53, 6, 8, 'z')
+  // Only the blue pallet stop rides on the side-shifting fork slide.
+  // Split the backing plate at its joint and show the fasteners below it.
+  block(g, blue, 119, 58, -61, 174, 70, 26)
+  block(g, 0x104680, 119, 58, -47, 174, 70, 2)
+  block(g, blue, 119, 58, -39, 174, 70, 14)
+  block(g, black, 119, 55, -21, 166, 58, 22)
+  for (const x of [45, 119, 193]) {
+    bearing(g, steel, x, 23, -57, 5, 5, 'y')
+    bearing(g, bright, x, 88, -34, 4, 11, 'z')
   }
-  bearing(g, edge, -119, 58, -34, 22, 12, 'z')
-  bearing(g, black, -119, 58, -26, 18, 5, 'z')
-  bearing(g, 0x2d5067, -119, 58, -22, 12, 3, 'z')
-  bearing(g, 0x9cd2ee, -122, 63, -20, 3, 1.5, 'z')
 }
 
 // Sample the same transverse stations as the reduced bar solver. Switching

@@ -1,9 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Euler, PerspectiveCamera, Vector3 as V } from 'three'
-import { face, forkRot } from '../src/inertia.js'
+import { face, forkRot, onDockMast } from '../src/inertia.js'
 import { CabTurn, travelPose, pickerPose, forwardPitch, rearPitch, rearEye, pickerTipPitch } from '../src/cabTurn.js'
 import { homeEye, placeInCab } from '../src/cab.js'
+import { cabDefaults } from '../src/cabProfiles.js'
 import { Sim } from '../src/physics.js'
 import { View } from '../src/view.js'
 import { DT, DEG, aisleCentres, rackRuns, levels } from '../src/spec.js'
@@ -757,15 +758,15 @@ test('5500 gate turn requires a stopped, parallel cab alongside a real rack and 
   close(v.look,-Math.PI/2)
 })
 
-test('7500 and 5500 put the mast and controls in the reference framing at 90°', () => {
+test('All three cabs frame the mast and controls at their own default FOV', () => {
   const before = globalThis.document
   try {
     globalThis.document = {getElementById: () => ({})}
     for (const model of ['7500','5500','4250']) {
-      const v = cab(), s = v.current = new Sim({truck:model, spawn:'open', height:.17})
-      v.cabFov = 90
+      const v = cab(), s = v.current = new Sim({truck:model, spawn:'open', height:.17, tilt:model==='4250' ? 5 : 0})
+      v.cabFov = cabDefaults(model).cabFov
       v.w = 2048
-      v.h = s.picker ? 1055 : 1052
+      v.h = s.picker ? 1055 : s.dock ? 1061 : 1054
       v.cabTurn = new CabTurn(model)
       v.reset()
       const pose = [v.look, v.tilt, ...v.eye.toArray()]
@@ -778,17 +779,35 @@ test('7500 and 5500 put the mast and controls in the reference framing at 90°',
       }
       if (s.dock) {
         near(v.eye,homeEye())
-        close(v.look,0)
-        close(v.tilt,-.18)
+        // Monitor corners, mast crown and lower power disconnect.
+        // The reference crop omits the 53 px header.
+        const glass = (x,y) => new V(x*.084,.0035+y*.0433125,.0202)
+          .applyEuler(new Euler(-.024,.664,0,'YXZ')).add(new V(-.223,1.792,-.562))
+        check(glass(-1,1),483,232+53)
+        check(glass(1,1),732,241+53)
+        check(glass(-1,-1),519,350+53)
+        check(glass(1,-1),756,338+53)
+        check(onDockMast(s,new V(-.3135,2.101,-1.3395)),800,116+53)
+        check(onDockMast(s,new V(.3135,2.101,-1.3395)),1148,110+53)
+        const cap = new V(.075,.005,.032).applyAxisAngle(new V(1,0,0),-.908).add(new V(0,.090,-.148))
+          .applyAxisAngle(new V(0,1,0),.515).add(new V(.014,1.068,-.381))
+        check(cap,928,806+53)
       } else if (s.picker) {
         // Upper left of the capacity plate and centre of the controls.
         check(new V(.4675,1.6155,.724-.115),432,532)
         check(new V(0,1.333,.724-.163),936,803)
       } else {
         // The Reach reference starts just below the 53 px header.
-        check(new V(-.398,1.586,-.574),749,416+53)
-        check(new V(.398,1.586,-.574),1281,428+53)
-        check(new V(.308,1.342,-.426),1214,627+53)
+        check(new V(-.398,1.586,-.574),784,431+53)
+        check(new V(.398,1.586,-.574),1253,442+53)
+        check(new V(-.397,1.970,-.5787),741,180+53)
+        check(new V(.397,1.970,-.5787),1300,167+53)
+        check(new V(.308,1.342,-.426),1201,626+53)
+        check(new V(.260,1.301,-.270),1194,741+53)
+        const glass = (x,y) => new V(x*.084,.0035+y*.0433125,.0202)
+          .applyEuler(new Euler(.16,.17,0,'YXZ')).add(new V(-.215,2.08,-.526))
+        check(glass(-1,1),742,1+53)
+        check(glass(1,-1),905,104+53)
       }
       for (const sign of [1,-1]) {
         v.cabTurn.begin(v, s.picker ? sign : -sign)
@@ -809,9 +828,9 @@ test('7500 and 5500 put the mast and controls in the reference framing at 90°',
   }
 })
 
-test('7500 a narrow lens gives the lifting forks more room and preserves manual aim', () => {
+for (const truck of ['7500', '4250']) test(truck+' · a narrow lens gives the lifting forks more room and preserves manual aim', () => {
   const v = cab()
-  v.current = new Sim({truck:'7500',spawn:'open'})
+  v.current = new Sim({truck,spawn:'open'})
   v.cabFov = 90
   Object.assign(v, travelPose(v.current, v.cabFov))
   const start = v.tilt

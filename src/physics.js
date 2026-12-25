@@ -14,7 +14,7 @@ import {initPush, truckCart, pushContacts, advancePush} from './pushback.js'
 import { configureTurnBands, resetTurnLimit, stepTurnLimit, governGroundSpeed } from './dockSpeed.js'
 import { resetDriveRpm, sampleDriveRpm, keySteeringRate, baseRate } from './steeringRate.js'
 import { resetFine, updateFine, liftScale } from './fineControl.js'
-import { keyboardStep } from './steeringKeys.js'
+import { keyboardStep, resetSteeringRamp } from './steeringKeys.js'
 import { configureDocks, configureTrailer, vans, inboundFreight, laneZ, van } from './shipment.js'
 import { createBed } from './suspension.js'
 import { floorHeight, floorTerrain, floorVelocity, wheelTerrain, joint, bedAt } from './dockSurface.js'
@@ -226,7 +226,7 @@ export class Sim {
     this.shift = cfg.shift
     this.tilt = cfg.tilt
     this.steer = 0
-    this.steerHold = 0
+    resetSteeringRamp(this)
     this.discAngle = 0
     this.lockCount = 0
     this.centring = false
@@ -421,7 +421,7 @@ export class Sim {
     this.tip = this.fallen = this.centring = false
     this.firstLift = this.cutoffAt = null
     this.tractionRef = null
-    this.steerHold = 0
+    resetSteeringRamp(this)
     resetFine(this)
     this.liftTime = this.handle = this.steer = this.discAngle = this.speed = this.groundSpeed = this.peak = 0
     this.corners = cornersFor(this.cfg)
@@ -620,7 +620,7 @@ export class Sim {
   steerFor(command, dt, keyboard, fine, encoder) {
     if (command) this.centring = false
     // Signed simulated seconds. A reversal always starts a fresh ramp.
-    if (!keyboard || !command || this.steerHold * command < 0) this.steerHold = 0
+    if (!keyboard || !command || this.steerHold * command < 0) resetSteeringRamp(this)
     if (dt <= 0) return
     if (Math.abs(command) === 1) {
       // Update the speed of the A/D movement, even during an uninterrupted
@@ -647,7 +647,7 @@ export class Sim {
     if (this.picker && guided(this)) steerOnWire(this, u)
     else if (!this.powerLoss && this.deadmanTime <= steerDelay && (!u.brake || u.encoder || u.steer || u.keyParts || u.center))
       this.steering(u)
-    else this.steerHold = 0
+    else resetSteeringRamp(this)
     // Preserve handle response, including the faster return to neutral.
     // The height/reach governor acts downstream on propulsion only.
     this.handle = u.brake ? 0 : move(this.handle, u.drive || 0, DT * (u.drive ? handleRate : returnRate))
@@ -1175,6 +1175,8 @@ export class Sim {
         if (a.stage) dv.addScaledVector(up.clone().applyQuaternion(forkRot(this)).applyQuaternion(this.q),
           a.stage * (mastExtension(this) - oldRails) / DT)
       }
+      if (a.pocketPart === 'camera')
+        dv.add(new V(this.mastVX || 0, this.act.h, this.mastVZ || 0).applyQuaternion(this.q))
       if (!this.dock && !this.picker && a.kind === 'mast' && a.stage)
         dv.add(new V(this.mastVX || 0, (mastExtension(this) - oldRails) / DT, this.mastVZ || 0).applyQuaternion(this.q))
       const spin = (a.kind === 'fork' || a.kind === 'load' || a.kind === 'carriage' || (a.kind === 'mast' && (this.dock||this.picker))) ? hinge : null

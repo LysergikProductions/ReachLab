@@ -2,6 +2,7 @@ import { guideWidth, guideCentre, guideDepth, guideSections } from './pickerGuid
 import {addPushFixtures} from './pushSpec.js'
 import {addOverheadFixtures, overheadBottom} from './overhead.js'
 import {pipeContact} from './pipeContact.js'
+import { cameraGuard, mastLens, lensOnMast } from './reachCamera.js'
 import { heelRise } from './pivot.js'
 import { floorHeight, joint, bedAt } from './dockSurface.js'
 import { van } from './shipment.js'
@@ -250,7 +251,8 @@ export function hullsClearOfFloor(s) {
   // World up in chassis coordinates projects local positions onto world Y.
   const n = up.clone().applyQuaternion(s.q.clone().invert())
   const dock = s.cfg.truck === '4250'
-  const base = 0.04
+  // At low lift the mast camera skid can sit below the chassis.
+  const base = dock || s.picker ? .04 : Math.min(.04, s.h + mastLens.y - cameraGuard.height / 2)
   // All chassis-fixed shapes fit within 0.68 m laterally and 1.73 m
   // longitudinally. Check tilting rails separately in their own frame.
   if (!(n.y > 0 && s.o.y + n.y * base - (s.picker?.712:.68) * Math.abs(n.x) - 1.73 * Math.abs(n.z) > minY)) return false
@@ -453,20 +455,23 @@ export function truckBoxes(s, protectOperator = false) {
   else if (s.flex.clamp)
     box(loc.add(new V(0, 0.442, 0.044).applyQuaternion(rot)), 0.787, 0.9, 0.078, 'carriage', wq)
   else {
-    // Shanks, backrest and low fittings share the tilted heel frame. A
-    // recessed camera guard can pass into an empty pocket, unlike a
-    // single solid rectangle across the entire carriage.
+    // Shanks, backrest and blue stop share the tilted heel frame.
     const front = (x, y, z, w, h, d, name) => {
       box(new V(x, y, z).applyQuaternion(rot).add(loc), w, h, d, 'carriage', wq)
       out.at(-1).pocketPart = name
     }
     front(0, 0.477, 0.063, 0.876, 0.768, 0.074, 'carrier')
     front(0, 0.8765, 0.0525, 0.876, 0.031, 0.095, 'backrest')
-    for (const side of [-1, 1]) {
+    for (const side of [-1, 1])
       front(side * T.forkOffset, 0.25, 0.022, T.forkWidth, 0.51, 0.044, 'shank')
-      front(side * 0.119, 0.058, side > 0 ? 0.040 : 0.044, 0.174, 0.07,
-        side > 0 ? 0.060 : 0.052, side > 0 ? 'stop' : 'camera')
-    }
+    front(0.119, 0.058, 0.042, 0.174, 0.07, 0.064, 'stop')
+  }
+  if (!dock && !s.picker) {
+    // Fixed to the lift carriage even when a drum attachment is fitted.
+    const guard = lensOnMast(s)
+    guard.z += cameraGuard.depth / 2 - cameraGuard.recess
+    box(guard, cameraGuard.width, cameraGuard.height, cameraGuard.depth, 'mast')
+    out.at(-1).pocketPart = 'camera'
   }
   if (s.cfg.attachment === 'clamp') addClampHulls(s, out, wq, box)
   if (s.load) {

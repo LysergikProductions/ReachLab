@@ -123,3 +123,33 @@ test('A disabled steering interval clears the ramp and never accumulates deferre
   near(s.steer,before)
   near(s.steerHold,0)
 })
+
+test('A moving lock reversal crosses centre identically in the live, local and worker simulations',()=>{
+  setPhysicsRate(120)
+  for(const truck of ['7500','5500']) {
+    const s=new Sim({truck,spawn:'open',assist:false,height:.31,mass:truck==='7500'?1361:0})
+    const u={drive:.4,keySteer:true,steer:1}
+    for(let i=0;i<3*TPS;i++) s.step({...u,steer:-1})
+    near(s.steer,-s.spec.steerLimit)
+    for(let i=0;i<3*TPS && s.steer < -9*DEG;i++) s.step(u)
+    assert.ok(s.groundSpeed>1 && s.steer<0)
+    near(s.steerCarry,.4)
+    const p=new Predictor()
+    p.read(s,u)
+    const worker=makeTask()({state:structuredClone(snapshot(s)),input:u})
+    let from, to
+    for(let i=0;i<TPS/2;i++){
+      s.step(u)
+      for(const point of [worker[i],p.queue[i]]) {
+        near(point.steer,s.steer)
+        near(point.steerHold,s.steerHold)
+        near(point.steerCarry,s.steerCarry)
+      }
+      if(s.steer>=-5*DEG) from??=i
+      if(s.steer>=5*DEG) to??=i
+    }
+    // Faster than a second tap ramp, still well below the unassisted rate.
+    assert.ok((to-from)*DT>.20 && (to-from)*DT<.38)
+    assert.ok(!s.tip)
+  }
+})

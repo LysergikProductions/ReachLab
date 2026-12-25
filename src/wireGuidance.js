@@ -3,6 +3,7 @@
 // controlled here. The contact solver still moves the vehicle.
 import { guidePaths, guideSlowDistance } from './guidePaths.js'
 import { DT, DEG, clamp } from './spec.js'
+import { resetSteeringRamp } from './steeringKeys.js'
 
 // 1031794/001E §3 GuideSet and Acquire defaults, SI units.
 const acquire = .44704
@@ -127,7 +128,7 @@ export function readGuide(s, u) {
 export function steerOnWire(s, u) {
   const g = s.guidance
   s.centring = false
-  s.steerHold = 0
+  resetSteeringRamp(s)
   if (s.powerLoss || s.tip || s.deadmanTime > 0) return
   const length = s.spec.wheelbase
   const lateral = g.tractor - (length - tractor) * Math.sin(g.heading)

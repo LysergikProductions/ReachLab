@@ -6,13 +6,14 @@ import { truck, dockTruck, hoistRate } from '../src/spec.js'
 import { mastExtension } from '../src/mast.js'
 
 const build = read('ReachLab.html','utf8')
+const {version} = JSON.parse(read('package.json','utf8'))
 for(const id of ['7500','4250','5500']) {
   test(id + ' · the offline reference opens the same file as the standalone guide',()=>{
     const standalone = read('guides/'+id+'.html','utf8')
     const link = build.match(new RegExp('<a id="guide'+id+'"[^>]*data-embedded="([^"]+)"'))
     assert.ok(link)
     assert.ok(Buffer.from(link[1],'base64').toString('utf8') === standalone, 'Run npm run build after editing a guide')
-    assert.match(standalone,/<title>[^<]*3\.0\.4/)
+    assert.equal(standalone.match(/<title>[^<]*ReachLab (\d+\.\d+\.\d+)/)?.[1], version)
     assert.doesNotMatch(standalone,/<(?:script|img|iframe|link)\b[^>]+(?:src|href)="(?!data:)/i)
     if(id !== '5500') assert.ok(guideHTML(id) === standalone, 'Rebuild the generated pages')
   })

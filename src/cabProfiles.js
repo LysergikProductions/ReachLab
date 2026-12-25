@@ -3,7 +3,7 @@
 export function cabDefaults(truck) {
   const picker = truck === '5500'
   return {
-    cabFov: 90,
+    cabFov: truck === '7500' ? 98 : 90,
     autoLook: picker,
     turnForwardSpeed: picker ? 0.3 : 1.5,
     turnReverseSpeed: picker ? 1.5 : 3,

@@ -118,7 +118,7 @@ test('USB, scripted steering, mouse disc, F and auto-centre retain their inward 
 })
 
 for (const truck of ['7500','5500']) for (const hz of [60,120,240]) {
-  test(truck+' eases through straight ahead and ramps up again at '+hz+' TPS',()=>{
+  test(truck+' carries a continuous lock-to-lock sweep through centre at '+hz+' TPS',()=>{
     setPhysicsRate(hz)
     for (const sign of [-1,1]) for (const fine of [false,true]) {
       const s=rig(-sign*1.52,-sign*100,truck)
@@ -127,7 +127,10 @@ for (const truck of ['7500','5500']) for (const hz of [60,120,240]) {
       // Both ramps have mean gain (.08 + 1.3) / 2 after the tap interval.
       const peakTime=truck==='7500' ? .45 : 1
       const toBand=peakTime+(1.52-14*DEG-rate*(.008+(peakTime-.1)*.69))/(rate*1.30)
-      const crossing=toBand + (14*DEG)/(1.22*rate)*Math.log(1.30/.08)
+      // Full lock carries 400 ms into the normal (unboosted) curve.
+      const gain=t=>.08+.92*smooth((t-.1)/.9)
+      const floor=gain(.4)
+      const crossing=toBand + (14*DEG)/((1.3-floor)*rate)*Math.log(1.30/floor)
       let lastSpeed=Infinity, seen=0
       for(let i=1;i<=Math.ceil((crossing+1.05)*hz);i++){
         const angle=s.steer, t=i/hz
@@ -140,19 +143,21 @@ for (const truck of ['7500','5500']) for (const hz of [60,120,240]) {
           lastSpeed=speed
           seen++
         }
-        if(t>crossing && t<crossing+.1){
-          near(sign*s.steer,(t-crossing)*rate*.08)
-          near(sign*s.steerHold,t-crossing)
+        if(t>crossing && t<crossing+.6){
+          const rest=t-crossing
+          // Independent Simpson integration of the outward cubic.
+          near(sign*s.steer,rest*rate*(floor+4*gain(.4+rest/2)+gain(.4+rest))/6)
+          near(sign*s.steerHold,.4+rest)
         }
-        if(t>crossing+1+DT) near(speed,rate)
+        if(t>crossing+.6+DT) near(speed,rate)
         near(s.discAngle,s.steer*s.cfg.tillerRatio)
       }
-      assert.ok(seen>4 && lastSpeed<.1*rate)
+      assert.ok(seen>4 && lastSpeed>=floor*rate && lastSpeed<.40*rate)
     }
   })
 }
 
-test('7500 return reaches full rate in 450 ms, preserving taps and the fresh outward ramp',()=>{
+test('7500 return reaches full rate in 450 ms, with a fresh ramp on a key reversal',()=>{
   for(const hz of [60,120,240]) for(const sign of [-1,1]) {
     setPhysicsRate(hz)
     const s=rig(-sign*1.52,0,'7500')
@@ -176,7 +181,7 @@ test('7500 return reaches full rate in 450 ms, preserving taps and the fresh out
   }
 })
 
-test('Exactly straight on a tick boundary also resets the inward boost',()=>{
+test('A short correction ending exactly at zero on a tick boundary retains the tap response',()=>{
   for (const hz of [60,120,240]) for (const truck of ['7500','5500']) {
     setPhysicsRate(hz)
     const slope=1.22/(14*DEG)
@@ -190,5 +195,53 @@ test('Exactly straight on a tick boundary also resets the inward boost',()=>{
       s.steering(u)
       near(s.steer,sign*.08*1.6*DT)
     }
+  }
+})
+
+test('Through-centre speed builds progressively with the uninterrupted sweep and resets on release',()=>{
+  for (const truck of ['7500','5500']) for (const hz of [60,120,240]) {
+    setPhysicsRate(hz)
+    let prior=0
+    for (const degrees of [10,14,35,43,50,60,87]) {
+      const s=rig(-degrees*DEG,0,truck)
+      const key={steer:1,keySteer:true}
+      let delta
+      for (let i=0;i<3*hz && s.steer<0;i++) {
+        const start=s.steer
+        s.steering(key)
+        delta=(s.steer-start)/DT
+      }
+      assert.ok(s.steer>=0)
+      // Estimate the effective outward ramp age at the crossing, independent
+      // of the fraction of the tick already into the new turn.
+      const credit=.40*smooth((degrees-14)/46)
+      assert.ok(s.steerHold>=credit-1e-10 && s.steerHold<=credit+DT+1e-10)
+      if (degrees<=14) assert.ok(delta<.09*1.6)
+      if (degrees>14 && degrees<=60) assert.ok(delta>prior)
+      prior=delta
+      const atRelease=s.steer
+      s.steering({})
+      near(s.steer,atRelease)
+      near(s.steerHold,0)
+      near(s.steerCarry,0)
+      s.steering(key)
+      near(s.steer-atRelease,.08*1.6*DT)
+    }
+  }
+})
+
+test('Releasing just before straight cancels the sweep, even for a same-tick re-press',()=>{
+  for (const truck of ['7500','5500']) for (const dir of [-1,1]) {
+    setPhysicsRate(120)
+    const s=rig(-dir*1.52,100,truck)
+    const cmd={keySteer:true,steer:dir}
+    for (let i=0;i<3*TPS && -dir*s.steer>2*DEG;i++) s.steering(cmd)
+    const start=s.steer
+    const rate=truck==='7500' ? .64+.96/(1+(s.groundSpeed/2.5)**2) : 1
+    near(s.steerCarry,.4)
+    s.steering({keyParts:[{steer:0,dt:0},{steer:dir,dt:DT}]})
+    near(s.steerCarry,0)
+    near((s.steer-start)*dir,.08*rate*DT)
+    near(s.steerHold,dir*DT)
   }
 })
