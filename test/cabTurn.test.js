@@ -797,17 +797,20 @@ test('All three cabs frame the mast and controls at their own default FOV', () =
         check(new V(.4675,1.6155,.724-.115),432,532)
         check(new V(0,1.333,.724-.163),936,803)
       } else {
-        // The Reach reference starts just below the 53 px header.
-        check(new V(-.398,1.586,-.574),784,431+53)
-        check(new V(.398,1.586,-.574),1253,442+53)
-        check(new V(-.397,1.970,-.5787),741,180+53)
-        check(new V(.397,1.970,-.5787),1300,167+53)
-        check(new V(.308,1.342,-.426),1201,626+53)
-        check(new V(.260,1.301,-.270),1194,741+53)
+        // At 98° the glass clears the toolbar and the top of the
+        // steering disc is visible above the strip of key bindings.
+        check(new V(-.398,1.586,-.574),812,536)
+        check(new V(.398,1.586,-.574),1274,574)
+        check(new V(-.397,1.970,-.5787),739,302)
+        check(new V(.397,1.970,-.5787),1375,316)
+        check(new V(.308,1.342,-.426),1200,737)
+        check(new V(.260,1.301,-.270),1180,849)
         const glass = (x,y) => new V(x*.084,.0035+y*.0433125,.0202)
           .applyEuler(new Euler(.16,.17,0,'YXZ')).add(new V(-.215,2.08,-.526))
-        check(glass(-1,1),742,1+53)
-        check(glass(1,-1),905,104+53)
+        check(glass(-1,1),720,144)
+        check(glass(1,-1),911,247)
+        const rim = s.world(new V(-.332,1.225,-.117)).project(v.cam)
+        assert.ok(rim.y > -.82 && rim.y < -.65 && rim.x < 0)
       }
       for (const sign of [1,-1]) {
         v.cabTurn.begin(v, s.picker ? sign : -sign)
@@ -847,4 +850,22 @@ for (const truck of ['7500', '4250']) test(truck+' · a narrow lens gives the li
   v.setCabFov(90)
   v.cabTurn.advance(v,1)
   close(v.tilt, start)
+})
+
+test('4250 · both the rear light pool and fork tips fit in the default overhead view', () => {
+  const before=globalThis.document
+  const panel={getBoundingClientRect:()=>({width:0})}
+  try {
+    globalThis.document={querySelector:()=>panel,getElementById:()=>panel}
+    const v=cab(), s=new Sim({truck:'4250',spawn:'open'})
+    Object.assign(v,{mode:'Overhead',elv:1.566,az:0,detail:-1})
+    v.camera(s)
+    for (const z of [-3.35,s.spec.rearEdge+3.4+.28]) {
+      const p=s.world(new V(0,0,z)).project(v.cam)
+      assert.ok(Math.abs(p.y)<.85 && Math.abs(p.x)<.5 && Math.abs(p.z)<1)
+    }
+  } finally {
+    if(before===undefined) delete globalThis.document
+    else globalThis.document=before
+  }
 })

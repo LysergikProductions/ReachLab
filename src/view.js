@@ -11,6 +11,7 @@ import { CabSight } from './cabSight.js'
 import * as T from 'three'
 import { V, pi } from './art.js'
 import { Depot } from './depot.js'
+import { DockSpot } from './dockSpot.js'
 import { Vehicle } from './truck.js'
 import { ParkedArt } from './parked.js'
 import { chargerArt } from './chargerArt.js'
@@ -455,11 +456,6 @@ export class View {
       const turn = this.cabTurn.motion
       if (turn && !turn.manual && turn.direction > 0) turn.pitch = pitch
     }
-    // The upper-left corner of the 7500 glass is 5.1% down the canvas
-    // at its default lens. Clear the fixed header on shorter displays
-    // without changing magnification or following the wrapping toolbar.
-    const header = document.querySelector('header').getBoundingClientRect().bottom
-    this.lcdInset = clamp(header + 1 - .051 * this.h, 0, 36)
     this.dpr = Math.min(devicePixelRatio || 1, this.low ? 1 : 1.5)
     const scale = this.dpr * (this.low ? .79 : 1)
     const pixels = this.touch && this.low ? Math.min(scale, Math.sqrt(900000 / (this.w * this.h))) : scale
@@ -533,7 +529,11 @@ export class View {
       // Keep the short truck's rear step clear of the speed readout on
       // laptop displays. Fade this offset out as the mast extends.
       const lowCab = dock && !top ? 0.136 * clamp(3.235 - height, 0, 1) : 0
-      const point = s.world(new V(0, height * 0.465 - lowCab, s.picker ? -1.186 : dock ? -1.275 : -0.996 - s.reach * 0.35))
+      // Fit the rear spot and fork tips in the 4250 plan view. Ease
+      // back to the mast pivot as the user zooms in to line up a pallet.
+      const planOffset = top && dock ? 1.375 * T.MathUtils.smoothstep(this.zoom, .68, 1) : 0
+      const point = s.world(new V(0, height * 0.465 - lowCab,
+        s.picker ? -1.186 : dock ? -1.275 + planOffset : -0.996 - s.reach * 0.35))
       if (s.tip) point.y = Math.max(0.67, point.y)
       target = point
       cam.fov = top ? 42 : 43
@@ -580,8 +580,7 @@ export class View {
     if (top && dock && height+s.o.y<2.94 && target.x< -9 && target.x> -23 && this.elv>1.559)
       cam.near=Math.max(.026,cam.position.y-3.03)
     if (!fork) cam.lookAt(target)
-    const insetY = cab && !dock && !s.picker ? (this.lcdInset || 0) * Math.max(0, Math.cos(this.look)) : 0
-    cam.setViewOffset(this.w, this.h, bias * 0.5, cab ? -insetY : -2, this.w, this.h)
+    cam.setViewOffset(this.w, this.h, bias * 0.5, cab ? 0 : -2, this.w, this.h)
     cam.updateMatrixWorld()
     this.depot.frameTrailers(this.mode, cam.position, target)
   }
@@ -735,6 +734,7 @@ export class View {
     g.restore()
   }
   walkFrame(s) {
+    this.dockSpot?.off()
     this.looseSteel(s)
     const cam=this.cam
     this.depot.update(s)
@@ -796,6 +796,8 @@ export class View {
     // Choose the active glass before painting this frame's instrument layout.
     this.monitor.place(s)
     this.truck.update(s, gauges)
+    if (s.dock && !this.dockSpot) this.dockSpot = new DockSpot(this.scene, this.truck.dock.cab.blueSpot)
+    this.dockSpot?.update(s)
     if (this.touch) {
       const deck = this.truck.deck
       const grip = s.picker ? this.truck.pickerCab.control : s.dock ? deck.dockControls.control : deck.control

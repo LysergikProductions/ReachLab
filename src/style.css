@@ -2565,13 +2565,16 @@ body.cabview:has(#inspectModel:not([hidden]), #fovPanel:not([hidden])) :is(#runN
   .cabview #inspectModel:not([hidden]) kbd{display:inline-block}
 }
 
-/* Keep the 7500's instrument glass clear at the default 98° travel view.
-   Its left edge is about 27% of the viewport height left of centre. */
-@media (max-width: calc(1870px + 52vh)) {
+/* The left edge of the 7500 display is about 29vh left of centre
+   at 98° and 31vh at 94°. Keep the camera controls beside it. */
+@media (max-width: calc(1900px + 64vh)) {
+  .cabview [data-cab-model="7500"] > button[data-cam] {padding-inline:5px; gap:4px}
+}
+@media (max-width: calc(1700px + 64vh)) {
   body.cabview #cameras[data-cab-model="7500"] {
     flex-wrap: wrap;
     justify-content: space-between;
-    width: clamp(270px, 50vw - 27vh - var(--pad) - 8px, 432px);
+    width: clamp(270px, 50vw - 32vh - var(--pad) - 8px, 432px);
   }
   .cabview [data-cab-model="7500"] > i {flex-basis:100%; height:0}
   .cabview [data-cab-model="7500"] button[data-cam] {padding-inline:5px !important; gap:4px}
@@ -2579,10 +2582,40 @@ body.cabview:has(#inspectModel:not([hidden]), #fovPanel:not([hidden])) :is(#runN
   .cabview:has([data-cab-model="7500"]) #strainPanel {--strainTop:calc(var(--bar) + var(--pad) + 90px)}
   .cabview:has([data-cab-model="7500"]) #restart {top:calc(var(--bar) + var(--pad) + 90px)}
 }
-@media (max-width: calc(820px + 54vh)) {
+@media (max-width: calc(820px + 64vh)) {
   .cabview [data-cab-model="7500"] button[data-cam] {font-size:0 !important; padding-inline:2px !important}
   .cabview [data-cab-model="7500"] button[data-cam] svg {display:block}
   .cabview [data-cab-model="7500"] #strainToggle span {display:none}
   .cabview [data-cab-model="7500"] > button:not([data-cam],#fovButton) {width:28px; padding:0}
   .cabview [data-cab-model="7500"] #fovButton {padding:0 5px}
+}
+
+/* Leave the physical steering wheel visible beside the speed panel.
+   Keep the full-size wheel inspector and the touch controls unchanged. */
+@media (max-width: calc(1050px + 76vh)) {
+  .cabview:has([data-cab-model="7500"]) #drive:has(#inspector[hidden]) {
+    gap:7px;
+    padding-inline:9px;
+    transform-origin:left bottom;
+  }
+  .cabview:has([data-cab-model="7500"]) #drive:has(#inspector[hidden]) #steerMode {
+    min-width:70px;
+    padding-inline:3px;
+  }
+}
+@media (max-width: calc(880px + 76vh)) {
+  .cabview:has([data-cab-model="7500"]) #drive:has(#inspector[hidden]) {transform:scale(.86)}
+}
+@media (max-width: calc(760px + 76vh)) {
+  .cabview:has([data-cab-model="7500"]) #drive:has(#inspector[hidden]) {transform:scale(.74)}
+}
+@media (max-aspect-ratio: 3/2) {
+  .cabview:has([data-cab-model="7500"]) #drive:has(#inspector[hidden]) {
+    left:50%;
+    transform:translateX(-50%) scale(.74);
+    transform-origin:center bottom;
+  }
+}
+@media (max-width: calc(565px + 62vh)) {
+  body.cabview #cameras[data-cab-model="7500"] {transform:scale(.76); transform-origin:top left}
 }

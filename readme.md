@@ -1,4 +1,4 @@
-# ReachLab 3.0.5
+# ReachLab 3.0.6
 
 Pick a mixed order from a warehouse rack with the ReachWorks 5500. Unload trailers with the 4250 Dockstocker or put freight away with the 7500 single reach. All three trucks share one warehouse, and the physics, instruments, audio and 3D models run offline.
 
@@ -6,9 +6,19 @@ Pick a mixed order from a warehouse rack with the ReachWorks 5500. Unload traile
 
 [![A 7500 working the pushback lane over the open trailer at Dock 09](screenshots/dock-09.jpg)](https://lysergikproductions.com/reachlab/)
 
+## New in 3.0.6
+
+**7500 cab view.** The driver stands higher and farther forward. At the default 98° field of view, the cab monitor, leading edge of a low, retracted bare pallet and part of the steering wheel fit together. If you saved a narrower view, choose **Cab → FOV → Reset** and press **Home**.
+
+**7500 lift tracking.** Follow now leans back and slightly farther right as the load rises above eye level. It looks through the guard from the same side when you set down a pallet. Drag to override the view. Mast steel, cargo and the backrest can still block the pallet edge.
+
+**4250 rear light.** Press **3** for Overhead. The lamp under the rear guard projects a blue spot about 3.4 m behind the bumper on level ground. Watch it sweep around a corner or cross a sloping dock plate. It stays on while the powered truck is occupied, even at rest.
+
+[3.0.6 camera and lighting checks](verification/release-3.0.6.md)
+
 ## New in 3.0.5
 
-**7500 cab view.** The Reach now starts at 98° vertical FOV. From the lower stance, you can see the upper display, the aisle, the moulded console and the top of the steering wheel together. If you already saved a different lens, choose **Cab → FOV → Reset** and press **Home**. The Dockstocker and Order Picker keep their 90° defaults.
+**7500 cab view.** Version 3.0.5 introduced the 98° vertical field of view on the Reach and a lower stance. If you already saved a different lens, choose **Cab → FOV → Reset** and press **Home**. The Dockstocker and Order Picker keep their 90° defaults.
 
 **Steering through centre.** Hold A or D from a large steering angle on the Reach or Order Picker to carry speed into the opposite turn. Small corrections still slow to tap speed at centre. Release the key to stop in Hold mode. Tap again for fine adjustments.
 

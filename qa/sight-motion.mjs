@@ -32,7 +32,7 @@ const hz = 60, dt = 1/hz
 assert.equal(TPS % hz,0)
 const v = Object.assign(Object.create(View.prototype),{
   mode:'Cab', truck, detail:-1, zoom:1, autoSight:true, cabTurn:{},
-  w:1280, h:800, lcdInset:14, depot:{wall:{},frameTrailers:noop}, cam:new PerspectiveCamera(77,1.6,.026,95),
+  w:1280, h:800, depot:{wall:{},frameTrailers:noop}, cam:new PerspectiveCamera(77,1.6,.026,95),
 })
 v.monitor = new CabMonitor(v)
 const round = x => Math.round(x * 1000) / 1000
@@ -177,4 +177,40 @@ function sweep(model,mass) {
   }))
 }
 for (const model of ['7500','4250']) for (const mass of [0,1100]) sweep(model,mass)
+
+// Match the low, back-tilted empty pallet and the same pallet at shelf height.
+// Ray-test the top of the leading board over the real 7500 backrest.
+function checkReachViews() {
+  const s=new Sim({truck:'7500', height:.19, mass:29, tilt:4, shift:-.037, spawn:'open'})
+  const sight=new CabSight(()=>null), rest=travelPose(s,98)
+  Object.assign(v,{sight,current:s,...rest,eye:rest.eye.clone(),cabFov:98})
+  const pose=()=>{
+    v.monitor.place(s)
+    truck.update(s)
+    truck.inspection.visible=false
+    truck.load.visible=!!s.load
+    v.camera(s)
+  }
+  for(let i=0;i<2*TPS && s.h>.1945;i++) s.step({lift:-1,fine:true})
+  for(let i=0;i<TPS/2;i++) s.step({})
+  assert.ok(Math.abs(s.h-.19)<.002)
+  pose()
+  const box=s.pickup.box
+  const base=s.local(new V(box.p.x,box.p.y,box.p.z))
+  const rot=s.q.clone().invert().multiply(box.q)
+  const leading=[-.16,-.11,-.06,0,.06,.11,.16].map(x=>
+    new V(x,box.p.height,.005-halfDepth(box.p)).applyQuaternion(rot).add(base))
+  sight.connect()
+  sight.local.load(sight.scene.collect(v,s,leading))
+  assert.ok(leading.every(p=>sight.local.clear(v.eye,p)), 'leading board hidden behind the backrest')
+  for(let i=0;i<9*TPS && s.h<2.8;i++) s.step({lift:1})
+  for(let i=0;i<2*TPS && s.h<3.1125;i++) s.step({lift:1,fine:true})
+  for(let i=0;i<TPS;i++) s.step({})
+  assert.ok(Math.abs(s.h-3.12)<.002 && s.load?.mass===29)
+  pose()
+  for(let i=0;i<240;i++) {sight.tick(v,s,dt,false);v.camera(s)}
+  assert.ok(v.eye.x>rest.eye.x && v.tilt>.4 && sight.last.visible>0, 'lost the right-hand sightline')
+  console.log('7500, 29 kg, 3.12 m',mm(v.eye),'mm',round(v.tilt/DEG),'degrees',sight.last.visible,'clear rays')
+}
+checkReachViews()
 console.log('PASS')

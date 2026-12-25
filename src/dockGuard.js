@@ -5,6 +5,7 @@
 import * as T from 'three'
 import { group, mesh, roundBox, cyl, decal, texture, V, pi } from './art.js'
 import { bakeTrim } from './trim.js'
+import { dockTruck } from './spec.js'
 
 const mat=(color,metalness=.28,roughness=.43)=>new T.MeshStandardMaterial({color,metalness,roughness})
 const black=mat(0x22272d), side=mat(0x292f35), edge=mat(0x383f45),
@@ -170,10 +171,12 @@ function lattice(g){
   }
 }
 
-// A rear-facing blue lens below the aft crossmember, its yoke and its
-// lead running into a grommet behind the lamp. No projected beam.
+// Aim the offset yoke at the truck centreline 3.4 m behind the bumper
+// on level ground. The projected spot follows the lenses' actual +Z axis.
 function workLight(g){
   const a=named(g,'Rear blue lamp',-.331,2.087,.107)
+  const dx=-a.position.x, dz=dockTruck.rearEdge+3.4-a.position.z
+  a.rotation.y=Math.atan2(dx,dz)
   roundBox(a,side,0,.064,.024,.095,.012,.049,.004)
   for(const sign of [-1,1]){
     const x=sign*.036
@@ -183,19 +186,21 @@ function workLight(g){
     bolt(a,x*.58,.058,.026,.006,'y',-1)
   }
   const head=group(a)
-  head.rotation.x=.27
+  head.rotation.x=Math.atan2(a.position.y,Math.hypot(dx,dz))
   roundBox(head,black,0,0,0,.067,.102,.065,.027)
   for(let j=-3;j<=3;j++)roundBox(head,edge,.007*j,0,-.032,.0036,.068,.017,.0017)
   roundBox(head,shade,0,0,.027,.065,.102,.019,.009)
   roundBox(head,steel,0,0,.037,.054,.093,.006,.003)
   roundBox(head,black,0,0,.04,.051,.09,.004,.002)
-  const lens=new T.MeshStandardMaterial({color:0x3d61eb,emissive:0x1135ae,metalness:.21,roughness:.18})
+  const optics=named(head,'Blue spot optics',0,0,.046)
+  const lens=new T.MeshStandardMaterial({color:0x152963,emissive:0x276aff,emissiveIntensity:0,metalness:.21,roughness:.18})
+  optics.setActive=on=>{lens.emissiveIntensity=on?2.4:0}
   const glass=new T.SphereGeometry(1,24,14)
   for(const k of [-1,1]){
     const y=.021*k
     cyl(head,steel,0,y,.042,.022,.005,'z')
     cyl(head,shade,0,y,.045,.0205,.003,'z')
-    mesh(head,glass,lens,0,y,.046).scale.set(.019,.019,.008)
+    mesh(optics,glass,lens,0,y,0).scale.set(.019,.019,.008)
     for(const j of [-1,1])bolt(head,.021*j,.039*k,.041,.0021,'z')
   }
   const wiring=new T.CatmullRomCurve3([[.014,.011,-.031],[.024,.018,-.069],[.072,.007,-.075],
@@ -204,6 +209,7 @@ function workLight(g){
   roundBox(a,black,.114,.082,-.054,.061,.028,.059,.006)
   cyl(a,shade,.113,.067,-.043,.010,.006)
   for(const i of [-1,1])bolt(a,.114+i*.022,.068,-.045,.003,'y',-1)
+  return optics
 }
 
 export function dockCab(parent){
@@ -214,7 +220,7 @@ export function dockCab(parent){
   upright(uprights,true)
   upright(uprights,false)
   lattice(rails)
-  workLight(fittings)
+  guard.blueSpot=workLight(fittings)
   for(const section of [uprights,rails,fittings]) finish(section)
   return guard
 }

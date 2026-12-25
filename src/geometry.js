@@ -87,6 +87,30 @@ export function obb(o, q, w, h, d, kind) {
     c: x * Math.abs(i.z) + y * Math.abs(j.z) + z * Math.abs(k.z),
   }
 }
+// Intersect an oriented physics hull without traversing the render meshes.
+// A non-unit direction returns the ray parameter in units of that vector.
+const rayOffset = new V()
+export function hullHit(ray, b) {
+  const d = rayOffset.subVectors(ray.origin,b.o)
+  let a = 0,
+    z = Infinity
+  for (let i = 0; i < 3; i++) {
+    const x = d.dot(b.e[i]),
+      v = ray.direction.dot(b.e[i]),
+      size = b.l[i]
+    if (Math.abs(v) < 1e-10) {
+      if (Math.abs(x) > size) return Infinity
+      continue
+    }
+    const t = (-size - x) / v,
+      u = (size - x) / v
+    a = Math.max(a, Math.min(t, u))
+    z = Math.min(z, Math.max(t, u))
+    if (a > z) return Infinity
+  }
+  return a
+}
+
 export const fixed = depot.solid.map((b) => obb(new V(b.x, b.y, b.z), q0, b.w, b.h, b.d, b.kind))
 addPushFixtures(obb, fixed)
 addOverheadFixtures(obb, fixed)

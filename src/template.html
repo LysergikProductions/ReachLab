@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Reach Lab 3.0.5 • ReachWorks 5500, 7500 &amp; 4250</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Reach Lab 3.0.6 • ReachWorks 5500, 7500 &amp; 4250</title>
 <style>/*CSS*/</style></head>
 <body>
 <section id="boot" role="status" aria-live="polite">
- <div><b>REACH<span>LAB</span> <small>3.0.5</small></b>
+ <div><b>REACH<span>LAB</span> <small>3.0.6</small></b>
  <h1 id="bootStep">Opening the simulator…</h1>
  <p id="bootHelp">If this screen stays here, download the HTML file and open it in desktop Chrome or Edge.</p>
  <noscript>JavaScript is disabled in this window.</noscript>
@@ -765,14 +765,17 @@
  <div class="inputline"><label for="mouseRange">Mouse travel from centre to full command</label><b id="rangeLabel">200 px</b></div>
  <input id="mouseRange" type="range" min="80" max="480" step="10" value="200">
  <h3>Cab view</h3>
+ <p>Use <b>Cab → FOV → Reset</b> to restore the active truck’s default lens. Press <b>Home</b> to restore the travel view.</p>
  <section class="pickerHelp">
- <p>The Reach starts at 98° vertical FOV so you can see the upper display, the console and part of the wheel together. The Dockstocker and Order Picker start at 90°. Use <b>Cab → FOV → Reset</b> to restore the active truck’s default lens. Press <b>Home</b> to restore the travel view. On the 5500, press <b>Z</b> for a closer look at the console.</p>
+ <p>The Order Picker starts at 90° vertical FOV. Press <b>Z</b> for a closer look at the console.</p>
  <p><b>Turn with travel direction</b> is enabled by default on the launch screen. As you drive truck first with <b>W</b>, you look toward the power unit. Driving forks first with <b>S</b> turns you toward the aisle and angles the view down. The angle adjusts to your field of view so both bare tips stay near the lower edge. A load can hide them. Stop to hold your last view.</p>
  <p>With automatic turns on, the view tilts down as you rise. Alongside a rack, you look towards the nearer shelf with the console still in view. When you reverse, you step towards that rack and look back along the forks. In the cross aisle you move back to centre. Drag or lean for a manual view. Press <b>Home</b> to follow the platform again.</p>
  <p>Switch automatic turns on or off in <b>Cab → FOV</b>. Each model remembers both switch speeds and the cooldown you choose in <b>Setup</b>. The 5500 defaults to <b>0.3 km/h</b> toward the tractor and <b>1.5 km/h</b> toward the forks. If Shift or a raised platform limits travel speed, the turn threshold drops to at most 80% of the speed cap.</p>
  <p>For a closer look at the pallet, press <b>End</b> while facing the console. Press it again to return, or press <b>Z</b> from any angle. These controls also work with automatic turns off. Drag, lean or zoom to take over during a turn.</p>
  </section>
  <section class="tiltHelp">
+ <p><b>7500 Reach</b> starts at 98° vertical FOV. The higher travel view shows the mast display, the front edge of a low, retracted bare pallet and part of the wheel. As the forks rise above eye level, the driver leans back and farther right to look through the guard.</p>
+ <p><b>4250 Dockstocker</b> starts at 90° vertical FOV. Press <b>3</b> for Overhead to see the blue spot about 3.4 m behind the bumper on level ground. It stays on while the truck is powered and occupied, even at rest.</p>
  <p><b>Follow pallet edge or fork tips</b> is on by default in Cab. Tracking starts when the undersides of both forks rise above the driver’s normal eye level. The view eases back as the forks rise, keeping the pallet edge or bare tips in the upper part of the view and leaving room for the cab display. It makes finer sightline adjustments as the lift slows. When the forks descend below eye level, the tracking view eases back to the aisle. The checkbox stays on.</p>
  <p>Drag to look or lean at any time. Your view holds until you move the carriage with a lift or lower command. Follow resumes only above eye level. <b>Home</b> centres the view and resumes tracking if the forks are high enough. Switch Follow off in Cab → FOV or Setup to keep full control at any height.</p>
  <p>Cab → FOV shows how many points are visible from the selected eye position. The driver stays inside the cab, so a load or beam can still block the view. Automatic turns and the fork monitor have separate settings.</p>

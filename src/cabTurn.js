@@ -57,10 +57,10 @@ export function travelPose(s, fov = 90) {
   // Keep the fork tips in frame as they pass eye level on a narrower lens.
   const pitchScale = Math.min(1, fov / 90)
   if (s?.cfg?.truck === '7500') {
-    // Match the 98° reference at the monitor, mast rails and console.
-    // Lower the eye within the lean box, keeping the mast centred in view.
-    eye.set(.090, 1.784, .166)
-    return {eye, look:.0865, tilt:-.338 * pitchScale}
+    // Look over the load backrest at a low pallet. Leave enough room
+    // above the physical wheel for the full mast display and its bezel.
+    eye.set(.072, 2.070, .042)
+    return {eye, look:.133, tilt:-.604 * pitchScale}
   }
   // The 4250 eye box is already offset to the right pad by placeInCab.
   if (s?.cfg?.truck === '4250') return {eye, look:.058, tilt:-.363 * pitchScale}

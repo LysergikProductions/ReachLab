@@ -1,4 +1,4 @@
-# ReachLab 3.0.5 technical reference
+# ReachLab 3.0.6 technical reference
 
 Open **ReachLab.html** in a WebGL 2 browser with JavaScript enabled. The [launch screen](src/launch.js) opens before the 3D renderer. Its previews are embedded WebPs rendered from the simulator by `python qa/launch-art.py`. Choosing a truck opens its load and environment controls. The 5500 with a 29 kg pallet starts in aisle A. The [feature guide](features.md) covers all three models and the loading dock. The older 4250 and 7500 static export notes below apply to those vehicles only.
 
@@ -286,6 +286,12 @@ Press **1** for the cab or **6 → Display** for a close-up. Use **O** to change
 
 Use **Cab → FOV** or **Setup** to change **Hide preview at**. The 3.0 km/h default is an estimate based on the workplace description. The slider covers 1.0–6.0 km/h in increments of 0.1 km/h. **Separate fork monitor** restores the dedicated camera on the right and the full instrument layout on the left. On the 4250 this second display hangs from the right side of the overhead guard. In either dual-screen cab **K** cycles normal, large and off. The browser remembers these settings where local storage is available. In Mouse Y mode, use **K** so the mouse buttons remain available for fork movement.
 
+### 4250 rear blue spot
+
+The [twin lenses](src/dockGuard.js) share an optical axis angled down and slightly inward from the left side of the overhead guard. Their aim point on flat concrete is 3.4 m behind the bumper. The distance and beam spread are simulator settings chosen for visibility.
+
+The [projector](src/dockSpot.js) casts a grid of 169 rays from the lenses onto the current slab, drain, leveller or trailer bed. Each ray checks nearby fixture, parked vehicle and stock collision shapes for obstructions. The visible patch follows the surface with a small rendering offset. It simulates a floor light only. An obstacle masks the patch without receiving a second projected image on its face. Charging, loss of traction power and leaving the cab switch off the lenses and projection.
+
 ### 7500 mast camera
 
 The [lens and guard](src/reachCamera.js) sit on the lifting frame at the mast. They follow lift and mast sway. The [blue pallet bumper](src/reachAssembly.js) moves with the fork slide, so extension, tilt and side shift change what the camera sees. The guard and bumper each have their own contact shape. Picking up a pallet leaves the lens in place. Its centre stringer and boards can obscure the view.
@@ -310,16 +316,16 @@ The default camera stays below 10.30 m while aligned. As lift increases, the cam
 | --- | ---: | ---: | ---: | ---: |
 | 5500 facing the power unit, forks up to 0.34 m | 105 mm | 100 mm | 18 mm | 22.1° |
 | 5500 facing the power unit on open floor, forks at 4.77 m and above | 90 mm | 0 mm | 0 mm | 57.9° |
-| 7500 facing the forks | 125 mm | −128 mm | 30 mm | 19.4° |
+| 7500 facing the forks | 107 mm | 158 mm | −94 mm | 34.6° |
 | 4250 facing the forks | 0 mm | 0 mm | 0 mm | 20.8° |
 
-The 5500 faces the opposite way in the truck frame, so right and back reverse with it. Its forward view rises with the platform. With automatic turns enabled, a cubic smoothstep interpolates between the two postures using fork height. On open floor the downward tilt levels off at 4.77 m of lift (4.884 m at the platform). The same mapping runs in reverse as the platform descends. Manual aim, lean, rack checks and the view towards the forks take precedence. On the 7500 the eye is 90 mm right of the chassis centreline and 1.784 m above the chassis reference. The view turns 5.0° left towards the mast. The overhead display, console and top of the steering wheel fit in the same desktop view. At narrower fields of view, the initial downward angle decreases to leave room for the rising forks. The 4250 keeps its eye position beside the right pad and turns 3.3° left to frame the mast and instrument panel.
+The 5500 faces the opposite way in the truck frame, so right and back reverse with it. Its forward view rises with the platform. With automatic turns enabled, a cubic smoothstep interpolates between the two postures using fork height. On open floor the downward tilt levels off at 4.77 m of lift (4.884 m at the platform). The same mapping runs in reverse as the platform descends. Manual aim, lean, rack checks and the view towards the forks take precedence. On the 7500 the eye is 72 mm right of the chassis centreline and 2.070 m above the chassis reference. The view turns 7.6° left towards the mast. This higher, forward stance frames the display, the front of a low bare pallet and the top of the steering wheel at the default lens. Extension, tilt, cargo and the load backrest can still obstruct the edge. At narrower fields of view, the initial downward angle decreases to leave room for the rising forks. The 4250 keeps its eye position beside the right pad and turns 3.3° left to frame the mast and instrument panel.
 
 **5500 alongside a rack.** The camera uses the platform centre, the truck heading and the ends of both rack runs to identify the near side. The camera starts to favour the nearer rack at 0.30 m off the aisle centreline and reaches the full offset at 0.88 m. The effect fades over the last 1.35 m of each run and as the truck turns from 7° to 20° away from parallel. The view works with the wire switch in either position. The side glance blends in over 0.34 to 1.72 m of fork lift. At 5.43 m fork height (5.54 m on the platform display) and the reference screen width, the left glance is 20.9° left and 39.8° down. The right glance is 19.5° right and 33.5° down. Narrow screens turn further towards the shelf.
 
 **5500 reverse step.** The driver looks straight along the forks as the eye settles up to 240 mm from centre on the tether side or 210 mm on the other side. A narrow portrait lens limits the step to leave room for the far tip. The head follows the turn over the whole arc, dipping 12 mm and shifting 35 mm away from the console at mid-turn. These distances are visual estimates. Only the camera moves. The operator mass and the simulated truck balance stay unchanged.
 
-**Follow pallet edge or fork tips** starts as both fork undersides clear the normal eye line. Follow blends in over 255 mm. The operator gradually leans back as the forks rise, up to a nominal 68 mm at full lift. The view leaves space below the working edge for the display. Narrow fields of view give priority to the tips or edge.
+**Follow pallet edge or fork tips** starts as both fork undersides clear the normal eye line. Follow blends in over 255 mm. On the 7500 the operator leans back and to the right. The nominal eye moves from 72 to 98 mm right of centre, with a minimum of 82 mm right for the fully engaged sightline search. The same lateral preference applies when placing a pallet and withdrawing the bare forks. At full lift the nominal rearward movement from the travel stance is 162 mm on the 7500 and 68 mm on the 4250. The view leaves space below the working edge for the display. Narrow fields of view give priority to the tips or edge.
 
 The camera favours a steady posture while lifting and makes finer corrections through gaps in the guard as motion slows. New visibility checks retain the current head and gaze velocity. The mast, guard and load can still block the view. Drag to look or lean manually. That pose holds until an operator lift or lower command moves the carriage, or **Home** resets the view. Disable Follow in **Cab → FOV** or **Setup** to stay in manual control.
 

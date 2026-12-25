@@ -152,7 +152,7 @@ export class SightTester {
 }
 export function bestSightline(
   t,
-  { kind: A, targets: e, offset: i, previous: n, nominal: s, tipNormal: r, tipThickness: a },
+  { kind: A, targets: e, offset: i, previous: n, nominal: s, tipNormal: r, tipThickness: a, minEyeX = -.216 },
 ) {
   let l = e.map((E) => new Vector3().fromArray(E)),
     c = A === 'pallet',
@@ -185,7 +185,7 @@ export function bestSightline(
   }
   function y(E, k, T) {
     if (
-      E < -.216 ||
+      E < minEyeX ||
       E > 0.178 ||
       k < 1.68 ||
       k > 2.04 ||
@@ -208,6 +208,7 @@ export function bestSightline(
   // small corrections before considering distant windows in the guard.
   y(...s)
   if (n) y(...n)
+  if (minEyeX > d.x - .032) y(minEyeX, d.y, d.z)
   for (const side of [-1, 1]) {
     y(d.x + side * .043, d.y, d.z)
     y(d.x, d.y + side * .048, d.z)

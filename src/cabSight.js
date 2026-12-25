@@ -153,17 +153,18 @@ export function naturalEye(s) {
   const eye = travelPose(s).eye
   const start = placeInCab(eye.clone(),s).y
   const rise = smoothStep(s.h, start, s.spec.lift)
-  // The operator stands off centre on the 4250. Favour one sustained
-  // gap through the guard instead of trading sides as each rib crosses.
+  // Stay on the same side of the guard with or without a pallet,
+  // including the instant the load transfers to a rack.
   const loaded = !!(s.load || s.pickup?.box)
-  const x = s.dock ? (loaded ? .115 : .102) : (loaded ? -.002 : -.015)
-  const y = s.dock ? (loaded ? 1.838 : 1.794) : (loaded ? 1.838 : 1.816)
+  const x = s.dock ? (loaded ? .115 : .102) : eye.x + .026
+  const y = s.dock ? (loaded ? 1.838 : 1.794) : (loaded ? 1.796 : 1.816)
   // A slight dip near the 4250's top stop opens the gap under the
   // last guard rib, exposing more of the underside behind the edge.
   const drop = .064 * rise + (s.dock ? .034 * smoothStep(rise, .7, 1) : 0)
-  // Begin at this truck's travel stance. Both sightlines finish just
-  // inside the rear limit of the manual lean box.
-  return new Vector3(x, y - drop, eye.z + (.204 - eye.z) * rise)
+  // The Reach starts forward to see over the backrest. As tracking
+  // engages, lean back under the guard, then follow the lift upwards.
+  const back = s.dock ? eye.z : .122
+  return new Vector3(x, y - drop, back + (.204 - back) * rise)
 }
 function visibilityPoints(t, A, e = placeInCab(travelPose(t).eye, t)) {
   if (A.kind === 'pallet') return A.points
@@ -184,6 +185,9 @@ function scanRequest(t, A, e, i, n) {
     a = naturalEye(e).toArray()
   return {
     kind: i.kind,
+    // A previous clear ray near centre must not pull the operator
+    // across the cab as the solver tries different gaps in the guard.
+    minEyeX: e.cfg?.truck === '7500' ? a[0] - .016 : undefined,
     tipNormal: o,
     tipThickness: r,
     targets: s.map((l) => l.toArray()),
@@ -386,8 +390,10 @@ export class CabSight {
     const motion = this.motion
     for (const axis of ['x','y','z']) {
       const side = axis === 'x'
+      // Allow the longer climb back to the high 7500 travel stance.
+      const rise = axis === 'y' && !target && sim.cfg.truck === '7500'
       view.eye[axis] = followAxis(view.eye[axis], posture[axis], axis, motion,
-        7.5, side ? .19 : .155, side ? .66 : .52, dt)
+        7.5, side ? .19 : rise ? .205 : .155, side ? .66 : .52, dt)
     }
     view.eye.clamp(minimumEye, maximumEye)
     let yaw = restYaw, pitch = restPitch

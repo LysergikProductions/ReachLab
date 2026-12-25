@@ -2,7 +2,7 @@ import { halfDepth } from './palletDims.js'
 import { Raycaster, Vector3 as V } from 'three'
 import { palletPocket, clamp } from './spec.js'
 import { up, face, forkRot, loadCentre, loadRot, loadBase } from './inertia.js'
-import { fixed, truckBoxes } from './geometry.js'
+import { fixed, hullHit, truckBoxes } from './geometry.js'
 import { cargoName } from './freight.js'
 import { chepStack } from './loadScale.js'
 import { CAPACITY } from './liquid.js'
@@ -72,36 +72,13 @@ export function nearestStock(s, previous) {
   return best
 }
 
-// Only on a click. Slab intersections with the physics hulls avoid a
-// triangle raycast across the entire instanced warehouse.
-function hit(ray, b) {
-  const d = ray.origin.clone().sub(b.o)
-  let a = 0,
-    z = Infinity
-  for (let i = 0; i < 3; i++) {
-    const x = d.dot(b.e[i]),
-      v = ray.direction.dot(b.e[i]),
-      size = b.l[i]
-    if (Math.abs(v) < 1e-10) {
-      if (Math.abs(x) > size) return Infinity
-      continue
-    }
-    const t = (-size - x) / v,
-      u = (size - x) / v
-    a = Math.max(a, Math.min(t, u))
-    z = Math.min(z, Math.max(t, u))
-    if (a > z) return Infinity
-  }
-  return a
-}
-
 export function pickCargo(s, cam, ndc) {
   const raycaster = new Raycaster()
   raycaster.setFromCamera(ndc, cam)
   let front = cam.far,
     selected = null
   function check(b, p) {
-    const t = hit(raycaster.ray, b)
+    const t = hullHit(raycaster.ray, b)
     if (t < front) {
       front = t
       selected = p
