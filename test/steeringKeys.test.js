@@ -37,7 +37,7 @@ for (const hz of [60,120,240]) {
   })
 }
 for (const hz of [60,120,240]) for (const truck of ['7500','5500']) {
-  test(truck+' · short taps, phase offsets and one-second steering ramp at '+hz+' TPS',()=>{
+  test(truck+' · short taps, phase offsets and 550 ms steering ramp at '+hz+' TPS',()=>{
     setPhysicsRate(hz)
     for (const sign of [-1,1]) {
       const t=.00219
@@ -48,9 +48,9 @@ for (const hz of [60,120,240]) for (const truck of ['7500','5500']) {
         near(s.steerHold,0)
         near(run([[t,sign],[t+duration,-sign],[t+2*duration,0]],.3,{truck}).steer,0)
       }
-      const s=run([[0,sign]],1,{truck})
-      // 100 ms at 8%, then 900 ms with average gain (8% + 100%) / 2.
-      near(s.steer,sign*1.6*(.1*.08+.9*.54))
+      const s=run([[0,sign]],.55,{truck})
+      // 100 ms at 8%, then 450 ms with average gain (8% + 100%) / 2.
+      near(s.steer,sign*1.6*(.1*.08+.45*.54))
       const before=s.steer
       s.steering({keySteer:true,steer:sign})
       near((s.steer-before)/DT,sign*1.6)
@@ -63,14 +63,14 @@ test('Releases and new directions start a fresh ramp even between physics steps'
   near(run([[.002,1],[.052,0],[.053,1],[.103,0]]).steer,2*tap)
   near(run([[.002,1],[.052,0],[.052,1],[.102,0]]).steer,2*tap)
   near(run([[.002,1],[.052,-1],[.102,0]]).steer,0)
-  near(run([[0,1],[.55,-1],[.60,0]]).steer,1.6*(.55*.08+.92*.9*.125*.75)-tap)
-  near(run([[0,1],[.1,1],[.2,1],[.55,0]]).steer,1.6*(.55*.08+.92*.9*.125*.75))
+  near(run([[0,1],[.55,-1],[.60,0]]).steer,1.6*(.1*.08+.45*.54)-tap)
+  near(run([[0,1],[.1,1],[.2,1],[.55,0]]).steer,1.6*(.1*.08+.45*.54))
   near(run([[0,1],[.05,0]],1,{assist:true}).steer,0)
 })
 test('Shift scales movement without restarting the curve. Lock reverses immediately',()=>{
   setPhysicsRate(240)
   near(run([[.007,-1,true],[.057,0]]).steer,-.35*.05*.08*1.6)
-  near(run([[0,1],[1,1,true],[1.1,0]],1.2).steer,.494*1.6+.35*.1*1.6)
+  near(run([[0,1],[1,1,true],[1.1,0]],1.2).steer,.701*1.6+.35*.1*1.6)
   const s=run([[0,1],[1.7,-1],[1.75,0]],1.9)
   near(s.steer,s.spec.steerLimit-.05*.08*1.6)
   assert.equal(s.lockCount,1)
@@ -133,7 +133,7 @@ test('A moving lock reversal crosses centre identically in the live, local and w
     near(s.steer,-s.spec.steerLimit)
     for(let i=0;i<3*TPS && s.steer < -9*DEG;i++) s.step(u)
     assert.ok(s.groundSpeed>1 && s.steer<0)
-    near(s.steerCarry,.4)
+    near(s.steerCarry,.08+.92*7/27)
     const p=new Predictor()
     p.read(s,u)
     const worker=makeTask()({state:structuredClone(snapshot(s)),input:u})
@@ -144,11 +144,13 @@ test('A moving lock reversal crosses centre identically in the live, local and w
         near(point.steer,s.steer)
         near(point.steerHold,s.steerHold)
         near(point.steerCarry,s.steerCarry)
+        near(point.steerExit,s.steerExit)
       }
       if(s.steer>=-5*DEG) from??=i
       if(s.steer>=5*DEG) to??=i
     }
-    // Faster than a second tap ramp, still well below the unassisted rate.
+    near(s.steerExit,.2)
+    // The taper and catch still leave time to stop near straight.
     assert.ok((to-from)*DT>.20 && (to-from)*DT<.38)
     assert.ok(!s.tip)
   }

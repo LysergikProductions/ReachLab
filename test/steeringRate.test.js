@@ -35,7 +35,7 @@ for (const hz of [60,120,240]) {
     fill(s,-100)
     for (let i=0;i<hz;i++) s.steering(key)
     // The first 100 ms are flat, then mean gain is (0.08+1)/2. At 100 rpm the plateau is 1 rad/s.
-    near(s.steer,.1*.08+.9*.54)
+    near(s.steer,.1*.08+.45*.54+.45)
     const angle = s.steer
     s.steering(key)
     near((s.steer-angle)/DT,1)

@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Reach Lab 3.0.6 • ReachWorks 5500, 7500 &amp; 4250</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Reach Lab 3.0.7 • ReachWorks 5500, 7500 &amp; 4250</title>
 <style>/*CSS*/</style></head>
 <body>
 <section id="boot" role="status" aria-live="polite">
- <div><b>REACH<span>LAB</span> <small>3.0.6</small></b>
+ <div><b>REACH<span>LAB</span> <small>3.0.7</small></b>
  <h1 id="bootStep">Opening the simulator…</h1>
  <p id="bootHelp">If this screen stays here, download the HTML file and open it in desktop Chrome or Edge.</p>
  <noscript>JavaScript is disabled in this window.</noscript>
@@ -208,9 +208,9 @@
    <div id="wheelData">
     <div class="coastRow" id="liveCoastRow"><strong>Coast distance</strong><div id="liveCoast" class="tabs coastModes" role="group" aria-label="Coast distance for this run"></div></div>
     <div id="coastResult"><span id="coastStatus">Release travel to measure a coast.</span><span id="coastReadout"></span></div>
-    <div id="steeringResponse" title="A/D maximum rates after the ramp. The time shown follows the active direction. The Reach ramps up in 450 ms towards centre and 1,000 ms away from it. Returning can be up to 30% faster. The Reach and Order Picker ease off near centre. The percentage compares the turning rate to its value at rest without Shift.">
+    <div id="steeringResponse" title="The time shown is the ramp duration for the active direction. A fresh turn takes 550 ms. The Reach ramps up in 450 ms on the way back to centre. The Reach and Order Picker slow near straight, then ramp up in 200 ms once you steer 1° past centre. The percentage compares the turning rate to its value at rest without Shift.">
      <div class="rateValues">
-      <div><strong id="rateHeading">A/D · 1000 ms</strong><span id="keyRateRatio">100.0%</span></div>
+      <div><strong id="rateHeading">A/D · 550 ms</strong><span id="keyRateRatio">100.0%</span></div>
       <div class="rateLine" id="turnRate"><span>Turn further</span><b id="keyMaxRate">91.7°/s</b></div>
       <div class="rateLine" id="returnRate"><span>To centre</span><b id="keyReturnRate">119.2°/s</b></div>
       <div><b id="steeringSpeed">0.0 km/h</b><span id="steeringSource">Ground</span></div>
@@ -784,7 +784,7 @@
  </section>
  <p>Click FOV in the Cab toolbar or change Cab field of view in Setup. Each model remembers its own field of view and automatic turn preference. Changes to the active cab apply immediately, including while paused. Wheel zoom is temporary. Outside mouse mode, double-click the scene to return to your chosen field of view.</p>
  <p>In Cab with mouse travel off, left-drag to look up at a beam. Right-drag to shift your viewpoint through the guard gaps. Movement follows your view, so looking straight up lets you move sideways and fore or aft.</p>
- <p>Tap <b>A</b> or <b>D</b> for a small correction. On the Reach and Order Picker, taps up to 100 ms turn at 8% speed. Turning further takes one second to reach full steering speed. Returning towards centre takes 450 ms on the Reach and one second on the Order Picker. For small corrections, the wheel slows to tap speed near straight ahead. Hold the same key from a larger angle to carry more speed through centre. Release and tap again for precise alignment. The Dockstocker starts at 12% and ramps up in 550 ms. Releasing or changing direction resets the ramp. This works in forward and reverse. You can also drag the disc in circles. A soft beep marks full lock. The 4250 crank stops there. The 7500 and 5500 discs keep turning. Reverse by any amount to steer back immediately. The fixed arc shows the steering angle independently of the knob. Hold Shift for finer keyboard steering. Steering starts in Hold (amber). Press <b>Y</b> or click the steering gauge to toggle Auto-centre (cyan). In Hold, release A or D to leave the steering at its current angle. Tap F to return to straight travel.</p>
+ <p>Tap <b>A</b> or <b>D</b> for a small correction. On the Reach and Order Picker, taps up to 100 ms turn at 8% speed. Hold for 550 ms to reach full turning speed. On the way back, the Reach builds speed in 450 ms and the Order Picker in 550 ms. Both slow down near straight so you can release the key to line up. Keep holding through straight and the wheel picks up speed again 1° into the opposite turn, reaching the normal rate 200 ms later. The Dockstocker starts at 12% and ramps up in 550 ms. Releasing or changing direction resets the ramp. This works in forward and reverse. You can also drag the disc in circles. A soft beep marks full lock. The 4250 crank stops there. The 7500 and 5500 discs keep turning. Reverse by any amount to steer back immediately. The fixed arc shows the steering angle independently of the knob. Hold Shift for finer keyboard steering. Steering starts in Hold (amber). Press <b>Y</b> or click the steering gauge to toggle Auto-centre (cyan). In Hold, release A or D to leave the steering at its current angle. Tap F to return to straight travel.</p>
  <p>While paused, drag to inspect the truck or hold a control while stepping. A new run replaces the current telemetry. Save it first if you want to compare runs.</p></div>
  <div class="page" id="handling" hidden>
  <h3>Pushback racking over the docks</h3>

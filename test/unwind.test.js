@@ -125,11 +125,11 @@ for (const truck of ['7500','5500']) for (const hz of [60,120,240]) {
       const rate=(fine ? .35 : 1)*(truck==='7500' ? .64+.96/(1+(s.groundSpeed/2.5)**2) : 1)
       const u={keySteer:true,steer:sign,fine}
       // Both ramps have mean gain (.08 + 1.3) / 2 after the tap interval.
-      const peakTime=truck==='7500' ? .45 : 1
+      const peakTime=truck==='7500' ? .45 : .55
       const toBand=peakTime+(1.52-14*DEG-rate*(.008+(peakTime-.1)*.69))/(rate*1.30)
-      // Full lock carries 400 ms into the normal (unboosted) curve.
-      const gain=t=>.08+.92*smooth((t-.1)/.9)
-      const floor=gain(.4)
+      // Full lock retains the old centre speed through the first degree.
+      const floor=.08+.92*smooth(1/3)
+      const firstDegree=DEG/(rate*floor)
       const crossing=toBand + (14*DEG)/((1.3-floor)*rate)*Math.log(1.30/floor)
       let lastSpeed=Infinity, seen=0
       for(let i=1;i<=Math.ceil((crossing+1.05)*hz);i++){
@@ -143,13 +143,16 @@ for (const truck of ['7500','5500']) for (const hz of [60,120,240]) {
           lastSpeed=speed
           seen++
         }
-        if(t>crossing && t<crossing+.6){
-          const rest=t-crossing
-          // Independent Simpson integration of the outward cubic.
-          near(sign*s.steer,rest*rate*(floor+4*gain(.4+rest/2)+gain(.4+rest))/6)
-          near(sign*s.steerHold,.4+rest)
+        if(t>crossing){
+          const age=t-crossing
+          const span=Math.min(.2,Math.max(0,age-firstDegree))
+          const gain=u=>floor+(1-floor)*smooth(u/.2)
+          const rise=span*(gain(0)+4*gain(span/2)+gain(span))/6
+          const after=Math.max(0,age-firstDegree-.2)
+          near(sign*s.steer,rate*(floor*Math.min(firstDegree,age)+rise+after))
+          near(s.steerExit,span)
+          if(age>firstDegree+.2+DT) near(speed,rate)
         }
-        if(t>crossing+.6+DT) near(speed,rate)
         near(s.discAngle,s.steer*s.cfg.tillerRatio)
       }
       assert.ok(seen>4 && lastSpeed>=floor*rate && lastSpeed<.40*rate)
@@ -191,7 +194,9 @@ test('A short correction ending exactly at zero on a tick boundary retains the t
       s.steerHold=sign
       s.steering(u)
       near(s.steer,0)
-      near(s.steerHold,0)
+      assert.ok(sign*s.steerHold>0)
+      near(s.steerCarry,.08)
+      near(s.steerExit,0)
       s.steering(u)
       near(s.steer,sign*.08*1.6*DT)
     }
@@ -212,10 +217,9 @@ test('Through-centre speed builds progressively with the uninterrupted sweep and
         delta=(s.steer-start)/DT
       }
       assert.ok(s.steer>=0)
-      // Estimate the effective outward ramp age at the crossing, independent
-      // of the fraction of the tick already into the new turn.
       const credit=.40*smooth((degrees-14)/46)
-      assert.ok(s.steerHold>=credit-1e-10 && s.steerHold<=credit+DT+1e-10)
+      near(s.steerCarry,.08+.92*smooth((credit-.1)/.9))
+      near(s.steerExit,0)
       if (degrees<=14) assert.ok(delta<.09*1.6)
       if (degrees>14 && degrees<=60) assert.ok(delta>prior)
       prior=delta
@@ -238,10 +242,37 @@ test('Releasing just before straight cancels the sweep, even for a same-tick re-
     for (let i=0;i<3*TPS && -dir*s.steer>2*DEG;i++) s.steering(cmd)
     const start=s.steer
     const rate=truck==='7500' ? .64+.96/(1+(s.groundSpeed/2.5)**2) : 1
-    near(s.steerCarry,.4)
+    near(s.steerCarry,.08+.92*smooth(1/3))
     s.steering({keyParts:[{steer:0,dt:0},{steer:dir,dt:DT}]})
-    near(s.steerCarry,0)
+    near(s.steerCarry,.08)
+    near(s.steerExit,0)
     near((s.steer-start)*dir,.08*rate*DT)
     near(s.steerHold,dir*DT)
+  }
+})
+
+test('A short correction keeps a one-degree catch and resumes quickly only while held',()=>{
+  for (const hz of [60,120,240]) for (const truck of ['7500','5500']) for (const sign of [-1,1]) {
+    setPhysicsRate(hz)
+    const s=rig(-sign*10*DEG,0,truck)
+    const key={keySteer:true,steer:sign}
+    for(let i=0;i<hz && sign*s.steer<0;i++) s.steering(key)
+    const start=sign*s.steer
+    assert.ok(start>=0 && start<DEG)
+    const untilRise=(DEG-start)/(.08*1.6)
+    for(let i=1;i<=Math.floor((untilRise+.10)*hz);i++) {
+      s.steering(key)
+      const time=i/hz
+      const t=Math.max(0,time-untilRise)
+      const gain=u=>.08+.92*smooth(u/.2)
+      const rise=t*(gain(0)+4*gain(t/2)+gain(t))/6
+      near(sign*s.steer,start+1.6*(.08*Math.min(time,untilRise)+rise))
+      near(s.steerExit,t)
+    }
+    const before=s.steer
+    s.steering({keyParts:[{steer:0,dt:0},{steer:sign,dt:DT}]})
+    near(s.steerCarry,0)
+    near(s.steerExit,0)
+    near(sign*(s.steer-before),.08*1.6*DT)
   }
 })

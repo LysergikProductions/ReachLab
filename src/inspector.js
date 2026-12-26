@@ -2,7 +2,7 @@ import { drive } from './wheels.js'
 import { reachPhaseAmps } from './tractionMeter.js'
 import { DEG } from './spec.js'
 import { baseRate, steeringCurve } from './steeringRate.js'
-import { unwindFactor, keyRampSeconds } from './steeringKeys.js'
+import { unwindFactor, keyRampSeconds, exitRampSeconds } from './steeringKeys.js'
 import { drawRatePlot } from './ratePlot.js'
 import { massGroups } from './inertia.js'
 import { $ } from './hud.js'
@@ -181,7 +181,8 @@ export class Inspector {
       const active = !s.steerHold ? '' : s.steer * s.steerHold < 0 ? 'return' : 'turn'
       const chart = $('steeringResponse')
       if (chart.dataset.active !== active) chart.dataset.active = active
-      const ms = 1000 * keyRampSeconds(s, active === 'return')
+      const crossing = active === 'turn' && s.steerCarry > 0
+      const ms = 1000 * (crossing ? exitRampSeconds : keyRampSeconds(s, active === 'return'))
       cell($('rateHeading'), (fine ? 'Shift A/D' : 'A/D') + ' · ' + ms + ' ms')
       cell($('keyReturnRate'),str(cap * unwindFactor / DEG,1) + '°/s')
       cell($('keyMaxRate'),str(cap / DEG,1) + '°/s')

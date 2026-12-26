@@ -1,10 +1,16 @@
-# ReachLab 3.0.6
+# ReachLab 3.0.7
 
 Pick a mixed order from a warehouse rack with the ReachWorks 5500. Unload trailers with the 4250 Dockstocker or put freight away with the 7500 single reach. All three trucks share one warehouse, and the physics, instruments, audio and 3D models run offline.
 
 [Play ReachLab](https://lysergikproductions.com/reachlab/) · [Play on mobile](https://lysergikproductions.com/reachlab/#touch) · [English](https://lysergikproductions.com/) · [Français](https://lysergikproductions.com/fr/) · [Standalone simulator](ReachLab.html)
 
 [![A 7500 working the pushback lane over the open trailer at Dock 09](screenshots/dock-09.jpg)](https://lysergikproductions.com/reachlab/)
+
+## New in 3.0.7
+
+**Reach and Order Picker steering.** Tap **A** or **D** for the same small adjustments, or hold for 550 ms to reach full turning speed. The wheel still slows as you straighten up. Release near zero to catch it, or hold through centre to change direction. Once the wheel is 1° into the opposite turn, it builds back to normal speed in 200 ms. The mobile steering arrows work the same way.
+
+[3.0.7 steering checks](verification/release-3.0.7.md)
 
 ## New in 3.0.6
 
@@ -46,7 +52,7 @@ Pick a mixed order from a warehouse rack with the ReachWorks 5500. Unload traile
 
 **Reach traction.** A full opposite lever command now keeps the 7500 rolling through a straight reversal on dry concrete. Snow, wet tread and abrupt steering can still break grip. The motor controller lets the drive spin briefly, cuts current progressively, then eases torque back as grip returns. **Shift + V** shows the motor estimate separately from battery current. See the [test notes](verification/release-3.0.3.md) for the evidence and assumptions.
 
-**Steering and visibility.** The Reach and Order Picker take one second to reach full steering speed into a turn. On the Reach, steering back towards centre takes just 450 ms to reach full rate. The maximum rate falls smoothly with ground speed. Both trucks slow the steering near straight ahead. Distant pallet labels fade from view. The [interactive traction report](https://lysergikproductions.com/reachlab/traction/) compares acceleration and full-speed plugging. An [offline copy](verification/traction-3.0.3.html) is included in the source.
+**Steering and visibility.** In 3.0.3, the Reach and Order Picker took one second to reach full steering speed into a turn. On the Reach, steering back towards centre takes just 450 ms to reach full rate. The maximum rate falls smoothly with ground speed. Both trucks slow the steering near straight ahead. Distant pallet labels fade from view. The [interactive traction report](https://lysergikproductions.com/reachlab/traction/) compares acceleration and full-speed plugging. An [offline copy](verification/traction-3.0.3.html) is included in the source.
 
 **Support.** The desktop header has a heart shortcut to the support panel. Both layouts keep the same option in Help.
 

@@ -1,4 +1,4 @@
-# ReachLab 3.0.6 technical reference
+# ReachLab 3.0.7 technical reference
 
 Open **ReachLab.html** in a WebGL 2 browser with JavaScript enabled. The [launch screen](src/launch.js) opens before the 3D renderer. Its previews are embedded WebPs rendered from the simulator by `python qa/launch-art.py`. Choosing a truck opens its load and environment controls. The 5500 with a 29 kg pallet starts in aisle A. The [feature guide](features.md) covers all three models and the loading dock. The older 4250 and 7500 static export notes below apply to those vehicles only.
 
@@ -481,14 +481,13 @@ The scale of 100 rpm and the 25% asymptote are simulator tuning choices. Both cu
 
 ### Short taps and centre crossings
 
-**7500 Reach and 5500 Order Picker.** A/D and the mobile steering arrows use 8% of the normal speed for the first 100 ms. A 50 ms tap at rest moves the steering angle by 0.37° and a 100 ms tap by 0.73°. After 100 ms, a smoothstep raises the requested speed to the normal ceiling at 1.00 s when turning further. When steering back towards centre, the 7500 reaches its 130% ceiling at 450 ms and the 5500 at 1.00 s, provided the angle is still outside the slowdown zone. Shift scales both by 0.35. Releasing the button or changing direction starts a fresh ramp.
+**7500 Reach and 5500 Order Picker.** A/D and the mobile steering arrows start at 8% of the normal steering rate for 100 ms. At rest a 50 ms tap moves the axle 0.37° and a 100 ms tap moves it 0.73°. A fresh turn then ramps smoothly to the normal rate at 550 ms from key-down. On the way back to straight, the requested rate reaches 130% at 450 ms on the Reach and 550 ms on the Order Picker. The wheel slows over the final 14° to help the driver stop near zero.
 
-A continuous return from a large steering angle carries some speed into the opposite turn. The starting axle angle measures how far the same key must steer to reach zero. A slow truck or a long Shift hold on a small correction therefore cannot trigger the faster response.
-
-- Within 14° of straight, the rate still falls to 8% at centre. The outward ramp starts from zero elapsed time.
-- For a return starting at angle magnitude A, set x = clamp((A − 14°) / 46°, 0, 1). The outward ramp starts with 0.40 × x² × (3 − 2x) seconds already elapsed. A sweep from 60° or more reaches centre at 31.85% of the normal rate.
-- The inward ceiling falls linearly over the final 14° from 130% to the matching outward rate. The slower of the ceiling and the hold curve governs. Integrating the rest of the crossing tick on the outward curve keeps speed continuous at zero and ends the 30% return bonus.
-- Releasing or reversing a key clears the accumulated time. In Hold mode the axle stays at its release angle. Direct handwheel input, wire guidance and auto-centring have their own responses.
+- The angle at the start of the return sets the rate at straight. For a correction from within 14°, the rate falls to 8%. A sweep from 60° or more reaches straight at 31.85%. The length of a Shift hold does not change this fraction.
+- To reproduce that curve, let S(x) = u² × (3 − 2u), where u = clamp(x, 0, 1). For starting angle magnitude A in degrees, compute c = 0.40 × S((A − 14) / 46). The crossing fraction is g = 0.08 + 0.92 × S((c − 0.10) / 0.90). This preserves the 3.0.6 taper independently of the new ramp times.
+- The inward ceiling falls linearly from 130% at 14° to g at zero. The lower of that ceiling and the requested rate governs. Holding the same direction through zero keeps g for the first degree of the opposite turn.
+- Once the axle passes 1°, the fraction becomes g + (1 − g) × S(t / 0.20), with t in seconds since passing 1°. The simulator splits the physics step at each boundary so the transition is continuous even between ticks. The return boost ends at zero.
+- Shift scales the rate by 0.35. Releasing or reversing a key clears the ramp and crossing state. In Hold mode the axle stays at its release angle. Direct handwheel input, wire guidance and auto-centring have their own responses.
 
 **4250 Dockstocker.** The original ramp starts at 12% and reaches full rate in 550 ms. A second smoothstep adds up to 30% between 100 and 550 ms when moving toward centre. At rest a 50 ms tap moves the steering angle by 0.58° and a 100 ms tap by 1.34°. If the steering crosses centre during a physics step, the remaining time uses the ordinary rate with the same key duration.
 
