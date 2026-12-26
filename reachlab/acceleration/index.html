@@ -43,8 +43,52 @@ details p{margin:12px 0}
  .controls{gap:8px}label:first-child{width:100%}select,button{padding:8px;font-size:13px}
  .labels{gap:4px 14px;font-size:12px}nav{gap:9px}table,small{font-size:12px}th,td{padding:9px 3px}
 }
+
+.report-links{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 12px;font-size:13px;margin-bottom:17px}
+.report-links span{opacity:.78}
+.report-links a{text-underline-offset:3px}
+.report-links a:hover{text-decoration-thickness:2px}
+label,select{min-width:0;max-width:100%}
+nav div,.values{flex-wrap:wrap}
+#controls .sets{max-width:100%}
+.values span{white-space:nowrap}
+@media(max-width:640px){
+  .report-links{font-size:12px}
+  #controls .sets{gap:3px}
+  #controls button{padding:8px 6px}
+  nav div{gap:4px}
+  nav button{padding:8px 6px}
+  .time{gap:4px}
+  .time small{font-size:12px}
+}
+@media print{
+  :root{color-scheme:light;--text:#162632;--muted:#304557;--line:#b7c5ce;--mint:#045c56}
+  body,main,section,#controls .sets{background:white;color:#162632}
+  main{padding:0}
+  body,select,button,table,td,th,small,details,summary,.labels,.report-links{font-size:9pt}
+  h1{font-size:18pt}h2{font-size:13pt}
+  a,b,strong,span,small,p,li,th,td,label,.time small,.top small,#mode,#stopLine{color:#203241!important}
+  button,select,#controls button{color:#203241;background:white;border:1px solid #8197a6;padding:4px 7px}
+  button[aria-pressed=true],#controls button[aria-pressed=true]{color:#152c3a;background:white;border:2px solid #203241;font-weight:bold}
+  .report-links a,input[type=range],.time:last-child{display:none}
+  .plot,table,section,header,.controls{break-inside:avoid}
+  h1,h2,summary{break-after:avoid}
+  tr.selected{background:white;font-weight:bold}
+  svg text{fill:#203241}
+  svg circle{fill:white}
+  svg circle[stroke="#f7fafc"],svg .cursor{stroke:#162632}
+  svg path[stroke="#29404d"],svg path[stroke="#354454"]{stroke:#ced6dc}
+  svg [stroke="#8be5d8"],svg [stroke="#84ecde"]{stroke:#00645f}
+  svg [stroke="#ffbf60"],svg [stroke="#ffbc6e"],svg [stroke="#ffd08c"]{stroke:#994500}
+  svg [stroke="#a9b8ee"],svg [stroke="#a6b9ff"]{stroke:#3745a3}
+  [style*="#8be5d8"],[style*="#84ecde"]{color:#00645f!important}
+  [style*="#ffbf60"],[style*="#ffbc6e"],[style*="#ffd08c"]{color:#994500!important}
+  [style*="#a9b8ee"],[style*="#a6b9ff"]{color:#3745a3!important}
+  .values b{color:inherit!important}
+}
 </style>
 <main>
+<div class="report-links"><a href="/">← Back to home</a><span>Documentation 3.1.1</span><a data-lang-switch id="french" href="/fr/reachlab/acceleration/" lang="fr" hreflang="fr">Français</a></div>
 <header><strong>REACH<span class="brand">LAB</span> &nbsp; / &nbsp; 3.0.9</strong><span>Travel tests &nbsp;·&nbsp; 240 TPS</span></header>
 <h1>From rest to full speed</h1>
 <p>Compare three acceleration settings on dry, level concrete. Medium is the new default. Hard keeps the previous launch.</p>
@@ -146,5 +190,16 @@ $plot.onpointermove=$plot.onpointerdown=e=>{
 }
 window.onresize=render
 chooseTruck()
+
+let collapsedSections=[]
+window.addEventListener('beforeprint',()=>{
+  collapsedSections=[...document.querySelectorAll('details:not([open])')]
+  collapsedSections.forEach(section=>section.open=true)
+  render()
+})
+window.addEventListener('afterprint',()=>{
+  collapsedSections.forEach(section=>section.open=false)
+  render()
+})
 </script>
 </html>
