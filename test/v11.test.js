@@ -49,7 +49,7 @@ test('left drive tyre compliance changes without changing grip or chassis mass',
 })
 test('drive traction saturates, then the wheel almost locks before ground motion stops', () => {
   // Catch the initial spin before the reach controller restores grip.
-  const s = run(new Sim({ mu: 0.15 }), .8, { drive: 1 }),
+  const s = run(new Sim({ mu: 0.15, acceleration: 'hard' }), .8, { drive: 1 }),
     w = s.wheels[drive]
   assert.ok(s.groundSpeed * 3.6 < 1.5 && w.tread * 3.6 > 11.5 && w.longSlip > 2.6)
   near(w.rpm, (w.tread * 60) / (0.343 * Math.PI))
@@ -80,7 +80,13 @@ test('unloaded passive wheel keeps angular velocity, has no reported slip and no
 })
 test('steady drive effort balances the sum of the rolling resistances', () => {
   for (const rollingMM of [0, 1.19]) {
-    const s = run(new Sim({ rollingMM }), 3.2, { drive: 1 })
+    const s = new Sim({ rollingMM })
+    const u = { drive: 1 }
+    do {
+      s.step(u)
+    } while (s.clock < 10 && s.speed < s.limit - 0.01)
+    run(s, 0.4, u) // Let the governor settle before measuring rolling drag.
+    near(s.speed, s.limit, 0.01)
     const expected = s.wheels.reduce((f, w) => f + (w.normal * rollingMM * 0.001) / w.radius, 0)
     near(s.wheels[drive].driveForce, expected, 3)
   }

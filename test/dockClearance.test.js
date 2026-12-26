@@ -46,7 +46,8 @@ for (const hz of [60,120,240]) {
   test('Dock 02 · at full throttle the lowered 7500 mast stays within 4 mm of the beam face at ' + hz + ' TPS', () => {
     setPhysicsRate(hz)
     for (const snow of [false,true]) {
-      const s = new Sim({spawn:'dock',truck:'7500',mass:0,height:.055,snow})
+      // Use the fastest profile for the worst-case impact at this approach distance.
+      const s = new Sim({spawn:'dock',truck:'7500',mass:0,height:.055,snow,acceleration:'hard'})
       let peakDepth = 0, approachSpeed = 0
       // Pitch can carry the chassis forward while the mast stays on the
       // face. Measure contact directly on every mast stage at every tick.

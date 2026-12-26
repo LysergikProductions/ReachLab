@@ -79,7 +79,7 @@ test('Rear chassis hitting a wall produces a body thump after silent travel', ()
   s.o.z += 73
   run(s, 270, { drive: -1 })
   assert.equal(s.hitCount, 0)
-  run(s, 110, { drive: -1 })
+  for (let i=0; i<360 && !s.hitCount; ++i) s.step({drive:-1})
   assert.equal(s.hitCount, 1)
   assert.equal(s.hitKind, 'body')
   assert.ok(s.hitStrength > 0.7)

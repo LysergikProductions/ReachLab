@@ -118,7 +118,7 @@ test('4250 • full throttle follows the ground-speed cap even when the inside f
     const s=dock()
     s.steer=angle*DEG
     run(s,TPS*rampSeconds+30)
-    run(s,TPS*3,{drive})
+    run(s,TPS*4.5,{drive})
     const expected=Math.abs(angle)>=37.5?5:8
     near(s.limit*3.6,expected)
     near(s.groundSpeed*3.6,expected,.13)
@@ -132,7 +132,8 @@ test('4250 • full throttle follows the ground-speed cap even when the inside f
 
 test('4250 • partial travel uses the straight-line range throughout both cap ramps and unwind',()=>{
   for (const sign of [-1,1]) {
-    const s=dock()
+    // Check instantaneous lever scaling independently of the launch ramp.
+    const s=dock({acceleration:'hard'})
     s.handle=sign*.5
     for (const angle of [11,37.5,18,0]) {
       s.steer=sign*angle*DEG
@@ -178,7 +179,7 @@ test('4250 • height and steering cap the same half-throttle request',()=>{
     const s=dock({height})
     s.steer=angle*DEG
     run(s,TPS*rampSeconds+30)
-    run(s,3*TPS,{drive:.5})
+    run(s,4*TPS,{drive:.5})
     near(s.groundSpeed*3.6,kmh,.13)
   }
 })

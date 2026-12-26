@@ -68,7 +68,8 @@ for (const hz of [60, 120, 240]) {
     assert.ok(fleet.park())
     const s = fleet.board(fleet.units[4])
     hold(fleet, 2, () => ({tilt:levelTilt(s)}))
-    hold(fleet, 2.5, {drive:1, fine:true})
+    // Approach to the same insertion depth on the slower creep ramp.
+    for (let n=0; n<4*TPS && s.o.x-p.o.x>2.43; ++n) fleet.step({drive:1,fine:true})
     hold(fleet, .5, {brake:true})
     assert.equal(s.impacts, 0)
     assert.ok(Math.abs(s.o.x - p.o.x - 2.36) < .05)

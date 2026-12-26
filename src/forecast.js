@@ -286,6 +286,7 @@ export class Predictor {
       this.future.cfg.snow === s.cfg.snow &&
       this.future.cfg.mu === s.cfg.mu &&
       this.future.cfg.assist === s.cfg.assist &&
+      this.future.cfg.acceleration === s.cfg.acceleration &&
       this.future.cfg.coast === s.cfg.coast &&
       this.future.cfg.deadman === s.cfg.deadman &&
       this.future.cfg.deadmanDelay === s.cfg.deadmanDelay &&

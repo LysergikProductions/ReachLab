@@ -47,15 +47,19 @@ function reset(w) {
 
 // The current ceiling acts before pack limiting and before the coupled
 // contact solve. It never commands an RPM or a chassis velocity.
-export function limitTraction(w, lever) {
+export function limitTraction(w, lever, ramped = false) {
   const dir = Math.sign(lever)
   if ((w.brakeMode !== 'plug' && w.brakeMode !== 'drive') ||
       (w.tractionDirection && dir !== w.tractionDirection)) return reset(w)
   const error = dir * w.encoderError
   const request = w.maxP / DT
   if (w.tractionState === 'normal') {
+    // A speed ramp can let the tread pull away too gradually to trip
+    // the acceleration test. Watch for a large encoder mismatch under
+    // power too. Both paths must survive the same 180 ms spin window.
+    const runaway = ramped && w.brakeMode === 'drive' && error > Math.max(.22, .15 * Math.abs(w.shaftSpeed))
     if (!(dir * w.shaftSpeed > .04 && dir * w.roadForce > 45 &&
-        dir * w.excessAccel > 1.5 && error > .12)) return
+        ((dir * w.excessAccel > 1.5 && error > .12) || runaway))) return
     w.tractionState = 'spin'
     w.tractionDirection = dir
     w.tractionTime = 0

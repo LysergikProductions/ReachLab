@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en-CA">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ReachLab 3.0.9 · Acceleration test</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--mint:#8be5d8;--gold:#ffbf60;--soft:#a9b8ee;--text:#f2f5f9;--muted:#aab9c8;--line:#334050}
+body{background:#0d1219;color:var(--text);font:15px/1.5 system-ui,sans-serif;margin:0}
+main{max-width:1024px;margin:auto;padding:30px 28px 55px}
+header,nav,.labels,.controls{display:flex;gap:14px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+header{border-bottom:1px solid var(--line);padding-bottom:14px}
+header strong,.brand{letter-spacing:.09em;font-size:13px;font-weight:800}
+.brand{color:var(--mint)}small,header span,summary,p,th{color:var(--muted)}
+h1{font-size:clamp(27px,4vw,38px);letter-spacing:-.045em;line-height:1.15;margin:26px 0 9px}
+p{margin:0 0 15px}
+button,select{background:#202c3a;color:var(--text);font:inherit;font-size:14px;padding:9px 13px;border:1px solid #394653;border-radius:7px;cursor:pointer}
+button[aria-pressed=true]{background:var(--mint);color:#10232b;font-weight:700;border-color:transparent}
+button:hover,select:hover{border-color:var(--mint)}
+label{display:grid;gap:6px;flex:auto;color:var(--muted);font-size:13px}
+.controls{margin:22px 0 18px}
+section{background:#141d27;border:1px solid #2c3c4c;border-radius:14px;padding:20px 22px}
+nav div{display:flex;gap:6px}
+nav b{color:var(--mint)}
+output,.labels,td{font-variant-numeric:tabular-nums}
+svg{display:block;width:100%;touch-action:pan-y;margin-top:12px;overflow:visible}
+.labels{justify-content:flex-start;gap:20px;font-size:14px}
+.labels span{white-space:nowrap}
+.labels i{display:inline-block;width:17px;border-top:3px solid;vertical-align:middle;margin-right:6px}
+input{width:100%;accent-color:var(--mint);cursor:pointer;margin:6px 0 12px}
+#note{font-size:14px;padding:15px 0 0;margin:16px 0 0;border-top:1px solid var(--line)}
+table{border-collapse:collapse;text-align:right;width:100%;font-size:14px}
+th,td{padding:11px 5px;border-bottom:1px solid var(--line)}
+td:first-child,th:first-child{text-align:left}th{font-weight:500}
+h2{font-size:19px;margin:24px 0 3px}
+small{display:block;margin-top:10px}
+a{color:var(--mint)}
+details{margin-top:21px;border-top:1px solid var(--line);padding-top:14px;font-size:14px}
+summary{cursor:pointer;font-weight:600;color:var(--text)}
+details p{margin:12px 0}
+@media(max-width:620px){
+ main{padding:16px 12px 36px}section{padding:14px 10px}header span,header strong,.brand{font-size:11px}
+ .controls{gap:8px}label:first-child{width:100%}select,button{padding:8px;font-size:13px}
+ .labels{gap:4px 14px;font-size:12px}nav{gap:9px}table,small{font-size:12px}th,td{padding:9px 3px}
+}
+</style>
+<main>
+<header><strong>REACH<span class="brand">LAB</span> &nbsp; / &nbsp; 3.0.9</strong><span>Travel tests &nbsp;·&nbsp; 240 TPS</span></header>
+<h1>From rest to full speed</h1>
+<p>Compare three acceleration settings on dry, level concrete. Medium is the new default. Hard keeps the previous launch.</p>
+<div class="controls">
+<label>Truck<select id="truck"><option value="7500">7500 Reach</option><option value="4250">4250 Dockstocker</option></select></label>
+<label>Load<select id="load"></select></label>
+<label>Direction<select id="dir"><option value="1">Forks first</option><option value="-1">Power unit first</option></select></label>
+</div>
+<section>
+<nav aria-label="Chart reading">
+<div><button data-index="1">Speed</button><button data-index="2">Distance</button><button data-index="3">Acceleration</button></div>
+<output id="read" for="cursor"></output>
+</nav>
+<svg id="plot" role="img"></svg>
+<input id="cursor" type="range" min="0" max="10" step=".05" value="3" aria-label="Seconds into run">
+<div class="labels" id="labels"></div>
+<p id="note"></p>
+</section>
+<h2>Full travel command</h2>
+<table><thead><tr><th>Setting</th><th>0–10 km/h</th><th>Mean g¹</th><th>First 10 m</th><th>To limit²</th></tr></thead><tbody></tbody></table>
+<small id="explain"></small>
+<details><summary>How the tests and estimates work</summary>
+<p>Each run starts with stationary wheels, a full battery, forks at 0.17 m and straight steering. The truck accelerates on simulated dry concrete with full lever input. The chart samples every 0.05 s. Table times use the first qualifying physics tick. Each recording ends once the truck has covered 10 m and reached its speed limit within 0.025 km/h.</p>
+<p>Acceleration is measured along the direction of travel. The chart uses the cab instrument’s 85 ms smoothing and excludes the vertical gravity component. The table uses the change in ground speed divided by elapsed time and 9.80665 m/s².</p>
+<p>The <a href="https://www.autoelevadorescentromotor.com/wp-content/uploads/2017/06/Raymond-7000-Series.pdf#page=7">Raymond comparison, slide 7</a> plots the 7500 in green. The six markers are approximate readings from the acceleration part of a 15.24 m start-to-stop test. It does not specify a controller setting. The 7500's empty and rated-load curves extrapolate from that one load.</p>
+<p>The <a href="https://www.hcforkliftcanada.com/wp-content/uploads/2020/12/3-Wheel-Stand-up-Lift-Truck-3000-5000lbs-1.pdf#page=6">Hangcha stand-up specification, row 5.9</a> gives elapsed times for 10 m. They constrain the distance travelled. The shape of the 4250 speed curve remains an estimate.</p>
+<p>The <a href="https://iparts.raymondcorp.net/iparts/docs/matrix/7500-7520_31001-Up_MM_1112860E.pdf#page=40">7500</a> and <a href="https://www.scribd.com/document/686732489/4150-4250-42000-Up-MM-1193671B">4250</a> manuals describe three programmable travel acceleration levels. ReachLab uses its own tuning. Soft requests 80% of the Medium ramp rate. The 5500 keeps its existing controls.</p>
+</details>
+</main>
+<script>
+const runs=/*RUNS*/[]
+const $=s=>document.querySelector(s)
+const colours={medium:'#8be5d8',hard:'#ffbf60',soft:'#a9b8ee'}
+const names={medium:'Medium',hard:'Hard',soft:'Soft'}
+const axis=['','km/h','m','g'], $plot=$('#plot'), cursor=$('#cursor')
+let i=1,rows=[],width,start,end,seconds
+function chooseTruck(){
+ const reach=$('#truck').value==='7500'
+ $('#load').innerHTML=reach?'<option value="0">Empty</option><option value="1134" selected>1,134 kg</option><option value="2041">2,041 kg</option>':'<option value="0">Empty</option><option value="1814">1,814 kg</option>'
+ i=reach?1:2
+ cursor.value=reach?3:6
+ update()
+}
+function update(){
+ rows=runs.filter(r=>r.truck===$('#truck').value && r.mass===+$('#load').value && r.drive===+$('#dir').value)
+ const r=rows[1],reach=r.truck==='7500'
+ seconds=Math.ceil(Math.max(...rows.map(r=>r.trace.at(-1)[0])))
+ cursor.max=seconds
+ for(const b of document.querySelectorAll('[data-index]'))b.setAttribute('aria-pressed',+b.dataset.index===i)
+ $('#note').innerHTML=reach?(r.mass===1134?
+ 'Raymond’s green 7500 curve reads about 8.0 km/h at 3 s and 11.1 km/h at 6 s. Medium reaches '+r.at[2].toFixed(1)+' and '+r.at[5].toFixed(1)+' km/h.'+(i===1?' White circles mark the published curve.':' Select Speed for the reference points.'):
+ 'This load is an estimate. Select 1,134 kg and Speed to see the published Raymond comparison.') :
+ 'The 4250 estimate uses a comparable 36 V Hangcha stand-up truck. It covers 10 m in '+(r.mass?'6.1':'6.0')+' s. Medium takes '+r.tenMetres.toFixed(2)+' s.'+(i===2?' The white circle marks the comparison truck.':' Select Distance for the reference point.')
+ $('tbody').innerHTML=rows.map(r=>'<tr><td style="color:'+colours[r.profile]+'">'+names[r.profile]+'</td><td>'+r.to10.toFixed(2)+' s</td><td>'+r.meanG.toFixed(3)+'</td><td>'+r.tenMetres.toFixed(2)+' s</td><td>'+r.toLimit.toFixed(2)+' s</td></tr>').join('')
+ $('#explain').textContent='¹ Average longitudinal acceleration from 0 to 10 km/h, excluding gravity.  ² Within 0.025 km/h of '+r.limit.toFixed(2)+' km/h.'
+ render()
+}
+function render(){
+ const t=+cursor.value
+ width=Math.round($plot.clientWidth)
+ const height=width>590?278:226
+ start=39
+ end=width-16
+ const floor=height-29
+ const step=[0,3,5,.04][i],count=[0,5,5,5][i]
+ const x=v=>start+(end-start)*v/seconds,y=v=>floor-v*(floor-24)/(count*step)
+ const text=(a,b,str,align='middle')=>'<text x="'+a+'" y="'+b+'" fill="#b2c3d4" text-anchor="'+align+'" font-size="12">'+str+'</text>'
+ const line=(a,b,c,d,col='#354454')=>'<path stroke="'+col+'" d="M'+a+' '+b+' L'+c+' '+d+'"/>'
+ const circle=(a,b,c,r=4)=>'<circle cx="'+x(a)+'" cy="'+y(b)+'" r="'+r+'" stroke="'+c+'" stroke-width="2" fill="#141d27"/>'
+ let g=text(start,13,axis[i],'start')
+ for(let j=0;j<=count;j++)g+=line(start,y(j*step),end,y(j*step))+text(start-8,y(j*step)+4,(j*step).toFixed(i===3?2:0),'end')
+ for(let j=0;j<=seconds;j+=width<540?2:1)g+=text(x(j),floor+20,j+' s')
+ let markers=[]
+ if(rows[0].mass===1134&&i===1)markers=[3.38,6.12,8.05,9.49,10.62,11.1].map((v,j)=>[j+1,v])
+ if(rows[0].truck==='4250'&&i===2)markers=[[rows[0].mass?6.1:6,10]]
+ let labels=''
+ g+=line(x(t),20,x(t),floor,'#9fb3c7')
+ for(const r of rows){
+  const c=colours[r.profile], p=r.trace.find(v=>v[0]>=t-1e-6)
+  g+='<polyline fill="none" stroke="'+c+'" stroke-width="'+(r.profile==='medium'?3.4:2.1)+'" stroke-linejoin="round" points="'+r.trace.map(v=>x(v[0])+','+y(v[i])).join(' ')+'"/>'
+  if(p)g+=circle(p[0],p[i],c)
+  labels+='<span style="color:'+c+'"><i></i>'+names[r.profile]+' &nbsp;'+(p?p[i].toFixed(i===3?3:2)+' '+axis[i]:'Complete')+'</span>'
+ }
+ for(const v of markers)g+=circle(...v,'#f7fafc',4.5)
+ $plot.setAttribute('viewBox','0 0 '+width+' '+height)
+ $plot.setAttribute('aria-label',(['','Speed','Distance','Longitudinal acceleration'])[i]+' by time for three travel settings')
+ $plot.innerHTML=g
+ $('#labels').innerHTML=labels
+ $('#read').textContent=t.toFixed(2)+' s'
+}
+for(const b of document.querySelectorAll('[data-index]'))b.onclick=()=>{i=+b.dataset.index;update()}
+cursor.oninput=render
+$('#load').onchange=$('#dir').onchange=update
+$('#truck').onchange=chooseTruck
+$plot.onpointermove=$plot.onpointerdown=e=>{
+ if(e.type==='pointerdown')$plot.setPointerCapture(e.pointerId)
+ cursor.value=(e.clientX-$plot.getBoundingClientRect().left-start)/(end-start)*seconds
+ render()
+}
+window.onresize=render
+chooseTruck()
+</script>
+</html>

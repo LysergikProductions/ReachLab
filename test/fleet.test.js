@@ -48,7 +48,8 @@ test('Custom start still has five distinct meters and retains each parked pack a
 })
 
 test('Rear impact moves a parked reach truck and both settle against the charger guards', () => {
-  const s=new Sim({truck:'4250',spawn:'open',mass:0})
+  // Replay the original strike and the same time under power against the guards.
+  const s=new Sim({truck:'4250',spawn:'open',mass:0,acceleration:'hard'})
   Object.assign(s.o,bayWorld(3.25,10))
   s.q.setFromAxisAngle(up,bayYaw)
   s.com=s.world(s.mass.c)

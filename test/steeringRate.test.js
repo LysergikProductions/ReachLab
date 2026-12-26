@@ -150,8 +150,9 @@ test('The solved drive RPM enters the window once per step through travel, coast
   for (const truck of ['7500','4250']) {
     const s = new Sim({truck,spawn:'open',mass:0,deadman:'immediate'})
     const history=Array(TPS).fill(0)
-    for (let i=0;i<=82;i++) {
-      s.step(i<72 ? {drive:truck==='7500' ? 1 : -1} : i<82 ? {} : {brake:true})
+    const cruise = 2.5*TPS
+    for (let i=0;i<=cruise+10;i++) {
+      s.step(i<cruise ? {drive:truck==='7500' ? 1 : -1} : i<cruise+10 ? {} : {brake:true})
       const drives=s.wheels.filter(w=>w.powered)
       history.shift()
       history.push(drives.reduce((sum,w)=>sum+Math.abs(w.rpm),0)/drives.length)

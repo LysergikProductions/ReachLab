@@ -42,10 +42,11 @@ function compare(truck, coast, sign) {
   neutral.step() // Establish the unladen travel limit before commanding speed.
   // Exercise a reduction during full acceleration as well as from cruise.
   if (coast === 'medium') {
-    while (sign * neutral.speed < initial && neutral.clock < 3) neutral.step({drive:sign})
+    while (sign * neutral.speed < initial && neutral.clock < 6) neutral.step({drive:sign})
   } else {
     const high = {drive:sign * initial / neutral.limit}
-    for (let i = 0; i < 2.5 * TPS; ++i) neutral.step(high)
+    while (sign * neutral.speed < initial - .01 && neutral.clock < 6) neutral.step(high)
+    for (let i = 0; i < TPS / 4; ++i) neutral.step(high)
   }
   assert.ok(Math.abs(sign * neutral.speed - initial) < .02)
 
@@ -106,7 +107,9 @@ for (const truck of ['7500','4250','5500']) {
   test(truck + ' · Shift eases off, then gives a light plug that can be varied without crossing neutral', () => {
     const s = new Sim({truck, coast:'medium', mass:0, spawn:'open'})
     const sign = s.picker ? -1 : 1
-    for (let i=0; i<TPS; ++i) s.step({drive:sign})
+    // Enter Fine well above the fine-control cap, even on the slower 4250.
+    for (let i=0; i<4*TPS && sign*s.speed<1; ++i) s.step({drive:sign})
+    assert.ok(sign*s.speed >= 1)
     // Fine ramps from the present command. Once its setpoint drops
     // below actual speed the usual neutral coast force must take over.
     s.step({drive:sign, fine:true})
@@ -142,7 +145,8 @@ test('A settled turn at the speed cap still coasts as soon as travel is reduced'
       const s = new Sim({truck,spawn:'open',mass:0,coast:'long',assist:false})
       s.steer = angle * Math.PI / 180
       for (let i=0;i<2*TPS;i++) s.step()
-      for (let i=0;i<6*TPS;i++) s.step({drive:1})
+      for (let i=0;i<12*TPS && s.groundSpeed<s.limit-.02;i++) s.step({drive:1})
+      for (let i=0;i<TPS/2;i++) s.step({drive:1})
       assert.ok(Math.abs(s.groundSpeed - s.limit)<.025)
       const n = branch(s)
       n.step()

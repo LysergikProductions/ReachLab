@@ -58,7 +58,8 @@ for (const [name, az, half] of [
     const b = testPallet(s, az, half + 1.1)
     const gross = b.p.mass
     const count = s.stock.length
-    run(s, 470, { drive: 1, fine: true })
+    // The 4250 rolls another ~9 cm under braking from fine travel.
+    while (s.clock < 4 && inPocket(s, b.p).insertion < 0.92) s.step({ drive: 1, fine: true })
     run(s, 130, { brake: true })
     const pocket = inPocket(s, b.p)
     assert.ok(pocket.ok && pocket.insertion > 0.99)

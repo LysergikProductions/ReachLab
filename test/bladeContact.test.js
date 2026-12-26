@@ -116,7 +116,7 @@ for(const truck of ['7500','4250']){
         s.fixed=[obb(new V(p.x+s.spec.forkOffset,.25,z-.235),q,.21,.5,.14,'wall')]
       }
       let meter
-      for(let i=0;i<2*TPS;i++){
+      for(let i=0;i<2.5*TPS;i++){
         s.step({drive:.25})
         meter=captureContact(meter,s)
         if(!wood)assert.ok(!s.flex.left.contactX)

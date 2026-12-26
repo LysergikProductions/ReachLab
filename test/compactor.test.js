@@ -57,7 +57,7 @@ test('Compactor stops the operator and truck, and supports live cargo inside the
   wake(s,cargo)
   const gate=station(s.fixed)
   let peak=0
-  for(let i=0;i<2*TPS;i++){
+  for(let i=0;i<3*TPS;i++){
     s.step({drive:.34})
     if(s.contact)for(const h of truckBoxes(s))for(const c of gate)
       peak=Math.max(peak,overlap(h,c)?.depth||0)

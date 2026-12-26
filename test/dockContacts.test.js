@@ -11,7 +11,7 @@ function run(s,n,u) {
 test('A spinning drive wheel limits pallet push on snow and allows backing out', () => {
   // Keep the 7500 mast clear of the new overhead beam while both
   // pallets transmit traction force to the closed door.
-  const s = new Sim({ truck:'7500', spawn:'dock', height:.22, snow:true, extension:.026 })
+  const s = new Sim({ truck:'7500', spawn:'dock', height:.22, snow:true, extension:.026, acceleration:'hard' })
   s.o.z = 12 // Dock 03 keeps its shutter down.
   s.com.copy(s.world(s.mass.c))
   const b = palletBox({ id:1220,x:-16.594,y:0,z:s.o.z,yaw:Math.PI/2,mass:650,depth:0.6,lateral:0,cargoY:0.6 })

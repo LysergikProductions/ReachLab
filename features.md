@@ -16,6 +16,8 @@ Each fresh launch opens the truck chooser. Enter picks the Reach when using a ke
 
 Automatic head turns start enabled for the chosen truck. Snow on dock plates starts disabled. The quick-start choices leave your saved per-truck camera preferences intact.
 
+**Travel acceleration** in Setup changes how quickly the 7500 and 4250 build speed. Medium is the default. Soft gives a gentler start and Hard reproduces the previous launch. The choice applies to both models for the run. Their maximum speeds, coast settings and plugging controls stay independent. The 5500 uses its own fixed profile.
+
 ## Illustrated references
 
 Use **Help → Controls** in any truck. The outline identifies the active truck. Each reference opens in a new tab and remains usable without a connection.

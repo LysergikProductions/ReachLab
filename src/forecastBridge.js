@@ -14,7 +14,7 @@ export function localWorker() {
   }
 }
 const tickAt = s => Math.round(s.clock / DT)
-const sameConfig = (c, d) => c.assist===d.assist && c.coast===d.coast && c.deadman===d.deadman &&
+const sameConfig = (c, d) => c.assist===d.assist && c.coast===d.coast && c.acceleration===d.acceleration && c.deadman===d.deadman &&
   c.turnAngle1===d.turnAngle1 && c.turnAngle2===d.turnAngle2 &&
   c.turnSpeed1===d.turnSpeed1 && c.turnSpeed2===d.turnSpeed2 &&
   c.deadmanDelay===d.deadmanDelay && c.limits===d.limits && c.snow===d.snow &&

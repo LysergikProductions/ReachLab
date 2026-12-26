@@ -18,6 +18,7 @@ function hold(s, input, ticks) {
 test('Held travel and lift follow the Shift transition at partial lever positions', () => {
   for (const truck of ['7500', '4250', '5500']) {
     const s = make(truck)
+    s.cfg.acceleration = 'hard' // Isolate the lever blend from the travel ramp.
     hold(s, normal, TPS / 4) // Let the travel handle reach the requested position.
     for (const input of [fine, normal]) {
       for (let i = 1; i <= Math.ceil(.36 * TPS); i++) {
@@ -101,6 +102,7 @@ test('Releasing Shift and travel together returns the lever steadily to neutral 
 test('A fresh command starts at the selected scale and interlocks cancel in-flight transitions', () => {
   for (const cut of [{ brake: true }, { powerLoss: true }]) {
     const s = make()
+    s.cfg.acceleration = "hard" // Check the initial lever scale before any travel ramp.
     s.step({ fine: true })
     assert.deepEqual([s.travelFine, s.liftFine], [null, null])
     s.step(fine)

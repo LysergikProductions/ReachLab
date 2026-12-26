@@ -8,14 +8,18 @@ import { sampleTraction, limitTraction } from '../src/reachTraction.js'
 import { reachPhaseAmps } from '../src/tractionMeter.js'
 import { physicsRates, setPhysicsRate, TPS } from '../src/spec.js'
 import { drive } from '../src/wheels.js'
+import { openRunway } from '../qa/traction-trace.mjs'
 
 const originalRate = TPS
 test.afterEach(() => setPhysicsRate(originalRate))
 
 function cruise(sign, mass) {
-  const s = new Sim({ truck:'7500', spawn:'open', mass, height:mass ? .17 : .34, charge:75, snow:false })
+  const s = openRunway({ truck:'7500', mass, height:mass ? .17 : .34, charge:75, snow:false })
   settleStart(s)
-  for (let i = 0; i < 3.7 * TPS; ++i) s.step({drive:sign})
+  // Start the plug at cruising speed for both tare and rated payloads.
+  for (let i = 0; i < 12 * TPS && sign * s.speed < s.limit - .01; ++i) s.step({drive:sign})
+  for (let i = 0; i < TPS / 5; ++i) s.step({drive:sign})
+  assert.ok(!s.contact && !s.tip)
   assert.ok(s.speed * sign * 3.6 > 12 && s.limit - s.speed * sign < .01)
   return s
 }
@@ -38,6 +42,7 @@ for (const hz of physicsRates) {
       }
       assert.ok(peak < .04, `sign ${sign}, ${mass} kg: ${peak} m/s of longitudinal slip`)
       assert.ok(!s.pack.plugHadSlip && w.brakeHits === 0)
+      assert.ok(!s.contact && !s.tip)
       assert.ok(w.brakeMode === 'drive' && s.speed * sign <= -.5 && w.tread * sign < 0)
     }
   })
@@ -90,7 +95,7 @@ test('7500 · wet plug spins, progressively cuts motor current, regrips and rest
     const w = s.wheels[drive]
     const states = []
     let spin = 0, cut = 0, first = 0, last = 0
-    for (let i = 0; i < 6 * TPS; ++i) {
+    for (let i = 0; i < 12 * TPS; ++i) {
       s.step({drive:-1})
       if (states.at(-1) !== w.tractionState) states.push(w.tractionState)
       if (w.tractionState === 'spin') {
@@ -104,6 +109,7 @@ test('7500 · wet plug spins, progressively cuts motor current, regrips and rest
         last = amps
       }
       if (w.tractionState === 'recover') assert.ok(Math.abs(w.longSlip) < .07)
+      if (i >= 6 * TPS && s.speed < -3.5) break
     }
     assert.deepEqual(states, ['normal','spin','reduce','recover','normal'])
     assert.ok(spin > .12 * TPS && cut > .35 * TPS)
@@ -112,9 +118,9 @@ test('7500 · wet plug spins, progressively cuts motor current, regrips and rest
   }
 })
 
-test('7500 · sustained slick launch regains rolling contact without repeated spin, then accepts dry grip', () => {
+test('7500 · Hard launch on a slick floor regains rolling contact without repeated spin, then accepts dry grip', () => {
   setPhysicsRate(120)
-  const s = new Sim({truck:'7500', spawn:'open', mass:0, mu:.15})
+  const s = new Sim({truck:'7500', spawn:'open', mass:0, mu:.15, acceleration:'hard'})
   settleStart(s)
   const w = s.wheels[drive]
   let peak = 0
@@ -137,6 +143,35 @@ test('7500 · sustained slick launch regains rolling contact without repeated sp
   }
   assert.ok(s.speed > 3.5)
   assert.ok(w.tractionScale === 1 && w.tractionState === 'normal')
+})
+
+test('7500 · Medium launch detects sustained encoder disagreement even at low acceleration', () => {
+  setPhysicsRate(120)
+  for (const sign of [1,-1]) {
+    const s = openRunway({truck:'7500', mass:0, mu:.15, acceleration:'medium'})
+    settleStart(s)
+    const w = s.wheels[drive], states = []
+    let peak = 0
+    for (let i=0; i<5*TPS; ++i) {
+      s.step({drive:sign})
+      if (states.at(-1) !== w.tractionState) states.push(w.tractionState)
+      peak = Math.max(peak, sign * w.encoderError)
+      if (i >= 3*TPS) {
+        assert.ok(Math.abs(w.longSlip) < .07)
+        assert.ok(w.tractionScale < 1)
+      }
+    }
+    assert.ok(peak > .12)
+    assert.deepEqual(states, ['normal','spin','reduce','recover'])
+    s.cfg.mu = .68
+    // Motor authority may return slightly after the truck reaches cruise.
+    for (let i=0; i<5*TPS && (sign * s.speed < 3.5 || w.tractionState !== 'normal'); ++i) {
+      s.step({drive:sign})
+      assert.ok(Math.abs(w.longSlip) < .07)
+      assert.ok(!s.contact && !s.tip)
+    }
+    assert.ok(sign * s.speed >= 3.5 && w.tractionScale === 1 && w.tractionState === 'normal')
+  }
 })
 
 test('7500 · snapshots preserve current reduction, brake and lever release cancel it independently', () => {

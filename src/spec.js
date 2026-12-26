@@ -136,6 +136,7 @@ export const def = {
   spawn: 'open',
   assist: false,
   tillerRatio: truck.tillerRatio,
+  acceleration: 'medium',
   coast: 'medium',
   deadman: 'standard',
   deadmanDelay: 25,

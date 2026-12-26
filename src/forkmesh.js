@@ -6,6 +6,7 @@ import { runnerWidth } from './palletDims.js'
 import * as T from 'three'
 import { truck as spec, dockTruck, palletPocket } from './spec.js'
 import { heel, shankHeight, spans, taper, width, thickness, radius, drop, beamPitch, sideBend, shortening } from './flex.js'
+import { ForkSteel } from './forkSteel.js'
 import { showFracture } from './fractureSurface.js'
 const L = spec.forkLength
 function profiles(extended = false, gauge=spec.blade) {
@@ -171,6 +172,7 @@ export function forkGeometry(extended = false, dock = false, detached = false,pi
   const geo = new T.BufferGeometry(),
     coords = [],
     colours = [],
+    wear = [],
     indices = [],
     station = [],
     corner = []
@@ -179,11 +181,18 @@ export function forkGeometry(extended = false, dock = false, detached = false,pi
   // Bake the production finish once, from the undeformed geometry. A
   // later truck swap must never capture a stress map as the base paint.
   const red = !dock && !picker && !detached ? new T.Color(0xbb192d) : null
-  const vertex = (i, j, hex) => {
-    coords.push(...rows[i].points[j % 8])
+  const vertex = (i, j, hex, bare, face) => {
+    const row = rows[i], [x, y, z] = row.points[j % 8]
+    coords.push(x, y, z)
     const c = new T.Color(hex)
-    const z = coords[coords.length - 1]
-    if (red && z >= -0.0211) c.lerp(red, 0.93 * Math.min(1, (z + 0.022) / 0.018))
+    const paint = red && z >= -0.0211 ? Math.min(1, (z + 0.022) / 0.018) : 0
+    if (paint) c.lerp(red, 0.93 * paint)
+    // Rest coordinates stay on the same steel through bending and fracture.
+    // Use the strip's face for both vertices at a duplicated edge.
+    const side = face === 2 || face === 6
+    const across = side ? y + (z - y) * (row.upright ?? 0) : x
+    const polish = face === 0 ? .8 : side ? .28 : face === 4 ? .14 : 1
+    wear.push(across / .145, (row.station - (row.height ?? 0)) / 1.12, bare ? 1 - paint : 0, polish)
     colours.push(c.r, c.g, c.b)
     station.push(i)
     corner.push(j % 8)
@@ -195,19 +204,21 @@ export function forkGeometry(extended = false, dock = false, detached = false,pi
       const tone = picker ? (j===0 ? (d>.68?0x958580:0xd9313b) :
         j===4 ? 0x792026 : j%2 ? 0xda5557 : 0xc3162f) : extended ? finish(d, j, steel) : steel
       const a = station.length
-      vertex(i, j, tone)
-      vertex(i, j + 1, tone)
+      const bare = picker ? j === 0 && d > .68 : tone === steel
+      vertex(i, j, tone, bare, j)
+      vertex(i, j + 1, tone, bare, j)
       if (i) indices.push(a - 2, a - 1, a + 1, a - 2, a + 1, a)
     }
   }
   for (const end of [0, rows.length - 1]) {
     if (detached && !end) continue
     const a = station.length
-    for (let i = 0; i < 8; i++) vertex(end, i, end ? 0x9eacb5 : 0x556370)
+    for (let i = 0; i < 8; i++) vertex(end, i, end ? 0x9eacb5 : 0x556370, true, -1)
     for (let j = 1; j < 7; j++) indices.push(a, a + j + (end ? 0 : 1), a + j + (end ? 1 : 0))
   }
   geo.setIndex(indices)
   geo.setAttribute('color', new T.Float32BufferAttribute(colours, 3))
+  geo.setAttribute('forkWear', new T.Float32BufferAttribute(wear, 4))
   const pos = new T.Float32BufferAttribute(coords, 3).setUsage(T.DynamicDrawUsage)
   geo.setAttribute('position', pos)
   geo.computeVertexNormals()
@@ -292,7 +303,8 @@ export function forkGeometry(extended = false, dock = false, detached = false,pi
   return geo
 }
 export function forkMeshes(parent) {
-  const surface = new T.MeshStandardMaterial({ vertexColors: true, metalness: 0.32, roughness: 0.48 })
+  const surface = new ForkSteel()
+  const stress = new T.MeshStandardMaterial({ vertexColors: true, metalness: 0.32, roughness: 0.48 })
   const tines = [-1, 1].map((side) => {
     const m = new T.Mesh(forkGeometry(), surface)
     m.position.x = side * spec.forkOffset
@@ -310,6 +322,7 @@ export function forkMeshes(parent) {
       const blade = i === 0 ? f.left : f.right
       active.userData.bend(blade)
       const keySide=i===0?'upper':'lower'
+      t.mesh.material = field?.[keySide] && active.userData.paint ? stress : surface
       active.userData.paint?.(field?.[keySide],colour,field?.shanks?.[keySide])
       showFracture(t.mesh, blade)
     }

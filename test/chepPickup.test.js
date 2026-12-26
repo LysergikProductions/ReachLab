@@ -91,7 +91,9 @@ test('Drive in, lift all 435 kg on both blades, reverse with 15 independent pall
   setPhysicsRate(120)
   const { s, stack } = column(1, false, true)
   const [base] = stack
-  run(s, 470 / 240, { drive: 1, fine: true })
+  // Brake at the same fork depth and reverse distance across launch ramps.
+  for (let i = 0; i < 4 * TPS && inPocket(s, base.p).insertion < 0.915; ++i)
+    s.step({ drive: 1, fine: true })
   run(s, 130 / 240, { brake: true })
   assert.ok(inPocket(s, base.p).insertion > 0.9)
   assert.equal(s.near, base)
@@ -100,7 +102,8 @@ test('Drive in, lift all 435 kg on both blades, reverse with 15 independent pall
   run(s, 0.5)
   checkLift(s, stack)
   const start = base.p.z
-  run(s, 1.25, { drive: -1, fine: true })
+  for (let i = 0; i < 3 * TPS && base.p.z < start + 0.56; ++i)
+    s.step({ drive: -1, fine: true })
   run(s, 0.65, { brake: true })
   assert.ok(base.p.z > start + 0.5)
   near(s.supportedKg, 435)

@@ -12,7 +12,7 @@ for(const hz of [60,120,240]){
       for(const sign of [1,-1]){
         const s=new Sim({truck:'7500',mass:0,spawn:'open',coast:'medium'})
         assert.equal(s.load,null)
-        while(s.groundSpeed*3.6<6 && s.clock<3)s.step({drive:sign})
+        while(s.groundSpeed*3.6<6 && s.clock<7)s.step({drive:sign})
         assert.ok(Math.abs(s.speed*3.6-sign*6)<.08)
         const start=s.clock
         do s.step()

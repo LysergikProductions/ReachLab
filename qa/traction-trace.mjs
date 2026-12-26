@@ -1,6 +1,8 @@
 // Run with node qa/traction-trace.mjs. Set HZ, KG, DIR or AT to vary
 // physics rate, starting payload, travel direction or time to the patch.
 // MODE=plug applies full opposite travel after the 5 s run-up.
+// Reproduce the 3.0.3 report with the historical Hard acceleration map
+// so the patch entry speed and the matched-rpm control remain comparable.
 import {Sim} from '../src/physics.js'
 import {settleStart} from '../src/circuit.js'
 import {branch} from '../src/forecast.js'
@@ -8,15 +10,19 @@ import {setPhysicsRate, positions} from '../src/spec.js'
 import {reachMotorAmps,reachPhaseAmps} from '../src/tractionMeter.js'
 import {pathToFileURL} from 'node:url'
 
-export function traces({hz=240, mass=0, sign=1, plug=false, at=plug?5:.9}={}) {
-  setPhysicsRate(hz)
+// Leave room in both directions to reach cruise with a rated load and
+// complete a full stop before encountering a wall.
+export function openRunway(options) {
   const initialZ=positions.open[1]
-  // Z = 25 has room for both directions. Negative Z here is outside the building.
-  let truck
   try {
     positions.open[1]=25
-    truck=new Sim({truck:'7500', spawn:'open',height:.17,mass,charge:80,snow:false,mu:.68})
+    return new Sim({...options,spawn:'open'})
   } finally { positions.open[1]=initialZ }
+}
+
+export function traces({hz=240, mass=0, sign=1, plug=false, at=plug?5:.9}={}) {
+  setPhysicsRate(hz)
+  const truck=openRunway({truck:'7500',height:.17,mass,charge:80,snow:false,mu:.68,acceleration:'hard'})
   settleStart(truck)
   const input={drive:sign}
   const command=plug ? {drive:-sign} : input
@@ -76,7 +82,7 @@ export function traces({hz=240, mass=0, sign=1, plug=false, at=plug?5:.9}={}) {
 // concrete. No tire speed or road force is imposed on the wheel solver.
 export function cruiseAt(rpm,{hz=240,mass=0,sign=1}={}) {
   setPhysicsRate(hz)
-  const s=new Sim({truck:'7500',spawn:'open',height:.17,mass,charge:80,snow:false,mu:.68})
+  const s=new Sim({truck:'7500',spawn:'open',height:.17,mass,charge:80,snow:false,mu:.68,acceleration:'hard'})
   settleStart(s)
   const w=s.wheels[3]
   const desired=rpm*Math.PI*w.radius/30

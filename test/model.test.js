@@ -97,7 +97,8 @@ test('lift and reach actuators stop at their physical end points', () => {
   assert.ok(s.angle < 0.2)
 })
 test('travel governor and braking act through the tyre model', () => {
-  const s = run(new Sim(), 2.75, { drive: 1 })
+  const s = new Sim()
+  for (let i=0; i<9/DT && s.speed*3.6<12.06; ++i) s.step({drive:1})
   close(s.speed * 3.6, 12.1, 0.05)
   run(s, 0.1, { brake: 1 })
   assert.ok(s.speed > 0)

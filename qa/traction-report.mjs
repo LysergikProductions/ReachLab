@@ -15,7 +15,7 @@ const rounds=x=>typeof x==='number'?+x.toFixed(4):x
 // holds 4.8 km/h by lever here. This is not an OEM service-mode run.
 function lowSpeed(sign) {
   setPhysicsRate(240)
-  const s=new Sim({truck:'7500',spawn:'open',height:.17,mass:0,charge:80,snow:false})
+  const s=new Sim({truck:'7500',spawn:'open',height:.17,mass:0,charge:80,snow:false,acceleration:'hard'})
   settleStart(s)
   const w=s.wheels[3], idle=reachPhaseAmps(w)
   const v=4.8/3.6

@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Sim } from '../src/physics.js'
 import { assess, Predictor, stepsAhead } from '../src/forecast.js'
+import { inPocket } from '../src/geometry.js'
 import { dockTruck, truck, G } from '../src/spec.js'
 import { inputsAt } from '../src/testdrive.js'
 
@@ -38,7 +39,8 @@ test('Dockstocker and reach truck keep independent chassis, fork travel and pack
 
 test('Both front motors draw power and both front brakes lock independently of the rear steer tyres', () => {
   for (const direction of [-1, 1]) {
-    const s = run(dock({ charge: 70, deadman: 'immediate' }), 220, { drive: direction })
+    const s = dock({ charge: 70, deadman: 'immediate' })
+    while (s.clock < 3 && s.speed * direction < 0.8) s.step({ drive: direction })
     const [l, r, rr, rl] = s.wheels
     assert.ok(s.speed * direction > 0.75)
     assert.ok(l.driveForce * direction > 500 && r.driveForce * direction > 500)
@@ -87,7 +89,8 @@ test('At full steering lock, the inside motor can reverse while the outside moto
 
 test('One drive tyre on snow and one on concrete produce different slip, film and traction', () => {
   function edge(snow) {
-    const s = dock({ spawn: 'dock', snow })
+    // Demand enough launch torque to break grip before the rear wheels reach the plate.
+    const s = dock({ spawn: 'dock', snow, acceleration: 'hard' })
     // Approach the long side of the middle plate. Only the front right
     // contact patch is on steel, the rear axle is still clear of the lip.
     s.o.set(-12.35, s.o.y, 6.24)
@@ -136,8 +139,10 @@ test('Stability projection and prediction use the current wheel footprint and re
 test('A 4250 can drive under a pallet, carry its weight and return it to the floor without reach', () => {
   const s = dock({ spawn: 'pick', mass: 1100 })
   const count = s.stock.length, tare = s.mass.mass
-  run(s, 420, { drive: 1, fine: true })
+  const pallet = s.stock.at(-1).p
+  while (s.clock < 4 && inPocket(s, pallet).insertion < 0.85) s.step({ drive: 1, fine: true })
   run(s, 180, { brake: true })
+  assert.ok(inPocket(s, pallet).insertion > 0.9)
   run(s, 240, { lift: 1 })
   run(s, 240)
   assert.equal(s.pickup?.state, 'carried')
@@ -154,7 +159,7 @@ test('A 4250 can drive under a pallet, carry its weight and return it to the flo
 
 test('The same ungoverned turn distinguishes low and raised loads on the 4250', () => {
   function turn(height) {
-    const s = dock({ mass: 1100, height, limits: false, spawn: 'turn' })
+    const s = dock({ mass: 1100, height, limits: false, spawn: 'turn', acceleration: 'hard' })
     for (let i = 0; i < 1710 && !s.tip; i++) s.step(inputsAt(s.clock))
     return s
   }

@@ -2,7 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Sim } from '../src/physics.js'
 import { drive, finishWheel, setDriveBrake } from '../src/wheels.js'
-import { DT } from '../src/spec.js'
+import { DT, TPS } from '../src/spec.js'
+import { openRunway } from '../qa/traction-trace.mjs'
 
 function run(s, ticks, input) {
   for (let i = 0; i < ticks; i++) s.step(input)
@@ -52,13 +53,16 @@ test('Standard pedal release first retards the spinning drive, then holds withou
 
 test('Automatic plugging stays rolling on dry concrete with a full pallet until spring engagement', () => {
   for (const sign of [-1, 1]) {
-    const s = run(new Sim({ mass: 2041, deadman: 'standard' }), 820, { drive: sign })
+    const s = openRunway({ mass: 2041, deadman: 'standard' })
+    s.step() // Establish the loaded travel limit.
+    for (let i = 0; i < 12 * TPS && sign * s.speed < s.limit - .01; ++i) s.step({ drive: sign })
     const w = s.wheels[drive]
     assert.ok(s.groundSpeed > 3.3)
     let steps = 0
     while (w.brakeMode !== 'locked') {
       assert.ok(++steps < 960)
       s.step({ brake: true })
+      assert.ok(!s.contact && !s.tip)
       if (w.brakeMode === 'autoPlug') {
         assert.ok(w.driveForce * sign < 0)
         assert.ok(Math.abs(w.driveForce * w.tread) <= 15000)
@@ -73,7 +77,8 @@ test('Automatic plugging stays rolling on dry concrete with a full pallet until 
 
 test('Immediate lock stops only the drive wheel, leaving the truck free to slide on low grip', () => {
   for (const sign of [-1, 1]) {
-    const s = run(new Sim({ mu: 0.15, deadman: 'immediate' }), 240, { drive: sign })
+    // Reproduce the high-current launch that spins the shaft past 100 rpm.
+    const s = run(new Sim({ mu: 0.15, deadman: 'immediate', acceleration: 'hard' }), 240, { drive: sign })
     const w = s.wheels[drive]
     const spin = w.spin
     const hits = w.brakeHits
@@ -99,7 +104,7 @@ test('Immediate lock stops only the drive wheel, leaving the truck free to slide
 
 test('Commanded reversal can spin the drive in the new direction while the chassis is still sliding', () => {
   for (const sign of [-1, 1]) {
-    const s = run(new Sim({ mu: 0.15, deadman: 'immediate' }), 240, { drive: sign })
+    const s = run(new Sim({ mu: 0.15, deadman: 'immediate', acceleration: 'hard' }), 240, { drive: sign })
     const w = s.wheels[drive]
     const opposite = { drive: -sign }
     s.step(opposite)

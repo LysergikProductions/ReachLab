@@ -15,7 +15,11 @@ function run(s, seconds, input = {}) {
 }
 function cruise(coast, sign = 1, mass = 1100) {
   const s = new Sim({ coast, mass })
-  return run(s, 2.2, { drive: (sign * 8) / (mass > 680 ? 12.1 : 12.9) })
+  const u = { drive: (sign * 8) / (mass > 680 ? 12.1 : 12.9) }
+  while (s.clock < 10 && sign * s.speed < 8 / 3.6 - 0.01) s.step(u)
+  run(s, 0.4, u)
+  near(sign * s.speed * 3.6, 8, 0.03)
+  return s
 }
 function coastToRest(s) {
   const end = s.clock + 20
@@ -36,7 +40,6 @@ test('flat ground release at 8 km/h gives three distinct distances with a 1,100 
   const expected = [3.566, 9.302, 17.331]
   modes.forEach((mode, i) => {
     const s = cruise(mode)
-    near(s.speed * 3.6, 8, 0.03)
     const start = s.o.z
     const r = coastToRest(s)
     assert.ok(!r.active && !r.partial)

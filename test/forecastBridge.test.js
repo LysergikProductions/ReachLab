@@ -32,7 +32,8 @@ test('Delayed responses still describe the next 120 ticks from the current colli
   const s=new Sim({spawn:'trailer'}), {bridge,w,jobs}=controlled()
   const drive={drive:1}
   run(s,77,{drive:1,lift:1})
-  run(s,780,drive)
+  // Begin the delayed prediction during the collision, regardless of launch timing.
+  while(s.clock<7 && s.awake.size<2)s.step(drive)
   assert.ok(s.awake.size>1)
   assert.equal(bridge.read(s,drive),null)
   assert.ok(bridge.pending)

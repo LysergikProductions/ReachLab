@@ -102,7 +102,7 @@ body.rlTouch #deliveryPanel > div { gap: 4px }
 body.rlTouch #deliveryPanel > div button { width: 42px }
 body.rlTouch #config :is(.form, .turnLimitsBody) > * { min-width: 0 }
 body.rlTouch #config .turnLimitsBody input { width: 72px }
-body.rlTouch #config :is(#coast, #deadman, #packPresets) { min-width: min(100%, 285px) }
+body.rlTouch #config :is(#acceleration, #coast, #deadman, #packPresets) { min-width: min(100%, 285px) }
 body.rlTouch #config #displayOptions {
   grid-template-columns: auto minmax(0,1fr) 42px 42px;
   gap: 7px;
@@ -144,7 +144,7 @@ body.rlTouch #usbDialog #usbFoot { flex-wrap: wrap }
 }
 @media (max-width: 760px) {
   body.rlTouch #config .form, body.rlTouch #config .turnLimitsBody { grid-template-columns: minmax(0,1fr); gap: 10px }
-  body.rlTouch #config :is(#coast, #deadman, #packPresets) { width: 100% }
+  body.rlTouch #config :is(#acceleration, #coast, #deadman, #packPresets) { width: 100% }
   body.rlTouch #config .coastModes button::before { display: none }
   body.rlTouch #config .toolRow { flex-wrap: wrap }
   body.rlTouch #toolChoice { width: 100% }

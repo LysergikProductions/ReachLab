@@ -1,10 +1,18 @@
-# ReachLab 3.0.8
+# ReachLab 3.0.9
 
 Pick a mixed order from a warehouse rack with the ReachWorks 5500. Unload trailers with the 4250 Dockstocker or put freight away with the 7500 single reach. All three trucks share one warehouse, and the physics, instruments, audio and 3D models run offline.
 
 [Play ReachLab](https://lysergikproductions.com/reachlab/) · [Play on mobile](https://lysergikproductions.com/reachlab/#touch) · [English](https://lysergikproductions.com/) · [Français](https://lysergikproductions.com/fr/) · [Standalone simulator](ReachLab.html)
 
 [![A 7500 working the pushback lane over the open trailer at Dock 09](screenshots/dock-09.jpg)](https://lysergikproductions.com/reachlab/)
+
+## New in 3.0.9
+
+**Polished fork steel.** Press **5** and rotate the Blades view to see reflections move across the bare steel on all three trucks. Painted areas keep their original finish. Press **R** to see the same stress colours as before.
+
+**Slower launches.** The 7500 Reach and 4250 Dockstocker ease up to their existing top speeds. Try **Setup → Travel acceleration** to compare Medium with Soft or the previous Hard launch. See [measurements and sources](qa/acceleration.md).
+
+[3.0.9 checks](verification/release-3.0.9.md)
 
 ## New in 3.0.8
 

@@ -183,7 +183,8 @@ test('Contact-aware telemetry preserves the original columns and records impulse
   assert.equal(row[fields.indexOf('test_side')], 'left')
   assert.ok(+row[fields.indexOf('interval_left_peak_N')] >= +row[fields.indexOf('left_fork_load_N')])
   assert.equal(row[fields.indexOf('right_pressure_m')], '')
-  const t = new Sim({ spawn: 'push', height: 0.22 })
+  // Keep the impact inside the original 12-tick telemetry interval.
+  const t = new Sim({ spawn: 'push', height: 0.22, acceleration: 'hard' })
   const delayed = interval()
   t.step({})
   run(t, 491, { drive: 1, fine: true })

@@ -117,7 +117,7 @@ test('A different truck bears the loose piece across both blades, then lifts it 
 })
 
 test('Lowered tips can push a sleeping fragment across the floor',()=>{
-  const s=truck({height:.055,tilt:-3})
+  const s=truck({height:.055,tilt:-3,acceleration:'hard'})
   const f=cut(truck())
   f.o.copy(s.world(face(s))).add(new V(0,.04,-1.27))
   f.q.setFromAxisAngle(new V(0,1,0),Math.PI/2)
@@ -171,7 +171,7 @@ test('The same piece can strike fixed scenery or wake a pallet, a parked truck a
 test('A second Dockstocker scoops bowed steel off the floor through the gap left by its permanent bend',()=>{
   // Synthetic smooth bend, chosen to resemble a severely overloaded tine.
   // Put the detached piece crosswise and let it settle on its ends.
-  const source=truck(), s=truck({height:.055,tilt:-2.2})
+  const source=truck(), s=truck({height:.055,tilt:-2.2,acceleration:'hard'})
   source.flex.left.plastic={
     fracture:{at:.02,broken:true,crack:1},
     Y:Float64Array.from({length:33},(_,i)=>.22*(i/32)**2),

@@ -155,6 +155,13 @@ export function setup(onApply, showCabSettings) {
   // Keep each truck's unsaved settings while switching within Setup.
   const modelDrafts = new Map()
   const showCoast = coastSelector('coast', (value) => (draft.coast = value))
+  const accelerationModes = $('acceleration').children
+  function showAcceleration(mode) {
+    draft.acceleration = mode
+    for (const b of accelerationModes)
+      b.setAttribute('aria-pressed', String(b.dataset.acceleration === mode))
+  }
+  for (const b of accelerationModes) b.onclick = () => showAcceleration(b.dataset.acceleration)
   const turnFields = ['turnAngle1', 'turnSpeed1', 'turnAngle2', 'turnSpeed2']
   function showTurnLimits(editing) {
     const dock = draft.truck === '4250'
@@ -609,6 +616,8 @@ export function setup(onApply, showCabSettings) {
       ? 'The 68 kg gripper holds one drum at a time. A drum resting on top is free to move. Palletised pairs travel together on forks.'
       : 'The sleeves add 50 kg and project 433 mm past the original tips. Watch for contact beyond the far side of the pallet.'
     $('liquidMotion').checked = draft.liquidMotion
+    $('setupAccelerationRow').hidden = picker
+    if (!picker) showAcceleration(draft.acceleration)
     showCoast(draft.coast)
     showDeadman(draft.deadman)
     for (const id of choices) $(id).value = draft[id]

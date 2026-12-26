@@ -1,4 +1,4 @@
-# ReachLab 3.0.8 technical reference
+# ReachLab 3.0.9 technical reference
 
 Open **ReachLab.html** in a WebGL 2 browser with JavaScript enabled. The [launch screen](src/launch.js) opens before the 3D renderer. Its previews are embedded WebPs rendered from the simulator by `python qa/launch-art.py`. Choosing a truck opens its load and environment controls. The 5500 with a 29 kg pallet starts in aisle A. The [feature guide](features.md) covers all three models and the loading dock. The older 4250 and 7500 static export notes below apply to those vehicles only.
 
@@ -344,6 +344,10 @@ The 5500 faces the opposite way in the truck frame, so right and back reverse wi
 
 The camera favours a steady posture while lifting and makes finer corrections through gaps in the guard as motion slows. New visibility checks retain the current head and gaze velocity. The mast, guard and load can still block the view. Drag to look or lean manually. That pose holds until an operator lift or lower command moves the carriage, or **Home** resets the view. Disable Follow in **Cab → FOV** or **Setup** to stay in manual control.
 
+## Travel acceleration
+
+The 7500 and 4250 use a signed speed reference upstream of the wheel and battery solvers. Medium and Soft limit its rate of increase according to speed and load. Hard uses the previous lever response. Height and reach can further limit the rate. See the [measurements and supporting documents](qa/acceleration.md) for test conditions, fitted curves and assumptions.
+
 ## Coasting and plugging
 
 On the 7500, 4250 and 5500, easing off sets a lower travel target immediately. The [drive controller](src/physics.js) starts a renewed request from the speed already attained, even when the handle is still returning. At tight steering angles the rear pivot travels mostly sideways, so the controller uses path speed for its magnitude and signed longitudinal speed for direction.
@@ -364,7 +368,7 @@ The [controller](src/reachTraction.js) has two separate jobs. First it limits th
 
 **Load estimate.** The motor command supplies a signed torque-producing current estimate rounded to 1 A. At 30 N per amp, force less the equivalent rotating mass times tread acceleration estimates the resisting force. This includes rolling losses. The controller filters both this estimate and excess wheel acceleration with a 35 ms time constant. Excess acceleration compares the drive encoder with motor force divided by estimated moving mass. The detector remains defined through zero rpm.
 
-**Recovery.** Powered overspeed must exceed 0.12 m/s relative to the projected reference, with over 1.5 m/s² excess acceleration, a rotating shaft and measurable opposing load. A brief event can clear by itself. After 0.18 s of persistent spin the allowed motor effort falls towards half the estimated resistance with a 0.30 s time constant. The controller waits 80 ms below 0.045 m/s speed error before increasing torque. The recovery ramp allows a small rolling difference and responds to renewed overspeed, increasing by at most 3,200 N/s. No code snaps the wheel back to ground speed.
+**Recovery.** The rapid breakaway test requires powered overspeed above 0.12 m/s relative to the projected reference, with over 1.5 m/s² excess acceleration, a rotating shaft and measurable opposing load. With an active acceleration ramp, a powered shaft can also trigger the observer when the speed difference exceeds both 0.22 m/s and 15% of tread speed under measurable load. This catches gradual slip that builds below the original acceleration threshold. A brief event can clear by itself. After 0.18 s of persistent spin the allowed motor effort falls towards half the estimated resistance with a 0.30 s time constant. The controller waits 80 ms below 0.045 m/s speed error before increasing torque. The recovery ramp allows a small rolling difference and responds to renewed overspeed, increasing by at most 3,200 N/s. No code snaps the wheel back to ground speed.
 
 **Instrumentation.** [Motor est.](src/tractionMeter.js) approximates AC current magnitude with perpendicular field and torque-producing components. The assumed running field is 78 A. Pack current is the simulated DC draw after motor, auxiliary, hydraulic and regeneration terms. The live CSV appends `traction_state`, `traction_limit_pct`, `motor_est_A`, `motor_load_est_N`, `encoder_error_mps`, `excess_accel_mps2` and signed `motor_iq_est_A`. The 4250 and 5500 leave these fields empty. The [evidence and reproduction notes](verification/release-3.0.3.md) explain the calibration and its limits.
 
@@ -575,6 +579,7 @@ See the [ground-speed measurements](verification/4250-ground-speed.log) for 72 r
 | Body panels, bumper, vent openings, badge artwork and undertray | src/coachwork.js |
 | Cab equipment, operator position and steering | src/cab.js, src/operator.js, src/reachCab.js, src/reachFloor.js, src/reachDisplay.js, src/tiller.js |
 | Mast, fork and reach geometry | src/truck.js, src/forkmesh.js, src/reachAssembly.js |
+| Bare fork finish and paint mask on all three trucks | src/forkSteel.js, src/forkmesh.js, src/crackArt.js |
 | Baselegs, tandem load rollers and bogie housings | src/baselegs.js |
 | Linked rear steering and wheel assemblies | src/rearGear.js |
 | Handle motion, level of detail and packed surfaces | src/handle.js, src/handleData.js |

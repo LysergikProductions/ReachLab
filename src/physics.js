@@ -170,6 +170,22 @@ function fitInitialLift(s) {
   }
 }
 
+// Full travel lever, low forks. Rates in m/s² at the current path-speed
+// reference in m/s. These are simulator profiles, see qa/acceleration.md.
+function travelRamp(s, speed) {
+  const load = payloadKg(s) + s.toolKg
+  const scale = s.cfg.acceleration === 'soft' ? .8 : 1
+  if (s.dock) {
+    const fraction = clamp(load / s.spec.cap, 0, 1)
+    return scale * (.575 - .018 * fraction - .10 * (speed / s.spec.travelMax) ** 2)
+  }
+  // Approximate the 7500 AC/AC acceleration trace at 1,134 kg. Use
+  // a little more response empty and roll off later at the higher cap.
+  const v = speed * (load > 680 ? 1 : 12.1 / 12.9)
+  const gain = 1 + .15 * (1 - clamp(load / 1134, 0, 1.8))
+  return scale * gain * Math.max(.18, 1.055 - .18 * v - .036 * v * v)
+}
+
 export class Sim {
   constructor(conf = {}) {
     const draft = { ...def, ...conf }
@@ -199,6 +215,7 @@ export class Sim {
     this.stackBox = null
     this.stackKg = 0
     if (!validTillerRatio(cfg.tillerRatio, this.spec)) cfg.tillerRatio = this.spec.tillerRatio
+    if (!['soft', 'medium', 'hard'].includes(cfg.acceleration)) cfg.acceleration = def.acceleration
     if (!validCoast(cfg.coast)) cfg.coast = def.coast
     if (!['standard', 'immediate'].includes(cfg.deadman)) cfg.deadman = def.deadman
     if (!Number.isFinite(cfg.deadmanDelay) || cfg.deadmanDelay < 0 || cfg.deadmanDelay > 60)
@@ -847,7 +864,8 @@ export class Sim {
       Math.max(sign * travelDemand(this, this.handle, fine), pickup)) : 0
     // Coasting, stopping, and plugging retain the normal torque paths.
     // A reversal must not store up a full launch while still plugging.
-    if (!governed || !sign || u.brake || this.tip || sign * request <= 0 ||
+    const ramp = !this.picker && this.cfg.acceleration !== 'hard'
+    if ((!governed && !ramp) || !sign || u.brake || this.tip || sign * request <= 0 ||
         sign * this.speed < -stoppedSpeed) {
       this.tractionRef = null
       return request
@@ -857,7 +875,10 @@ export class Sim {
     // A fresh request starts at the speed already attained. Reductions
     // in demand or a lower speed cap take effect without an extra delay.
     const from = Math.max(attained, sign * (this.tractionRef ?? this.speed))
-    this.tractionRef = sign * Math.min(sign * request, from + 0.55 * cap * DT)
+    // Never accelerate faster just because the mast went up.
+    let rate = governed ? .55 * cap : Infinity
+    if (ramp) rate = Math.min(rate, travelRamp(this, from))
+    this.tractionRef = sign * Math.min(sign * request, from + rate * DT)
     return this.tractionRef
   }
   wheelRows(i, rel, u, pathTarget, driveAngle) {
@@ -929,7 +950,7 @@ export class Sim {
         w.maxP *= 0.5
         w.gain *= 0.5
       }
-      if (!this.dock && !this.picker) limitTraction(w, u.drive)
+      if (!this.dock && !this.picker) limitTraction(w, u.drive, this.tractionRef !== null)
       limitDrive(this, w)
     }
     if (gap > 0.012 || this.fallen) {

@@ -11,7 +11,8 @@ function run(s, n, u = {}) {
   return s
 }
 function turn(n, height = 5) {
-  const s = run(new Sim({ mass: 1900, height, limits: false, spawn: 'turn' }), 12, { brake: true })
+  // Replay the original launch so the scripted turn and crossings stay on the same ticks.
+  const s = run(new Sim({ mass: 1900, height, limits: false, spawn: 'turn', acceleration: 'hard' }), 12, { brake: true })
   s.clock = 0
   for (let i = 0; i < n; i++) s.step(inputsAt(i * DT))
   return s
@@ -195,10 +196,11 @@ test('Mass reference is independent of load line and local floor spread uses the
   assert.equal(assess(heavy).title, 'Heavy load')
   assert.equal(assess(new Sim({ mass: truck.cap })).level, '')
   assert.equal(assess(new Sim({ spawn: 'pick', mass: 2600 })).level, '')
-  const drain = run(new Sim({ spawn: 'drain' }), 601, { drive: 1 })
+  const approach = { spawn: 'drain', acceleration: 'hard' }
+  const drain = run(new Sim(approach), 601, { drive: 1 })
   assert.equal(assess(drain).title, 'Uneven floor')
   assert.ok(assess(drain).spread > 0.05)
-  assert.equal(assess(run(new Sim({ spawn: 'drain', slope: 0 }), 601, { drive: 1 })).spread, 0)
+  assert.equal(assess(run(new Sim({ ...approach, slope: 0 }), 601, { drive: 1 })).spread, 0)
   const u = { drive: 1 }
   verify(drain, u, new Predictor().read(drain, u))
 })

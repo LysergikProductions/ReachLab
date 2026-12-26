@@ -173,6 +173,7 @@ export class Fleet {
     }
     s.operatorInput={}
     s.handle=0
+    s.tractionRef=null
     resetSteeringRamp(s)
     resetFine(s)
     s.centring=false

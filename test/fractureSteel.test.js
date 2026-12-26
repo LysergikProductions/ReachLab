@@ -125,7 +125,7 @@ test('The crack opens in tension at its own cut and closes under opposite loadin
 test('A moving truck striking an inclined stop ruptures its unflawed blade through the live contact solve',()=>{
   // A controlled impact at the default 240 TPS. The stop is centred on the
   // right tine and sloped across its path. Only the travel input is driven.
-  const s=new Sim({truck:'4250',spawn:'open',mass:0,tilt:5,height:.35,battery:1315,operator:160})
+  const s=new Sim({truck:'4250',spawn:'open',mass:0,tilt:5,height:.35,battery:1315,operator:160,acceleration:'hard'})
   settleStart(s)
   const p=s.world(face(s))
   const stop=new V(p.x+s.spec.forkOffset,p.y+5*Math.PI/180,p.z-8)

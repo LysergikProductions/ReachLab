@@ -16,7 +16,8 @@ const close = (x,y,tol=1e-9) => assert.ok(Math.abs(x-y) <= tol, x + ' != ' + y)
 for (const truck of ['7500','4250']) {
   test(truck + ' · propulsion ramps in both directions under mid and high limits', () => {
     for (const drive of [-1,1]) for (const [height,kmh] of [[1.25,5.6],[3.7,2.9]]) {
-      const s = start({truck,height,mass:1100})
+      // Isolate the original height ramp from any lower travel setting.
+      const s = start({truck,height,mass:1100,acceleration:'hard'})
       const origin = s.speed
       run(s,120,{drive})
       close(s.limit * 3.6, kmh)
@@ -69,7 +70,7 @@ for (const truck of ['7500','4250']) {
 }
 test('7500 · a short W or S tap moves less with reach extended, normal travel resumes when retracted', () => {
   function tap(drive,extension,limits=true,fine=false) {
-    const s = start({extension,limits})
+    const s = start({extension,limits,acceleration:'hard'})
     const p = s.o.clone()
     run(s,48,{drive,fine})
     run(s,400)
@@ -81,7 +82,7 @@ test('7500 · a short W or S tap moves less with reach extended, normal travel r
     assert.ok(tap(dir,.577,false)>reduced*2)
     assert.ok(tap(dir,.577,true,true)<reduced)
   }
-  const s = start({extension:.3})
+  const s = start({extension:.3,acceleration:'hard'})
   run(s, 540, {extend:-1})
   assert.equal(s.reach,0)
   run(s,48,{drive:1})
