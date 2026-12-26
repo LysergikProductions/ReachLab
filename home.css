@@ -36,6 +36,7 @@ h1{font-size:clamp(80px,8.2vw,156px);line-height:1.04;letter-spacing:-.072em;mar
 .controls:hover{text-decoration:underline;text-underline-offset:4px}
 .gallery{padding-block:34px 40px}
 .titlebar{justify-content:space-between;flex-wrap:wrap;gap:4px 18px;margin-bottom:19px}
+.reports{display:flex;align-items:center;flex-wrap:wrap;gap:0 clamp(18px,2.1vw,36px)}
 .traction-link{display:inline-flex;align-items:center;gap:9px;min-height:44px;color:var(--gold);font-size:clamp(14px,1.08vw,18px);font-weight:600;line-height:1.35}
 .traction-link svg{flex:none}
 .traction-link:hover{color:#ffc584;text-decoration:underline;text-underline-offset:4px}
