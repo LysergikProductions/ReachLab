@@ -19,7 +19,7 @@ function rendererInfo(view) {
 }
 export function wireComparison(api){
   const dialog=$('compare'), choose=Array.from(dialog.querySelectorAll('[data-tps]'))
-  const data={version:'3.0.7',scenario:'Pallet 01',simSeconds:circuitSeconds,physics:null,graphics:null}
+  const data={version:'3.0.8',scenario:'Pallet 01',simSeconds:circuitSeconds,physics:null,graphics:null}
   let selected,worker=null,live=null,reference=null
   const sync=()=>{
     for(const b of choose) b.setAttribute('aria-pressed', String(+b.dataset.tps===selected))
@@ -133,7 +133,7 @@ export function wireComparison(api){
     try{
       if(file.size>3e6)throw Error()
       const ref=JSON.parse(await file.text())
-      if(!['2.4.0','2.4.1','2.4.2','2.4.3','2.5.0','2.5.1','2.5.2','2.6.2','2.6.3','2.6.4','2.6.5','2.7.0','2.7.1','2.7.2','2.7.3','2.7.4','2.8.0-alpha.1','2.8.1','2.8.2','2.9.0','2.9.1','2.9.2','2.9.3','2.9.4','2.9.5','2.9.6','2.9.7','2.9.8','2.9.9','3.0.0','3.0.1','3.0.2','3.0.3','3.0.4','3.0.5','3.0.6','3.0.7'].includes(ref.version)||ref.scenario!=='Pallet 01'||ref.simSeconds!==12||!(ref.physics||ref.graphics))throw Error()
+      if(!['2.4.0','2.4.1','2.4.2','2.4.3','2.5.0','2.5.1','2.5.2','2.6.2','2.6.3','2.6.4','2.6.5','2.7.0','2.7.1','2.7.2','2.7.3','2.7.4','2.8.0-alpha.1','2.8.1','2.8.2','2.9.0','2.9.1','2.9.2','2.9.3','2.9.4','2.9.5','2.9.6','2.9.7','2.9.8','2.9.9','3.0.0','3.0.1','3.0.2','3.0.3','3.0.4','3.0.5','3.0.6','3.0.7','3.0.7b','3.0.8'].includes(ref.version)||ref.scenario!=='Pallet 01'||ref.simSeconds!==12||!(ref.physics||ref.graphics))throw Error()
       for(const hz of physicsRates){
         if(ref.physics&&!ref.physics.summary.some(r=>r.hz===hz&&r.msPerSecond>0&&Number.isFinite(r.msPerSecond)&&Number.isFinite(r.realtime)))throw Error()
         if(ref.graphics&&!ref.graphics.runs.some(r=>r.hz===hz&&[r.fps,r.tps,r.p95].every(Number.isFinite)))throw Error()
@@ -149,7 +149,7 @@ export function wireComparison(api){
   $('exportTest').onclick=()=>{
     const a=document.createElement('a')
     a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}))
-    a.download='ReachLab-3.0.7-'+(data.graphics?'3D':'Physics')+'-'+Date.now()+'.json'
+    a.download='ReachLab-3.0.8-'+(data.graphics?'3D':'Physics')+'-'+Date.now()+'.json'
     a.click()
     setTimeout(()=>URL.revokeObjectURL(a.href),4000)
   }

@@ -272,6 +272,7 @@ export function wireTouch({view, inspector, gauges, state, blocked, release, ped
     text('touchTether',sim.tethered?'Disconnect tether':'Connect tether')
     text('touchGrip',el('gripAction').textContent)
     text('touchSeeLoad',el('loadToggleLabel').textContent)
+    el('touchSeeLoad').setAttribute('aria-pressed',el('seeLoad').getAttribute('aria-pressed'))
     el('touchGrip').hidden=el('gripButton').hidden
     el('touchSeeLoad').hidden=view.mode!=='Blades' || el('seeLoad').disabled
     el('touchMonitor').hidden=view.mode!=='Cab'

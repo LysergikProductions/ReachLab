@@ -1,4 +1,4 @@
-# ReachLab 3.0.7 technical reference
+# ReachLab 3.0.8 technical reference
 
 Open **ReachLab.html** in a WebGL 2 browser with JavaScript enabled. The [launch screen](src/launch.js) opens before the 3D renderer. Its previews are embedded WebPs rendered from the simulator by `python qa/launch-art.py`. Choosing a truck opens its load and environment controls. The 5500 with a 29 kg pallet starts in aisle A. The [feature guide](features.md) covers all three models and the loading dock. The older 4250 and 7500 static export notes below apply to those vehicles only.
 
@@ -16,7 +16,22 @@ The 7500 plan view uses the rocker midpoint in ReachLab. The 4250 diagram assume
 
 [Trailer art](src/trailerArt.js) moves with the bed. The inner and outer wall faces are single-sided and point away from each other. The roof ribs clear the lamp lenses. A 40 mm projection on the fixed fascia leaves 15 mm beyond the wall ribs.
 
-## Blade contact and fork bars
+## Blade bending, vertical shanks and fork bars
+
+The [blade model](src/pickerStress.js) uses the standard blade gauge of each truck. Across 128 intervals it integrates self-weight, the deck reaction at its pressure centre and the signed contributions of individual direct contacts outboard of each section. Each direct row contributes its heel moment minus the section distance times its vertical force. Upward reactions oppose downward deck loads. Keeping the rows separate preserves local bending between contacts even when their net force cancels.
+
+The overlay samples the absolute bending moment divided by the local section modulus at 33 stations per blade. The tip slope integrates the signed moment divided by flexural rigidity. A fracture truncates the integration at the cut. Hiding Stress restores the original finish. The two carriage bars use separate von Mises fields.
+
+The [shank calculation](src/shankStress.js) samples 33 heights from the blade surface to the top of each 505 mm upright. Both hooked models use a 102 × 44 mm section. The 4250 narrows to a 38.1 mm blade through the heel. The 5500 has no upright. The [Reach](test/strain-study/bars.js) and [Dockstocker](test/strain-study/dock-bars.js) bar studies supply these bearing dimensions, measured from the heel.
+
+| Model | Vertical seat setback | Lower bearing height | Upper return height |
+| --- | ---: | ---: | ---: |
+| 7500 | 59 mm | 93–173 mm | 488–500 mm |
+| 4250 | 58 mm | 59–158 mm | 432–454 mm |
+
+For a downward force V, forward force F and nose-down heel moment M, the horizontal load on the upper bar is (M + aV − lF) / (h − l), where a is seat setback and l and h are the two bearing midpoints in metres. The lower bar takes the remainder of F. Each cut includes only the fraction of the distributed bearing force below it. Steel weight is split at the cut while preserving the original shank mass and its 272 mm centre of gravity. The seat carries the vertical reaction at the top of the return.
+
+Each shank colour estimates the largest von Mises stress through the thickness at that height. The model combines axial and bending stress with the parabolic transverse shear distribution of a rectangular section. It assumes seated hooks and omits local hook and weld stresses. The mesh blends the shank and blade colours over the heel radius for display. These nominal estimates exclude lateral bending, local stress concentrations and permanent strain. The damage model runs independently.
 
 The [bar load calculation](src/barLoad.js) combines the pallet reaction with the direct contact rows solved on each attached blade. Each row contributes force and a signed moment about the heel using the deformed contact point. The separate vertical, longitudinal and pitch inputs retain couples even when the net force cancels. The kN display also includes lateral force, for which the elastic bar models have no separate response. Steel weight enters the stress calculation only for the parts still attached. The 4250 transfers the additional moment to the trunnions. The 7500 uses its tilt pin.
 
@@ -428,7 +443,7 @@ The tests measure consistency within this simulator. Sampled clearance checks ca
 | Triplex, reeving, tilt and sideshift | dockMast.js, dockTilt.js, dockCarriage.js |
 | Guard, station and control handle | dockGuard.js, dockCab.js, dockHandle.js, handle.js, reachButtons.js, cab.js, tiller.js |
 | Motion, mass, sway and contacts | spec.js, inertia.js, mast.js, geometry.js, bearing.js |
-| Fork sections and stress | flex.js, bladeContact.js, bladeReadout.js, forkmesh.js, barLoad.js, dockStress.js, dockModes.js, dockBasis.js |
+| Fork sections and stress | flex.js, bladeContact.js, bladeReadout.js, forkmesh.js, pickerStress.js, barLoad.js, dockStress.js, dockModes.js, dockBasis.js |
 | Steering speed governor | dockSpeed.js, physics.js, snapshot.js |
 | Instruments, fork feed and automatic lean | reachDisplay.js, cab.js, cabSight.js, sightSolver.js, sightWorker.js |
 | Inspection camera and controls | walkaround.js, view.js, main.js, template.html |
@@ -481,13 +496,21 @@ The scale of 100 rpm and the 25% asymptote are simulator tuning choices. Both cu
 
 ### Short taps and centre crossings
 
-**7500 Reach and 5500 Order Picker.** A/D and the mobile steering arrows start at 8% of the normal steering rate for 100 ms. At rest a 50 ms tap moves the axle 0.37° and a 100 ms tap moves it 0.73°. A fresh turn then ramps smoothly to the normal rate at 550 ms from key-down. On the way back to straight, the requested rate reaches 130% at 450 ms on the Reach and 550 ms on the Order Picker. The wheel slows over the final 14° to help the driver stop near zero.
+**7500 Reach and 5500 Order Picker.** A/D and the mobile steering arrows start at 8% of the normal rate for 100 ms. At rest, a 50 ms tap from straight moves the axle 0.37° and a 100 ms tap moves it 0.73°. The rate then rises linearly to 100%. The time to reach that limit depends on ground speed, including while the key is held. When unwinding, the request still rises along a smooth curve to 130% at 450 ms on the Reach and 550 ms on the Order Picker.
 
-- The angle at the start of the return sets the rate at straight. For a correction from within 14°, the rate falls to 8%. A sweep from 60° or more reaches straight at 31.85%. The length of a Shift hold does not change this fraction.
-- To reproduce that curve, let S(x) = u² × (3 − 2u), where u = clamp(x, 0, 1). For starting angle magnitude A in degrees, compute c = 0.40 × S((A − 14) / 46). The crossing fraction is g = 0.08 + 0.92 × S((c − 0.10) / 0.90). This preserves the 3.0.6 taper independently of the new ramp times.
-- The inward ceiling falls linearly from 130% at 14° to g at zero. The lower of that ceiling and the requested rate governs. Holding the same direction through zero keeps g for the first degree of the opposite turn.
-- Once the axle passes 1°, the fraction becomes g + (1 − g) × S(t / 0.20), with t in seconds since passing 1°. The simulator splits the physics step at each boundary so the transition is continuous even between ticks. The return boost ends at zero.
-- Shift scales the rate by 0.35. Releasing or reversing a key clears the ramp and crossing state. In Hold mode the axle stays at its release angle. Direct handwheel input, wire guidance and auto-centring have their own responses.
+**Approaching straight.** Let A be the absolute angle remaining. Over the last 6°, the return rate is limited to a fraction √(0.08² + (1.30² − 0.08²) × A / 6°) of the normal rate. At constant travel speed, this gives constant angular deceleration once the limit takes effect. The 8% minimum lets small taps reach exactly zero. The simulator splits a tick at the point where the rising request meets the limit and again at straight.
+
+**Holding through centre.** The wheel pauses exactly at zero. A key release in Hold mode leaves it there. Keeping the key down starts the opposite turn with a smooth rise from zero to the normal rate. A short tap that reaches centre waits out the rest of its first 100 ms before it can enter the opposite turn.
+
+| Absolute ground speed | Fresh press to full rate | Pause at 0° | Rise to full rate | From straight to half rate |
+| --- | ---: | ---: | ---: | ---: |
+| 0 km/h | 300 ms | 40 ms | 100 ms | 90 ms |
+| 6 km/h | 425 ms | 50 ms | 130 ms | 115 ms |
+| 12 km/h and above | 550 ms | 60 ms | 160 ms | 140 ms |
+
+The fresh turn, pause and recovery use the same blend. For ground speed v, set x = clamp(|v| / (12 km/h), 0, 1) and b = x²(3 − 2x). A fresh turn takes (300 + 250b) ms including the 100 ms tap interval. A reversal pauses for (40 + 20b) ms and ramps up over (100 + 60b) ms. Only the reversal uses the cubic shape to build speed after the pause. The simulator stores progress through each interval so changes in speed take effect without restarting the curve. This timing uses ground speed even if the drive wheel spins. Each truck keeps its own rate ceiling.
+
+Shift scales the rate by 0.35. Releasing or reversing the key clears the catch and the rise. Direct handwheel input, wire guidance and auto-centring have their own responses.
 
 **4250 Dockstocker.** The original ramp starts at 12% and reaches full rate in 550 ms. A second smoothstep adds up to 30% between 100 and 550 ms when moving toward centre. At rest a 50 ms tap moves the steering angle by 0.58° and a 100 ms tap by 1.34°. If the steering crosses centre during a physics step, the remaining time uses the ordinary rate with the same key duration.
 

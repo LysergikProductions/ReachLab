@@ -5,7 +5,7 @@ import { sleeve, sleeveWidth, sleeveHeight } from './sleeves.js'
 import { runnerWidth } from './palletDims.js'
 import * as T from 'three'
 import { truck as spec, dockTruck, palletPocket } from './spec.js'
-import { heel, taper, width, thickness, radius, drop, beamPitch, sideBend, shortening } from './flex.js'
+import { heel, shankHeight, spans, taper, width, thickness, radius, drop, beamPitch, sideBend, shortening } from './flex.js'
 import { showFracture } from './fractureSurface.js'
 const L = spec.forkLength
 function profiles(extended = false, gauge=spec.blade) {
@@ -23,10 +23,16 @@ function profiles(extended = false, gauge=spec.blade) {
       [-a, h - b],
       [-a, b],
     ]
-    rows.push({ station, points: outline.map(([x, t]) => [x, y + t * dy, -u - t * du]) })
+    // The squared direction cosine blends shank and blade estimates over
+    // the heel radius. It is one on the upright and zero on the blade.
+    rows.push({ station, upright:du*du, height:y, points: outline.map(([x, t]) => [x, y + t * dy, -u - t * du]) })
   }
-  section(0, 0.505, -1, 0, spec.forkWidth - 0.005, spec.blade)
+  section(0, shankHeight, -1, 0, spec.forkWidth - 0.005, spec.blade)
   section(0, 0.501, -1, 0, spec.forkWidth, spec.blade)
+  // Sample the straight shank at the same heights as the stress plot.
+  // The heel radius below supplies the last station before the blade.
+  if (!extended) for (let i=spans-1; i*shankHeight/spans>heel; --i)
+    section(0, i*shankHeight/spans, -1, 0, spec.forkWidth, spec.blade)
   for (let i = 0; i <= 10; i++) {
     const a = (i * Math.PI) / 20,
       c = Math.cos(a),
@@ -65,7 +71,7 @@ const plain = profiles(),
   dockPlain = profiles(false,dockTruck.blade),
   dockExtended = profiles(true,dockTruck.blade)
 // On the order picker the fork bars run under the deck. No vertical hooks.
-const barProfile=dockPlain.slice(12)
+const barProfile=dockPlain.slice(dockPlain.findIndex(row=>row.station>0))
 barProfile.unshift({station:0,points:barProfile[0].points.map(([x,y])=>[x,y,0])})
 const rowsFor=(extended,dock,picker=false)=>picker?barProfile:dock ? (extended?dockExtended:dockPlain) : (extended?extendedProfile:plain)
 // Follow the same top-face datum as the collision chords. For contact
@@ -100,12 +106,13 @@ function sectionPose(out, blade, u) {
 // station in different rings. Interpolate after bending so the two halves
 // share their actual cut line, including the taper and edge chamfers.
 function cutSection(rows, poses, u) {
+  const first=rows.findIndex(row=>row.points[0][2]<0)
   const point = (i,j) => {
     const t=poses[i], [x,y,z]=rows[i].points[j]
     return new T.Vector3(x*t.cos+y*t.nx+t.x, y*t.ny+t.y, z+t.z+x*t.sin+y*t.nz)
   }
   return rows[0].points.map((_,j)=>{
-    let i=3 // skip the vertical shank
+    let i=first // skip the vertical shank
     while(i<rows.length-1 && -rows[i].points[j][2]<u) ++i
     const a=-rows[i-1].points[j][2], b=-rows[i].points[j][2]
     return point(i-1,j).lerp(point(i,j), b===a?0:Math.max(0,Math.min(1,(u-a)/(b-a))))
@@ -169,9 +176,14 @@ export function forkGeometry(extended = false, dock = false, detached = false,pi
     corner = []
   // Flat strips at the edge breaks and smooth transitions in the length
   // direction keep the radius readable in the fork camera.
+  // Bake the production finish once, from the undeformed geometry. A
+  // later truck swap must never capture a stress map as the base paint.
+  const red = !dock && !picker && !detached ? new T.Color(0xbb192d) : null
   const vertex = (i, j, hex) => {
     coords.push(...rows[i].points[j % 8])
     const c = new T.Color(hex)
+    const z = coords[coords.length - 1]
+    if (red && z >= -0.0211) c.lerp(red, 0.93 * Math.min(1, (z + 0.022) / 0.018))
     colours.push(c.r, c.g, c.b)
     station.push(i)
     corner.push(j % 8)
@@ -201,17 +213,34 @@ export function forkGeometry(extended = false, dock = false, detached = false,pi
   geo.computeVertexNormals()
   geo.computeBoundingSphere()
   geo.boundingSphere.radius += 0.22
-  if(picker){
-    const tint=new T.Color(), attr=geo.attributes.color
-    const bands=station.map(i=>Math.round(32*rows[i].station/L))
-    let prior
-    geo.userData.paint=(values,colour)=>{
-      if(prior===values)return
+  if(!extended && !detached){
+    const attr=geo.attributes.color, normal=attr.array.slice()
+    // Compute a colour once per ring, including the end caps and bevels.
+    const rings=rows.map(row=>{
+      const y=picker?0:row.height*spans/shankHeight
+      const j=Math.min(spans-1,Math.floor(y))
+      return {tint:new T.Color(), blade:row.station<=heel?0:Math.round(spans*row.station/L),
+        weight:picker?0:row.upright, j, fraction:y-j}
+    })
+    let prior, priorShank
+    geo.userData.paint=(values,colour,shank)=>{
+      if(prior===values && priorShank===shank)return
       prior=values
-      if(!values)attr.array.set(colours)
-      else for(let i=0;i<bands.length;i++){
-        tint.setHex(colour(values[bands[i]]))
-        attr.setXYZ(i,tint.r,tint.g,tint.b)
+      priorShank=shank
+      if(!values)attr.array.set(normal)
+      else {
+        for(const {tint,blade,weight,j,fraction} of rings){
+          let mpa=values[blade]
+          if(weight && shank){
+            const vertical=shank[j]+fraction*(shank[j+1]-shank[j])
+            mpa+=weight*(vertical-mpa)
+          }
+          tint.setHex(weight===1 && !shank ? 0x596570 : colour(mpa))
+        }
+        for(let i=0;i<station.length;i++){
+          const {tint}=rings[station[i]]
+          attr.setXYZ(i,tint.r,tint.g,tint.b)
+        }
       }
       attr.needsUpdate=true
     }
@@ -280,7 +309,8 @@ export function forkMeshes(parent) {
       t.mesh.geometry = active
       const blade = i === 0 ? f.left : f.right
       active.userData.bend(blade)
-      if(f.picker)active.userData.paint(i===0?field?.upper:field?.lower,colour)
+      const keySide=i===0?'upper':'lower'
+      active.userData.paint?.(field?.[keySide],colour,field?.shanks?.[keySide])
       showFracture(t.mesh, blade)
     }
   }

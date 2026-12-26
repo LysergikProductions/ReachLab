@@ -54,58 +54,80 @@ function dockStep(angle, command, held, dt, rate) {
   return -angle + command * steeringTime(held+cross, dt-cross) * rate
 }
 
-// The Reach and Order Picker keep short taps proportional to their
-// duration. After 100 ms, ease up to the truck's current rate ceiling.
-export const rampSeconds = .55
-export const exitRampSeconds = .20
+// Preserve short taps, then raise the rate linearly on a fresh turn.
+const pickerReturnSeconds = .55
 const reachReturnSeconds = .45
+const tapRate = .08
+const centreBand = 6 * DEG
 export function keyRampSeconds(s, towardCentre) {
   if (s.dock) return dockRampSeconds
-  return towardCentre && !s.picker ? reachReturnSeconds : rampSeconds
+  if (towardCentre) return s.picker ? pickerReturnSeconds : reachReturnSeconds
+  return .30 + .25*speedBlend(s)
 }
-const tapRate = .08
-const centreBand = 14 * DEG
+// Ramp progress is a fraction, independent of the current speed limit.
+// Split at the tap boundary and the plateau, integrating the rate exactly.
+function turnStep(s, held, dt, duration) {
+  const active = Math.min(dt, Math.max(0, held+dt-tapTime))
+  const span = duration-tapTime
+  const start = s.steerRise
+  const rise = Math.min(active, (1-start)*span)
+  const end = Math.min(1, start + rise/span)
+  s.steerRise = end
+  return tapRate*dt + (1-tapRate)*(rise*(start+end)/2 + (active-rise))
+}
 
-// Preserve the original centre speed independently of the faster starting
-// ramp. A small correction crosses at tap speed. A sweep from 60° or more
-// crosses at 31.85%, even when Shift or the truck speed changes mid-turn.
-const catchAngle = DEG
-function crossingGain(angle) {
-  const x = clamp((angle - centreBand) / (60 * DEG - centreBand), 0, 1)
-  const credit = .40 * x*x*(3-2*x)
-  return rampRate(credit, 1, 1)
+// A return keeps building speed until the wheel needs to brake for centre.
+function returnArea(t, duration) {
+  const span = duration-tapTime
+  const x = clamp((t-tapTime)/span, 0, 1)
+  return tapRate*t + (unwindFactor-tapRate)*(span*x*x*x*(1-x/2) + Math.max(0,t-duration))
 }
+function returnGain(t, duration) {
+  const x = clamp((t-tapTime)/(duration-tapTime), 0, 1)
+  return tapRate + (unwindFactor-tapRate)*x*x*(3-2*x)
+}
+
 export function resetSteeringRamp(s) {
-  s.steerHold = s.steerCarry = s.steerExit = 0
+  s.steerHold = 0
+  s.steerRise = 0
+  s.steerCross = null
 }
-// Integral of smoothstep over a ramp, including time beyond its plateau.
-function smoothArea(t, span) {
-  const x = clamp(t / span, 0, 1)
-  return span*x*x*x*(1-x/2) + Math.max(0,t-span)
+// Fresh turns, the catch and the following pickup all use ground speed,
+// even when the drive tire spins. The blend saturates at 12 km/h.
+function speedBlend(s) {
+  const x = clamp(Math.abs(s.groundSpeed)*3.6/12, 0, 1)
+  return x*x*(3-2*x)
 }
-function rampArea(t, peak, duration = rampSeconds) {
-  return tapRate*t + (peak-tapRate)*smoothArea(t-tapTime, duration-tapTime)
-}
-function rampRate(t, peak, duration) {
-  const x = clamp((t - tapTime) / (duration - tapTime), 0, 1)
-  return tapRate + (peak - tapRate)*x*x*(3-2*x)
+export function catchSeconds(s) { return .040 + .020*speedBlend(s) }
+export function exitRampSeconds(s) { return .100 + .060*speedBlend(s) }
+
+// A held key pauses at straight (-1 to 0), then accelerates into the
+// opposite turn (0 to 1). Store progress so changing speed mid-turn
+// cannot skip or repeat a part of the ramp. A release clears both stages.
+function exitStep(s, dt, heldEnd, rate) {
+  if (s.steerCross === 1) return rate*dt
+  if (s.steerCross < 0) {
+    const pause = catchSeconds(s)
+    const left = -s.steerCross*pause
+    s.steerCross = Math.min(0, s.steerCross + dt/pause)
+    dt -= left
+  }
+  // A tap that reaches straight must not start a turn on the far side.
+  dt = Math.min(dt, heldEnd-tapTime)
+  if (dt <= 0) return 0
+  const span = exitRampSeconds(s)
+  const start = s.steerCross
+  const rise = Math.min(dt, (1-start)*span)
+  const end = Math.min(1, start + rise/span)
+  s.steerCross = end
+  // Integral of smoothstep over this part of the ramp, plus any plateau.
+  const area = x => x*x*x*(1-x/2)
+  return rate*(span*(area(end)-area(start)) + (dt-rise))
 }
 
-// A held reversal keeps its crossing rate for the first degree. Split the
-// step at that exact angle, then blend from that rate to the normal cap.
-// The recovery clock runs in seconds, independent of tick rate and speed.
-function exitStep(s, angle, dt, rate) {
-  const gain = s.steerCarry
-  const catchTime = Math.max(0, catchAngle-angle) / (rate*gain)
-  if (catchTime >= dt) return rate*gain*dt
-  const t = s.steerExit
-  const end = t + (dt-catchTime)
-  s.steerExit = Math.min(end, exitRampSeconds)
-  const extra = smoothArea(end, exitRampSeconds) - smoothArea(t, exitRampSeconds)
-  return rate*(gain*dt + (1-gain)*extra)
-}
-
-// Consume the same elapsed key time in live steering and forecasts.
+// Constant deceleration over the last six degrees. Squared rate is linear
+// in angle, ending at the tap rate so even tiny adjustments reach zero.
+const brakeSlope = (unwindFactor**2 - tapRate**2)/centreBand
 export function keyboardStep(s, command, dt, rate) {
   const held = Math.abs(s.steerHold)
   const remaining = -command * s.steer
@@ -113,20 +135,16 @@ export function keyboardStep(s, command, dt, rate) {
   s.steerHold = command * Math.min(duration, held + dt)
   if (s.dock) return dockStep(s.steer, command, held, dt, rate)
   if (remaining <= 0) {
-    if (s.steerCarry) return command * exitStep(s, -remaining, dt, rate)
-    return command * rate * (rampArea(held+dt,1) - rampArea(held,1))
+    if (s.steerCross != null) return command * exitStep(s, dt, held+dt, rate)
+    return command * rate * turnStep(s, held, dt, duration)
   }
 
-  if (!s.steerCarry) s.steerCarry = crossingGain(remaining)
-  const centreRate = s.steerCarry
-  const centreSlope = (unwindFactor - centreRate) / centreBand
-  const start = rampArea(held,unwindFactor,duration)
-  const freeAngle = t => remaining - rate * (rampArea(held+t,unwindFactor,duration)-start)
-  const capped = t => rampRate(held+t,unwindFactor,duration) >= centreRate + centreSlope*freeAngle(t)
+  const start = returnArea(held,duration)
+  const freeAngle = t => remaining - rate * (returnArea(held+t,duration)-start)
+  const capped = t => returnGain(held+t,duration)**2 >= tapRate**2 + brakeSlope*freeAngle(t)
   if (!capped(dt)) return command * (remaining-freeAngle(dt))
 
-  // Find the instant the rising request first meets the falling ceiling.
-  // Integrate the rest analytically, so a long tick cannot skip the taper.
+  // Split the tick where the rising request meets the braking curve.
   let entry=0
   if (!capped(0)) {
     let end=dt
@@ -136,14 +154,15 @@ export function keyboardStep(s, command, dt, rate) {
       else entry=mid
     }
   }
-  const angle=freeAngle(entry), k=rate*centreSlope
-  const cross=entry + Math.log1p(centreSlope*angle/centreRate)/k
-  if (cross>dt+1e-12) {
-    const moved=-(angle+centreRate/centreSlope)*Math.expm1(-k*(dt-entry))
-    return command * (remaining-angle+moved)
+  const angle = Math.max(0, freeAngle(entry))
+  const gain = Math.sqrt(tapRate**2 + brakeSlope*angle)
+  const cross = entry + 2*angle/(rate*(gain+tapRate))
+  if (cross > dt+1e-12) {
+    const step = rate*(dt-entry)
+    return command * (remaining-angle + step*(gain - brakeSlope*step/4))
   }
-  // Never apply the 30% return bonus past zero.
-  return command * (remaining + exitStep(s, 0, Math.max(0, dt-cross), rate))
+  s.steerCross = -1
+  return command * (remaining + exitStep(s, Math.max(0, dt-cross), held+dt, rate))
 }
 
 // Queue transitions on the fixed-step timeline. A press and release may

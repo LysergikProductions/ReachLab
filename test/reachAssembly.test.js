@@ -4,7 +4,7 @@ import * as T from 'three'
 import { DEG } from '../src/spec.js'
 import { face, tiltPivot } from '../src/inertia.js'
 import { forkMeshes } from '../src/forkmesh.js'
-import { reachAssembly, linkLength, barSurface, forkFinish } from '../src/reachAssembly.js'
+import { reachAssembly, linkLength, barSurface } from '../src/reachAssembly.js'
 import { stressColour } from '../src/strain.js'
 
 function fixture(finish) {
@@ -164,7 +164,7 @@ test('7500 · rendered moving parts clear one another outside pin and cylinder f
   assert.ok(fits>1000)
 })
 
-test('7500 · station palette and original 4250 fork finish are reversible', () => {
+test('7500 · station palette is reversible and only the Reach has painted shanks', () => {
   const bars = new T.Group(), update = barSurface(bars)
   const field = {revision:1,upper:Array.from({length:33},(_,n)=>n*5),lower:Array(33).fill(80)}
   update(field)
@@ -180,12 +180,12 @@ test('7500 · station palette and original 4250 fork finish are reversible', () 
   update(null)
   assert.ok(bars.children.every(m=>m.material.isMeshStandardMaterial))
   const head = new T.Group()
-  forkMeshes(head)
-  const colour = head.children[0].geometry.attributes.color.array
-  const original = colour.slice()
-  const finish = forkFinish(head.children)
-  finish(false)
-  assert.notDeepEqual(original,colour)
-  finish(true)
-  assert.deepEqual(original,colour)
+  const bend = forkMeshes(head)
+  const original = head.children[0].geometry.attributes.color.array.slice()
+  const blade = {force:0,at:0}
+  const forks = {left:blade,right:blade}
+  bend({...forks,dock:true})
+  assert.notDeepEqual(head.children[0].geometry.attributes.color.array,original)
+  bend(forks)
+  assert.deepEqual(head.children[0].geometry.attributes.color.array,original)
 })

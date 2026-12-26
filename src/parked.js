@@ -11,7 +11,7 @@ import { bakeTrim } from './trim.js'
 import { logo } from './coachwork.js'
 import { dockPivot, face, forkRot, tiltPivot, up } from './inertia.js'
 import { mastExtension } from './mast.js'
-import { linkage, forkFinish } from './reachAssembly.js'
+import { linkage } from './reachAssembly.js'
 import { makeGripper } from './gripper.js'
 import { forkMeshes } from './forkmesh.js'
 import { pocketBase } from './flex.js'
@@ -330,7 +330,6 @@ class Standby {
     this.livery=group(this.body)
     this.head=group(this.body)
     this.bend=forkMeshes(this.head)
-    this.paint=forkFinish(this.head.children.slice())
     this.carriage=group(this.head)
     this.grip=makeGripper(this.head)
     this.load=group(this.head)
@@ -385,7 +384,6 @@ class Standby {
   setLoad(s){
     this.cargo=s.load
     this.bend(s.flex)
-    this.paint(s.dock)
     this.grip(s)
     releaseBatch(this.load)
     this.cases=null

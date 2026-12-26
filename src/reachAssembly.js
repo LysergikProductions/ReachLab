@@ -453,34 +453,3 @@ export function reachAssembly(chassis, head, finish = bakeTrim) {
   }
   return { root, guard, update }
 }
-
-// Keep the steel wear surface and sleeves. Paint the 7500 heel and shank
-// to match the side photographs. Cache both finishes across truck swaps.
-export function forkFinish(tines) {
-  const original = new WeakMap()
-  const red = new T.Color(0xbb192d), c = new T.Color()
-  let active, geometry
-  return dock => {
-    if (active === dock && tines[0].geometry === geometry) return
-    active = dock
-    geometry = tines[0].geometry
-    for (const tine of tines) {
-      const geo = tine.geometry
-      const {position: pos, color: col} = geo.attributes
-      let state = original.get(geo)
-      if (!state) {
-        const steel = col.array.slice(), painted = steel.slice()
-        for (let n = 0; n < pos.count; ++n) {
-          const z = pos.getZ(n)
-          if (z < -0.0211) continue
-          const amount = Math.min(1, (z + 0.022) / 0.018)
-          c.fromBufferAttribute(col, n).lerp(red, amount * 0.93).toArray(painted, n * 3)
-        }
-        state = {steel, painted}
-        original.set(geo, state)
-      }
-      col.array.set(dock ? state.steel : state.painted)
-      col.needsUpdate = true
-    }
-  }
-}

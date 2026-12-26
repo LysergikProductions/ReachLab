@@ -14,6 +14,7 @@ const L = T.forkLength,
   X = new V(1, 0, 0),
   Z = new V(0, 0, 1)
 export const E = 210e9,
+  shankHeight = .505,
   taper = L - 0.4,
   toe = 0.01,
   radius = 0.03,
@@ -97,6 +98,12 @@ export const beamPitch = (b) => (b.extended ? sleeve.length / spans : pitch)
 export function bladeEnd(b) {
   const cut = b.plastic?.fracture
   return cut?.broken ? cut.at : b.extended ? sleeve.length : L
+}
+// A force-weighted mean (sum of moments / sum of forces) can round just
+// beyond a tip. Keep end loads on the steel, but reject measurements
+// genuinely beyond a fracture. Distances are in metres.
+export function bladeStation(at, end) {
+  return at >= -1e-9 && at <= end + 1e-9 ? clamp(at, 0, end) : null
 }
 export const brokenPair = f => !!(f.left.plastic?.fracture?.broken || f.right.plastic?.fracture?.broken)
 

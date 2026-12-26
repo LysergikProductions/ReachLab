@@ -37,7 +37,7 @@ for (const hz of [60,120,240]) {
   })
 }
 for (const hz of [60,120,240]) for (const truck of ['7500','5500']) {
-  test(truck+' · short taps, phase offsets and 550 ms steering ramp at '+hz+' TPS',()=>{
+  test(truck+' · short taps, phase offsets and 300 ms stationary steering ramp at '+hz+' TPS',()=>{
     setPhysicsRate(hz)
     for (const sign of [-1,1]) {
       const t=.00219
@@ -48,9 +48,9 @@ for (const hz of [60,120,240]) for (const truck of ['7500','5500']) {
         near(s.steerHold,0)
         near(run([[t,sign],[t+duration,-sign],[t+2*duration,0]],.3,{truck}).steer,0)
       }
-      const s=run([[0,sign]],.55,{truck})
-      // 100 ms at 8%, then 450 ms with average gain (8% + 100%) / 2.
-      near(s.steer,sign*1.6*(.1*.08+.45*.54))
+      const s=run([[0,sign]],.30,{truck})
+      // 100 ms at 8%, then 200 ms with average gain (8% + 100%) / 2.
+      near(s.steer,sign*1.6*(.1*.08+.2*.54))
       const before=s.steer
       s.steering({keySteer:true,steer:sign})
       near((s.steer-before)/DT,sign*1.6)
@@ -63,14 +63,14 @@ test('Releases and new directions start a fresh ramp even between physics steps'
   near(run([[.002,1],[.052,0],[.053,1],[.103,0]]).steer,2*tap)
   near(run([[.002,1],[.052,0],[.052,1],[.102,0]]).steer,2*tap)
   near(run([[.002,1],[.052,-1],[.102,0]]).steer,0)
-  near(run([[0,1],[.55,-1],[.60,0]]).steer,1.6*(.1*.08+.45*.54)-tap)
-  near(run([[0,1],[.1,1],[.2,1],[.55,0]]).steer,1.6*(.1*.08+.45*.54))
+  near(run([[0,1],[.55,-1],[.60,0]]).steer,1.6*(.1*.08+.2*.54+.25)-tap)
+  near(run([[0,1],[.1,1],[.2,1],[.55,0]]).steer,1.6*(.1*.08+.2*.54+.25))
   near(run([[0,1],[.05,0]],1,{assist:true}).steer,0)
 })
 test('Shift scales movement without restarting the curve. Lock reverses immediately',()=>{
   setPhysicsRate(240)
   near(run([[.007,-1,true],[.057,0]]).steer,-.35*.05*.08*1.6)
-  near(run([[0,1],[1,1,true],[1.1,0]],1.2).steer,.701*1.6+.35*.1*1.6)
+  near(run([[0,1],[1,1,true],[1.1,0]],1.2).steer,.816*1.6+.35*.1*1.6)
   const s=run([[0,1],[1.7,-1],[1.75,0]],1.9)
   near(s.steer,s.spec.steerLimit-.05*.08*1.6)
   assert.equal(s.lockCount,1)
@@ -108,6 +108,7 @@ test('A held steering prediction continues the ramp and consumes past edges only
     s.step(keys.sample({},i/TPS,DT))
     near(output[i-1].steer,s.steer)
     near(output[i-1].steerHold,s.steerHold)
+    near(output[i-1].steerRise,s.steerRise)
   }
   near(s.steer,p.future.steer)
   assert.ok(s.steer>past)
@@ -133,7 +134,7 @@ test('A moving lock reversal crosses centre identically in the live, local and w
     near(s.steer,-s.spec.steerLimit)
     for(let i=0;i<3*TPS && s.steer < -9*DEG;i++) s.step(u)
     assert.ok(s.groundSpeed>1 && s.steer<0)
-    near(s.steerCarry,.08+.92*7/27)
+    assert.equal(s.steerCross,null)
     const p=new Predictor()
     p.read(s,u)
     const worker=makeTask()({state:structuredClone(snapshot(s)),input:u})
@@ -143,15 +144,57 @@ test('A moving lock reversal crosses centre identically in the live, local and w
       for(const point of [worker[i],p.queue[i]]) {
         near(point.steer,s.steer)
         near(point.steerHold,s.steerHold)
-        near(point.steerCarry,s.steerCarry)
-        near(point.steerExit,s.steerExit)
+        assert.equal(point.steerCross,s.steerCross)
       }
       if(s.steer>=-5*DEG) from??=i
       if(s.steer>=5*DEG) to??=i
     }
-    near(s.steerExit,.2)
+    near(s.steerCross,1)
     // The taper and catch still leave time to stop near straight.
     assert.ok((to-from)*DT>.20 && (to-from)*DT<.38)
     assert.ok(!s.tip)
+  }
+})
+
+test('A fresh press ramps linearly with a shorter time to full rate at lower ground speeds',()=>{
+  for(const truck of ['7500','5500']) for(const hz of [60,120,240]) for(const sign of [-1,1]){
+    setPhysicsRate(hz)
+    const s=new Sim({truck,assist:false})
+    for(const [kmh,peak] of [[0,.30],[3,.3390625],[6,.425],[9,.5109375],[12,.55],[15,.55]]){
+      s.steering({})
+      s.steer=s.discAngle=0
+      s.groundSpeed=kmh/3.6
+      s.speed=-sign*s.groundSpeed
+      const rate=truck==='7500' ? .64+.96/(1+(kmh/9)**2) : 1.6
+      // Keep wheel RPM fixed to isolate the influence of ground speed.
+      for(let i=1;i<=hz*.6;i++){
+        s.steering({keySteer:true,steer:sign})
+        const t=i/hz, progress=Math.min(1,Math.max(0,(t-.1)/(peak-.1)))
+        const rise=Math.min(peak,Math.max(.1,t))-.1
+        const area=.08*Math.min(.1,t) + rise*(.08+.46*progress) + Math.max(0,t-peak)
+        near(sign*s.steer,rate*area)
+        near(s.steerRise,progress)
+        assert.equal(s.steerCross,null)
+      }
+    }
+  }
+})
+
+test('Changing travel speed and Shift during a fresh turn preserves ramp progress',()=>{
+  for (const truck of ['7500','5500']) {
+    const s=new Sim({truck,assist:false})
+    s.groundSpeed=12/3.6
+    s.steerFor(1,.2125,true,false)
+    near(s.steerRise,.25)
+    s.groundSpeed=0
+    const start=s.steer
+    s.steerFor(1,.05,true,true)
+    near(s.steerRise,.50)
+    near(s.steer-start,1.6*.35*.05*(.08+.92*.375))
+    s.groundSpeed=6/3.6
+    s.steerFor(1,.1625,true,false)
+    near(s.steerRise,1)
+    s.steerFor(-1,.03,true,false)
+    near(s.steerRise,0)
   }
 })

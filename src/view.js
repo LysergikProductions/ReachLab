@@ -17,7 +17,7 @@ import { ParkedArt } from './parked.js'
 import { chargerArt } from './chargerArt.js'
 import { truck as spec, clamp, DEG, rackRuns, rackRows, warehouse } from './spec.js'
 import { face, forkRot } from './inertia.js'
-import { tipLocal, drop, sideBend, shortening, bladeEnd } from './flex.js'
+import { tipLocal, drop, sideBend, shortening, bladeEnd, bladeStation } from './flex.js'
 import { chepStack } from './loadScale.js'
 import { LoadMarker } from './loadMarker.js'
 import { captureContact, drawContact, setMark, station } from './bladeReadout.js'
@@ -70,7 +70,7 @@ export class View {
     this.mark = true
     this.showCargoCog = true
     this.loadMarker = new LoadMarker()
-    this.showLoad = false
+    this.showLoad = true
     this.cabTurn = new CabTurn()
     this.sight = new CabSight()
     this.cabProfiles = wireCabProfiles(this)
@@ -627,9 +627,10 @@ export class View {
       // The live tip and the unloaded reference must use the same tick.
       // The separately configured carriage gauges keep their averaging.
       labels.push({ actual, rest, side, drop: blade.tip * 1000, fracture })
-      if (this.showLoad && (s.load || s.focusBox) && reading.force > 1 && reading.at<=length) {
-        const pos = new V(x + sideBend(blade, reading.at), -drop(blade, reading.at),
-          -reading.at + shortening(blade, reading.at))
+      const at = bladeStation(reading.at, length)
+      if (this.showLoad && (s.load || s.focusBox) && reading.force > 1 && at !== null) {
+        const pos = new V(x + sideBend(blade, at), -drop(blade, at),
+          -at + shortening(blade, at))
         const point = project(pos.clone()),
           start = project(pos.clone().setY(pos.y + 0.08))
         if (point && start) {

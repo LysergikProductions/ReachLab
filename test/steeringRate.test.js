@@ -35,7 +35,7 @@ for (const hz of [60,120,240]) {
     fill(s,-100)
     for (let i=0;i<hz;i++) s.steering(key)
     // The first 100 ms are flat, then mean gain is (0.08+1)/2. At 100 rpm the plateau is 1 rad/s.
-    near(s.steer,.1*.08+.45*.54+.45)
+    near(s.steer,.1*.08+.20*.54+.70)
     const angle = s.steer
     s.steering(key)
     near((s.steer-angle)/DT,1)
@@ -130,6 +130,7 @@ for (const hz of [60,120,240]) {
     for(const sign of [-1,1]) for(const inward of [false,true]){
       const s=new Sim({truck:'7500',assist:false})
       s.steerHold=sign*(inward ? .45 : 1)
+      s.steerRise=inward ? 0 : 1
       s.steer=sign*(inward ? -1.32 : .15)
       for(const [kmh,rpm,fine] of [[0,240,false],[9,0,false],[9,-200,false],[12.9,200,true],[5,0,true],[0,0,false]]){
         fill(s,rpm)

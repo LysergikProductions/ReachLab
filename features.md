@@ -56,6 +56,8 @@ The truck number opens Setup. Tap the speed or lift height to see stability, wei
 | Charging | Drive towards **Truck** to enter the bay. Hold **Brake** to stop and choose **Menu → Exit cab**. After boarding, use **Forks** to pull clear. |
 | Find freight | **Menu → Trailers** shows each trailer. Tap a mixed pallet for its weight or a CHEP stack for its layers. The map shows the fleet and bays. |
 
+Idle function buttons have translucent backgrounds so floor markings and cargo remain visible in landscape. The labels and active colours stay solid. Open **Camera → Fork stress** to inspect the blades. On small screens, scroll within the stress panel for the bar readings and tap **×** to restore the order banner.
+
 Turning the phone, pausing or leaving the app releases held controls. Changing orientation keeps the current truck and camera. The keyboard shortcuts below still work when a keyboard is connected.
 
 ## Operate the 5500
@@ -202,7 +204,13 @@ Choose **O → Push test → Empty → Start run**. Press **5** and ease towards
 
 **Blade contact** tracks each fork separately. The two live values are the magnitude of the contact force and the resulting tip displacement. The direction describes the largest component. Heel means towards the truck and Nose means away from it. Peaks are independent maxima over the last second in this view. Vertical labels beside the blades include carried weight. The new contact table isolates the extra movement from pushing, scraping and striking objects.
 
-With standard forks on the 4250 or 7500, press **R** to compare **Fork bar stress** with **Blade contact**. Each fork reading combines carried load and direct contact. Hover over it to see the force components. A bare blade pressing against a rack can show a large force while the cargo scale stays at zero. The upper and lower bars respond to vertical and fore-and-aft force and leverage about the heel. The estimates exclude sideways loading. A detached tip stops contributing once it separates.
+**Blades** shows the translucent pallet by default on all three trucks. **Hide pallet** clears it from this view and **Show pallet** brings it back. Both leave the physical load in place. Drums and stacks of block pallets keep their own geometry.
+
+Press **R** with standard forks to see bending stress from heel to tip. The left and right bands show the peak stress in MPa and the elastic slope at each tip. Hover over a band to compare the two forks at the same distance from the heel. Click once to pin the section and again to release it. The **Root moment** reading is the larger of the two absolute bending moments at the heels.
+
+On the **7500** and **4250**, the two **Vertical shanks** bands run from the heel on the left to the top on the right. The numbers alongside the bands are the peak stresses for each upright. Hover or tap to compare both shanks at the same height in millimetres. The colours blend around the curved heel. The 5500 forks mount under the platform and have no upright section.
+
+Each fork reading combines carried load and direct contact. Hover over it for the force components. Try pressing bare tips down on a pallet. The reactions point up and the blades bend while the cargo scale stays at zero. The 4250 and 7500 also show tilt pressure and stress in each carriage bar. Probe either bar from left to right. Both bars respond to vertical and fore-and-aft force and leverage about the heel. The stress estimates exclude sideways loading. A detached tip stops contributing once it separates.
 
 ### Compare springback and permanent set
 
@@ -278,7 +286,7 @@ Press **O** to open Setup. The scene sets the initial position, load and task. R
 | The steering disc turns three revolutions from centre to either lock. It can keep spinning at the stop. | The crank stops at either limit. Continued input adds no rotation. Reversing moves the steering immediately. |
 | E and Q operate the reach mechanism. | E and Q depress the two red switches on the shared handle. The carriage stays in place. |
 
-**Tap or hold.** On the Reach and Order Picker, use A/D or the mobile steering arrows. Tap for up to 100 ms to make a small correction, or hold for 550 ms to reach the normal turning rate. Steering back towards centre takes 450 ms to reach maximum return speed on the Reach and 550 ms on the Order Picker. Both slow near straight ahead. Release there to line up. Keep holding for a turn in the opposite direction and the speed picks up again 1° past straight, reaching the normal rate 200 ms later. Releasing or reversing the key resets the ramp. Shift gives finer control. The Dockstocker keeps its own 550 ms ramp. The direct wheel, mouse and USB controls follow their own inputs.
+**Tap or hold.** On the Reach and Order Picker, use A/D or the mobile steering arrows. The first 100 ms give a small correction. The steering rate then rises linearly to its normal limit. A fresh press takes 300 ms to reach that limit at rest, 425 ms at 6 km/h and 550 ms at 12 km/h. Speeding up or slowing down changes the ramp without restarting it. When you straighten up, the wheel slows over the last 6° and pauses at zero for 40–60 ms. Release there in Hold mode to keep it straight. Keep holding to turn the other way, reaching the normal rate in another 100–160 ms. Both intervals grow slightly with travel speed. Releasing or reversing the key resets the ramp. Shift gives finer control. The Dockstocker keeps its own steering curve. The direct wheel, mouse and USB controls follow their own inputs.
 
 **Compare speeds.** Press **V** and watch the steering curves. The Reach uses ground speed in km/h. Its steering rate falls more gently with speed than the Dockstocker’s in straight travel. The Dockstocker and Order Picker use the last second of drive-wheel rpm.
 
@@ -304,7 +312,7 @@ Press **O** to open Setup. The scene sets the initial position, load and task. R
 | 2 | Orbit. In an aisle, look down from the fork end. Drag to rotate or scroll to zoom. Press 2 again for automatic framing. |
 | 3 | Overhead. Watch the path through an aisle or turn. |
 | 4 | Forks. Look along the blades from the carriage on the 7500 and 4250. |
-| 5 | Blades. Inspect left and right forces, tip deflection and one-second peaks. |
+| 5 | Blades. Show or hide the pallet and inspect forces, tip deflection and one-second peaks. |
 | 6 | Inspect. Choose a mechanism, isolate supported assemblies and move the controls. Esc returns to the warehouse. |
 
 ### Camera options on the 7500 and 4250
@@ -334,7 +342,7 @@ Vary pallet mass, load centre, lateral offset and height. Compare both fork tips
 | I / Shift + I | Detailed measurements and the individual component masses |
 | V | Ground speed, individual wheel speeds and steering response |
 | Shift + V | Battery and electrical load, including voltage drop during plugging |
-| R | Carriage stress estimates, fork reactions and tilt forces for supported configurations |
+| R | Fork bending on all three trucks with standard forks, plus shank stress, bar stress and tilt pressure on the 7500 and 4250 |
 | F3 / F6 | Rendering and physics rates, plus a repeatable comparison at three tick rates |
 | P / period | Pause and advance one thirtieth of a simulated second |
 | T | Cycle through normal speed and three slow-motion rates |

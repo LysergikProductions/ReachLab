@@ -179,6 +179,10 @@ export function finishBlades(s,block,beams){
       fx+=a.x*f; fy+=a.y*f; fz+=a.z*f; mx+=a.pitch*f
     }
     b.contactFx=fx; b.contactFy=fy; b.contactFz=fz; b.contactMx=mx
+    // Keep individual stations for the stress overlay. Equal and opposite
+    // forces can bend a blade even when the net vertical force vanishes.
+    // Copy only solved scalars, never the contact graph or solver rows.
+    b.contactLoads=active.length?active.map(a=>({u:a.u,fy:a.y*a.force,mx:a.pitch*a.force})):null
     if(!active.length&&!b.contactX)continue
     changed=true
     if(!b.contactX)for(const key of fields)b[key]=new Float64Array(count)

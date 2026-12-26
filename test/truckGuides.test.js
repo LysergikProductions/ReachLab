@@ -7,13 +7,15 @@ import { mastExtension } from '../src/mast.js'
 
 const build = read('ReachLab.html','utf8')
 const {version} = JSON.parse(read('package.json','utf8'))
+// The public revision suffix, e.g. 3.0.7b, is build metadata in npm.
+const displayVersion = version.replace(/\+([a-z])$/, '$1')
 for(const id of ['7500','4250','5500']) {
   test(id + ' · the offline reference opens the same file as the standalone guide',()=>{
     const standalone = read('guides/'+id+'.html','utf8')
     const link = build.match(new RegExp('<a id="guide'+id+'"[^>]*data-embedded="([^"]+)"'))
     assert.ok(link)
     assert.ok(Buffer.from(link[1],'base64').toString('utf8') === standalone, 'Run npm run build after editing a guide')
-    assert.equal(standalone.match(/<title>[^<]*ReachLab (\d+\.\d+\.\d+)/)?.[1], version)
+    assert.equal(standalone.match(/<title>[^<]*ReachLab ([^\s<]+)/)?.[1], displayVersion)
     assert.doesNotMatch(standalone,/<(?:script|img|iframe|link)\b[^>]+(?:src|href)="(?!data:)/i)
     if(id !== '5500') assert.ok(guideHTML(id) === standalone, 'Rebuild the generated pages')
   })

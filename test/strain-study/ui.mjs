@@ -11,13 +11,45 @@ try{
 const page=await browser.newPage()
 page.on('pageerror',err=>console.log('page error',err))
 const js=(await build({stdin:{contents:`
-import {wireStrain,activeStress} from './src/strain.js'
+import {wireStrain,activeStress,activeBladeStress} from './src/strain.js'
+import {Sim} from './src/physics.js'
+import {palletBox} from './src/geometry.js'
+import {testFreight} from './src/freight.js'
+import {face} from './src/inertia.js'
+import {TPS,setPhysicsRate} from './src/spec.js'
+import {LoadDisplay} from './src/loadDisplay.js'
 import {icons} from './src/hud.js'
 icons()
 const render=wireStrain()
 let s={cfg:{carriage:363},flex:{left:{force:8500,at:0.58},right:{force:11200,at:0.67}},tilt:0,shift:0.092}
 const $=id=>document.getElementById(id)
-window.testRig={s,render:()=>render(s,s),field:()=>activeStress(s)}
+window.testRig={s,render:()=>render(s,s),field:()=>activeStress(s),shanks:()=>activeBladeStress(s)?.shanks}
+// Bare picker tips pressing on the top of a loaded pallet. The displayed
+// fork reactions must still work with a completely empty cargo gauge.
+window.supportTest=()=>{
+  setPhysicsRate(240)
+  const picker=new Sim({truck:'5500',spawn:'open',mass:0,height:1.42})
+  const p=picker.world(face(picker)), gauges=new LoadDisplay()
+  picker.stock.push(palletBox({...testFreight({...picker.cfg,mass:3200}),
+    x:p.x,y:0,z:p.z-picker.flex.length-.46}))
+  gauges.reset(picker)
+  for(let i=0;i<.75*TPS;i++){
+    picker.step({lift:-1})
+    gauges.tick(picker)
+  }
+  render(picker,gauges)
+  $('strainToggle').click()
+  render(picker,gauges)
+  const reading=id=>$(id).textContent
+  return {
+    up:picker.underForce,cargo:gauges.netKg,root:reading('strainRoot'),
+    left:reading('strainBladeLeftPeak'),right:reading('strainBladeRightPeak'),
+    forces:[$('strainLeft'),$('strainRight')].map(el=>el.parentNode.textContent),
+    kN:[picker.flex.left,picker.flex.right].map(b=>Math.hypot(b.contactFx,b.contactFy,b.contactFz)/1000),
+    flag:reading('strainFlag'),bars:$('strainBars').hidden,shanksHidden:$('strainShanks').hidden,
+    live:!!activeBladeStress(picker),slope:reading('strainBladeLeftTwist')
+  }
+}
 $('boot').hidden=true
 window.testRig.render()
 $('strainToggle').click()
@@ -64,6 +96,25 @@ for(const [width,height] of [[1920,1080],[1440,900],[1366,768],[1280,720],[1024,
 }
 await page.setViewportSize({width:1366,height:768})
 await page.evaluate(()=>window.view(false,false,false))
+const band=page.locator('#strainShankLeftField')
+await band.click()
+await page.mouse.move(0,0)
+const pinned=await page.evaluate(()=>{
+ const {upper,lower}=testRig.shanks()
+ const read=id=>document.getElementById(id).textContent
+ return {
+   markers:document.querySelectorAll('#strainShanks.strainProbe .strainBand i').length,
+   label:read('strainRead'),
+   expected:[upper,lower].map(v=>Math.round(v[16])).join(' / ')+' MPa',
+   peaks:['Left','Right'].map(k=>parseFloat(read('strainShank'+k+'Peak'))),
+   maxima:[upper,lower].map(v=>Math.round(Math.max(...v)))
+ }
+})
+assert.equal(pinned.markers,2)
+assert.ok(pinned.label.includes('253 mm') && pinned.label.endsWith(pinned.expected))
+assert.deepEqual(pinned.peaks,pinned.maxima)
+assert.ok(pinned.peaks[1]>pinned.peaks[0])
+await band.click()
 const point=await page.locator('.strainHead').boundingBox()
 await page.mouse.move(point.x+40,point.y+10)
 await page.mouse.down()
@@ -90,4 +141,12 @@ const result=await page.evaluate(()=>{
 assert(result.open>0 && !result.closed && !result.hidden && result.dock>0 && result.dock!==result.open && !result.buttonHidden)
 assert(result.span===804 && result.chamber==='Tilt · rod' && result.extensionsHidden)
 console.log(result)
+const support=await page.evaluate(()=>window.supportTest())
+console.log(support)
+assert(support.live && support.bars && support.shanksHidden && support.up>6000 && support.cargo===0)
+assert(support.forces.every((label,i)=>support.kN[i]>3 &&
+  label.includes('↑'+support.kN[i].toFixed(2)+' kN')))
+assert(support.flag.includes('Direct blade contact') && !support.flag.includes('unavailable'))
+assert(parseFloat(support.slope)<0 && parseFloat(support.root)>2.5)
+assert(parseFloat(support.left)>100 && parseFloat(support.right)>100)
 }finally{await browser.close()}

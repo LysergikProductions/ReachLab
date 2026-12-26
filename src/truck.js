@@ -1,4 +1,4 @@
-import {activeStress,stressColour} from './strain.js'
+import {activeBladeStress,stressColour} from './strain.js'
 import { PickerCab } from './pickerCab.js'
 import { PickerChassis } from './pickerChassis.js'
 import { BatteryLeads } from './batteryLeads.js'
@@ -9,7 +9,7 @@ import { rearGear } from './rearGear.js'
 import { mastExtension } from './mast.js'
 import { mastDetail, Deck } from './cab.js'
 import { Dockstocker } from './dockstocker.js'
-import { forkFinish, reachAssembly } from './reachAssembly.js'
+import { reachAssembly } from './reachAssembly.js'
 import { bakeTrim } from './trim.js'
 import {
   group,
@@ -107,7 +107,6 @@ export class Vehicle {
     this.newLegs = baselegs(g)
     this.head = group(root)
     this.bend = forkMeshes(this.head)
-    this.finish = forkFinish(this.head.children.slice())
     this.linkage = reachAssembly(g, this.head)
     this.reachGuard = this.linkage.guard
     this.head.name='Fork heel frame and attachments'
@@ -169,8 +168,7 @@ export class Vehicle {
     }
     else if (dock) this.dock.update(s, extension, this.head.quaternion)
     else this.updateReach(s, extension)
-    this.bend(s.flex,s.picker?activeStress(s):undefined,stressColour)
-    this.finish(dock)
+    this.bend(s.flex,activeBladeStress(s),stressColour)
     this.gripper(s)
     // The order solver may replace the record to update mass and inertia.
     // The same deck stays on the forks while its cartons change.

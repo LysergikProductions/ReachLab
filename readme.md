@@ -1,4 +1,4 @@
-# ReachLab 3.0.7
+# ReachLab 3.0.8
 
 Pick a mixed order from a warehouse rack with the ReachWorks 5500. Unload trailers with the 4250 Dockstocker or put freight away with the 7500 single reach. All three trucks share one warehouse, and the physics, instruments, audio and 3D models run offline.
 
@@ -6,11 +6,13 @@ Pick a mixed order from a warehouse rack with the ReachWorks 5500. Unload traile
 
 [![A 7500 working the pushback lane over the open trailer at Dock 09](screenshots/dock-09.jpg)](https://lysergikproductions.com/reachlab/)
 
-## New in 3.0.7
+## New in 3.0.8
 
-**Reach and Order Picker steering.** Tap **A** or **D** for the same small adjustments, or hold for 550 ms to reach full turning speed. The wheel still slows as you straighten up. Release near zero to catch it, or hold through centre to change direction. Once the wheel is 1° into the opposite turn, it builds back to normal speed in 200 ms. The mobile steering arrows work the same way.
+**Steering on the Reach and Order Picker.** Tap **A** or **D** for a small adjustment. After 100 ms, steering speed rises evenly. A fresh turn reaches the normal rate in 300 ms at rest, 425 ms at 6 km/h and 550 ms at 12 km/h. On the way back, the wheel keeps turning quickly until the last 6°, then briefly catches at straight. Release there in Hold mode to keep the wheels straight, or hold through the catch to turn the other way. The opposite turn picks up faster at low travel speeds. The mobile steering arrows work the same way.
 
-[3.0.7 steering checks](verification/release-3.0.7.md)
+**See how the forks bend.** Blades (**5**) shows the pallet by default on all three trucks. Press **R** for a colour map from heel to tip, individual blade readings and the larger root moment. Lower the bare tips onto a pallet and watch the upward reaction bend the steel while the cargo scale stays at zero. On the Reach and Dockstocker, follow the colours up each vertical shank and across the carriage bars. Pin a height on either shank band to compare the left and right forks as the load shifts.
+
+[Interactive steering comparison](verification/steering-3.0.8.html) · [3.0.8 checks](verification/release-3.0.8.md) · [Earlier 3.0.7 measurements](verification/release-3.0.7.md)
 
 ## New in 3.0.6
 

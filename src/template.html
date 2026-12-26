@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Reach Lab 3.0.7 • ReachWorks 5500, 7500 &amp; 4250</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Reach Lab 3.0.8 • ReachWorks 5500, 7500 &amp; 4250</title>
 <style>/*CSS*/</style></head>
 <body>
 <section id="boot" role="status" aria-live="polite">
- <div><b>REACH<span>LAB</span> <small>3.0.7</small></b>
+ <div><b>REACH<span>LAB</span> <small>3.0.8</small></b>
  <h1 id="bootStep">Opening the simulator…</h1>
  <p id="bootHelp">If this screen stays here, download the HTML file and open it in desktop Chrome or Edge.</p>
  <noscript>JavaScript is disabled in this window.</noscript>
@@ -123,7 +123,7 @@
  <button data-detail="-1" aria-label="Return to warehouse" title="Return to warehouse (Esc)">×</button>
 </div>
 <output id="detailMeasure" hidden></output>
-<div id="bladeTools" class="bar" hidden><span><i></i>Original profile</span><button id="seeLoad" data-ico="eye" aria-pressed="false" title="Show or hide the carried pallet in this view only"><span id="loadToggleLabel">Show pallet</span></button><span id="forkForces" title="Estimated normal force applied to each blade" hidden>↓ L <b id="forceL"></b> kN · R <b id="forceR"></b> kN</span></div>
+<div id="bladeTools" class="bar" hidden><span><i></i>Original profile</span><button id="seeLoad" data-ico="eye" aria-pressed="true" title="Show or hide the carried pallet in this view only"><span id="loadToggleLabel">Hide pallet</span></button><span id="forkForces" title="Estimated normal force applied to each blade" hidden>↓ L <b id="forceL"></b> kN · R <b id="forceR"></b> kN</span></div>
 <div id="headPosition" hidden></div><div id="toast" hidden></div>
 <section id="pickPanel" class="panel" hidden aria-label="Order picker">
  <div class="orderHead"><b id="pickTitle">Order run</b><span id="pickCount"></span></div>
@@ -208,9 +208,9 @@
    <div id="wheelData">
     <div class="coastRow" id="liveCoastRow"><strong>Coast distance</strong><div id="liveCoast" class="tabs coastModes" role="group" aria-label="Coast distance for this run"></div></div>
     <div id="coastResult"><span id="coastStatus">Release travel to measure a coast.</span><span id="coastReadout"></span></div>
-    <div id="steeringResponse" title="The time shown is the ramp duration for the active direction. A fresh turn takes 550 ms. The Reach ramps up in 450 ms on the way back to centre. The Reach and Order Picker slow near straight, then ramp up in 200 ms once you steer 1° past centre. The percentage compares the turning rate to its value at rest without Shift.">
+    <div id="steeringResponse" title="Fresh turns on the Reach and Order Picker take 300–550 ms to reach full rate, depending on ground speed. The Reach takes 450 ms to build speed when returning to centre. On the Reach and Order Picker, Straight shows the brief pause at zero. Keep holding for a faster pickup at low travel speeds. The percentage compares the turning rate to its value at rest without Shift.">
      <div class="rateValues">
-      <div><strong id="rateHeading">A/D · 550 ms</strong><span id="keyRateRatio">100.0%</span></div>
+      <div><strong id="rateHeading">A/D · 300 ms</strong><span id="keyRateRatio">100.0%</span></div>
       <div class="rateLine" id="turnRate"><span>Turn further</span><b id="keyMaxRate">91.7°/s</b></div>
       <div class="rateLine" id="returnRate"><span>To centre</span><b id="keyReturnRate">119.2°/s</b></div>
       <div><b id="steeringSpeed">0.0 km/h</b><span id="steeringSource">Ground</span></div>
@@ -668,7 +668,7 @@
  <div><b>Tip flex</b>Left and right tip drop</div>
  <div><b>U</b>Hide or show instruments</div><div><b>O</b>Open setup</div>
  <div><b>Shift + V</b>Battery and net load</div><div class="tiltHelp"><b>Enter</b>Open or close drum gripper</div>
- <div class="pickerHelp"><b>R</b>Fork bending and root moment</div><div class="tiltHelp"><b>R</b>Carriage stress and forces</div>
+ <div class="pickerHelp"><b>R</b>Fork bending and root moment</div><div class="tiltHelp"><b>R</b>Fork bending, bar stress and tilt pressure</div>
  <div><b>F6</b>Compare physics rates</div><div><b>F3</b>Show or hide FPS and TPS</div><div><b>I</b>Detailed measurements</div><div><b>F11</b>Browser fullscreen</div><div class="tiltHelp"><b>End</b>Turn to rear / front in Cab</div>
  </div>
  <h3>5500 · Wire guidance</h3>
@@ -723,6 +723,8 @@
  </section>
  <h3>Blade contact</h3>
  <p>Press <b>5</b> to inspect the two blades. The table shows direct contact force in kN and the resulting tip movement in mm for each blade. The direction names the largest component. Heel means towards the truck. Each peak covers the last second in this view.</p>
+ <p>Blades shows a translucent pallet by default. Choose <b>Hide pallet</b> to see the steel alone. The load still acts on the forks.</p>
+ <p>With standard forks, press <b>R</b> to see bending stress from heel to tip. The left and right bands show each blade’s peak in MPa and its tip slope. Pressing the tips down on a pallet can bend them upward even with zero cargo. On the 7500 and 4250, follow the colours up the vertical shanks and across both carriage bars. Hover over a shank band to compare the forks at the same height above the heel. Click to pin the reading.</p>
  <p>The dashed line follows the original blade. The teal dot tracks the actual tip. An amber diamond marks where a yielded tip would settle without load. The steel can spring back partway and keep a bend. The contact table isolates recoverable motion due to direct contact. The tip labels include cargo and permanent set.</p>
  <p><b>Trial</b> compares the current elastic stress estimate with the assumed 825 MPa yield strength. <b>Peak</b> retains the largest comparison this run. <b>Yielding</b> means plastic strain is changing. <b>Set</b> is the remaining tip offset in millimetres. <b>At limit</b> flags an extreme load beyond the model’s strain range. Impact peaks vary with time step.</p>
  <p><b>Damage</b> tracks progress towards the first crack at the most damaged section. <b>Fatigue</b> shows how much of that score comes from repeated loading. At 100% damage a crack starts. The depth bar shows how far it extends through the steel. <b>From heel</b> locates that section along the original blade. The line below gives the starting face and cause, then the estimated stress intensity <b>K</b> and the assumed fracture toughness.</p>
@@ -784,7 +786,7 @@
  </section>
  <p>Click FOV in the Cab toolbar or change Cab field of view in Setup. Each model remembers its own field of view and automatic turn preference. Changes to the active cab apply immediately, including while paused. Wheel zoom is temporary. Outside mouse mode, double-click the scene to return to your chosen field of view.</p>
  <p>In Cab with mouse travel off, left-drag to look up at a beam. Right-drag to shift your viewpoint through the guard gaps. Movement follows your view, so looking straight up lets you move sideways and fore or aft.</p>
- <p>Tap <b>A</b> or <b>D</b> for a small correction. On the Reach and Order Picker, taps up to 100 ms turn at 8% speed. Hold for 550 ms to reach full turning speed. On the way back, the Reach builds speed in 450 ms and the Order Picker in 550 ms. Both slow down near straight so you can release the key to line up. Keep holding through straight and the wheel picks up speed again 1° into the opposite turn, reaching the normal rate 200 ms later. The Dockstocker starts at 12% and ramps up in 550 ms. Releasing or changing direction resets the ramp. This works in forward and reverse. You can also drag the disc in circles. A soft beep marks full lock. The 4250 crank stops there. The 7500 and 5500 discs keep turning. Reverse by any amount to steer back immediately. The fixed arc shows the steering angle independently of the knob. Hold Shift for finer keyboard steering. Steering starts in Hold (amber). Press <b>Y</b> or click the steering gauge to toggle Auto-centre (cyan). In Hold, release A or D to leave the steering at its current angle. Tap F to return to straight travel.</p>
+ <p>Tap <b>A</b> or <b>D</b> for a small correction. On the Reach and Order Picker, the first 100 ms stay at 8% speed. Holding the key then builds steering speed evenly. A fresh turn reaches full rate in 300 ms at rest, 425 ms at 6 km/h and 550 ms at 12 km/h. When you straighten up, the wheel slows over the last 6° and briefly holds at 0°. Release there to stay straight. Keep holding to turn the other way. The pause lasts 40–60 ms and the new turn builds to full speed in another 100–160 ms. Both are quicker at low travel speeds. The Dockstocker starts at 12% and ramps up in 550 ms. Releasing or changing direction resets the ramp. This works in forward and reverse. You can also drag the disc in circles. A soft beep marks full lock. The 4250 crank stops there. The 7500 and 5500 discs keep turning. Reverse by any amount to steer back immediately. The fixed arc shows the steering angle independently of the knob. Hold Shift for finer keyboard steering. Steering starts in Hold (amber). Press <b>Y</b> or click the steering gauge to toggle Auto-centre (cyan). In Hold, release A or D to leave the steering at its current angle. Tap F to return to straight travel.</p>
  <p>While paused, drag to inspect the truck or hold a control while stepping. A new run replaces the current telemetry. Save it first if you want to compare runs.</p></div>
  <div class="page" id="handling" hidden>
  <h3>Pushback racking over the docks</h3>
