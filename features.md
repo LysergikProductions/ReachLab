@@ -1,4 +1,4 @@
-# ReachLab 3.1.0 · Features
+# ReachLab 3.1.1 · Features
 
 [Start driving](readme.md) · [Technical reference](REFERENCE.md) · [Warehouse and instrument screenshots](screenshots/)
 

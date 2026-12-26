@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Reach Lab 3.1.0 • ReachWorks 5500, 7500 &amp; 4250</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Reach Lab 3.1.1 • ReachWorks 5500, 7500 &amp; 4250</title>
 <style>/*CSS*/</style></head>
 <body>
 <section id="boot" role="status" aria-live="polite">
- <div><b>REACH<span>LAB</span> <small>3.1.0</small></b>
+ <div><b>REACH<span>LAB</span> <small>3.1.1</small></b>
  <h1 id="bootStep">Opening the simulator…</h1>
  <p id="bootHelp">If this screen stays here, download the HTML file and open it in desktop Chrome or Edge.</p>
  <noscript>JavaScript is disabled in this window.</noscript>
@@ -631,24 +631,30 @@
  <div class="buttons"><button id="defaults">Defaults</button><div class="space"></div><button class="exit">Cancel</button><button class="primary" id="apply" data-ico="play">Start run</button></div>
 </dialog>
 <dialog id="manual">
- <div class="dtitle"><div><small>REACH LAB &nbsp; / &nbsp; FIELD GUIDE</small><h1>Controls &amp; model</h1></div>
-  <button id="supportDevelopment" aria-haspopup="dialog" aria-controls="supportDialog">Support development</button>
+ <div class="dtitle"><div><small data-fr-label="REACH LAB &nbsp; / &nbsp; GUIDE PRATIQUE">REACH LAB &nbsp; / &nbsp; FIELD GUIDE</small><h1 data-fr-label="Commandes et modèle">Controls &amp; model</h1></div>
+  <button id="docLang" type="button" lang="fr-CA">Français</button>
+  <button id="supportDevelopment" aria-haspopup="dialog" aria-controls="supportDialog" data-fr-label="Soutenir le projet">Support development</button>
   <button class="exit" data-ico="close" aria-label="Close" autofocus></button>
  </div>
  <div class="body">
- <div class="tabs" id="chapters"><button class="active" data-page="controls">Controls</button><button data-page="handling">Pallets</button><button data-page="readings">Readouts</button><button data-page="soundPage">Sound</button><button data-page="model">Model limits</button></div>
+ <div class="tabs" id="chapters"><button class="active" data-page="controls" data-fr-label="Commandes">Controls</button><button data-page="handling" data-fr-label="Palettes">Pallets</button><button data-page="readings" data-fr-label="Indicateurs">Readouts</button><button data-page="soundPage" data-fr-label="Son">Sound</button><button data-page="model" data-fr-label="Limites du modèle">Model limits</button></div>
  <div class="page" id="controls">
  <h3 class="pickerHelp">5500 · Controls</h3>
  <h3 class="tiltHelp">7500 and 4250 · Controls</h3>
  <p class="pickerHelp">Hold <b>W</b> to drive truck first and <b>S</b> to drive forks first. The keys stay the same whichever way you look. Hold <b>Shift</b> for fine control. In Cab, the automatic turn toward the forks angles down to keep the bare tips in view. A pallet can cover them.</p>
  <div class="pickerGuide">
-  <strong>Illustrated truck references</strong>
+  <strong data-fr-label="Guides illustrés des chariots">Illustrated truck references</strong>
   <nav aria-label="Illustrated truck references">
-   <a id="guide7500" target="_blank" rel="noopener noreferrer" data-embedded="/*REFERENCE_7500*/"><b>7500</b> Reach</a>
-   <a id="guide4250" target="_blank" rel="noopener noreferrer" data-embedded="/*REFERENCE_4250*/"><b>4250</b> Dockstocker</a>
-   <a id="guide5500" target="_blank" rel="noopener noreferrer" data-embedded="/*REFERENCE_5500*/"><b>5500</b> Order Picker</a>
+   <a id="guide7500" target="_blank" rel="noopener noreferrer" data-embedded="/*REFERENCE_7500*/" data-fr="/*FRENCH_7500*/" data-path="guides/7500.html"><b>7500</b><span data-fr-label="Mât rétractable">Reach</span></a>
+   <a id="guide4250" target="_blank" rel="noopener noreferrer" data-embedded="/*REFERENCE_4250*/" data-fr="/*FRENCH_4250*/" data-path="guides/4250.html"><b>4250</b><span data-fr-label="Contrepoids">Dockstocker</span></a>
+   <a id="guide5500" target="_blank" rel="noopener noreferrer" data-embedded="/*REFERENCE_5500*/" data-fr="/*FRENCH_5500*/" data-path="guides/5500.html"><b>5500</b><span data-fr-label="Préparateur de commandes">Order Picker</span></a>
   </nav>
-  <small>Interactive diagrams work offline. Photographs and original documents open online.</small>
+  <strong data-fr-label="Rapports d’essais">Test reports</strong>
+  <nav aria-label="Test reports">
+   <a id="guideTraction" target="_blank" rel="noopener noreferrer" data-embedded="/*REFERENCE_traction*/" data-fr="/*FRENCH_traction*/" data-path="traction/"><span data-fr-label="Adhérence et freinage">Traction and braking</span></a>
+   <a id="guideAcceleration" target="_blank" rel="noopener noreferrer" data-embedded="/*REFERENCE_acceleration*/" data-fr="/*FRENCH_acceleration*/" data-path="acceleration/"><span data-fr-label="Essais d’accélération">Acceleration tests</span></a>
+  </nav>
+  <small data-fr-label="Les schémas et les graphiques fonctionnent hors ligne. Les photos et les documents sources nécessitent une connexion.">Interactive diagrams work offline. Photographs and original documents open online.</small>
  </div>
  <div class="keylist">
  <div class="pickerHelp"><b>W / S</b>Truck first / forks first</div><div class="pickerHelp"><b>A / D</b>Steer left / right, truck first</div>
@@ -791,7 +797,7 @@
  </section>
  <section class="tiltHelp">
  <p><b>7500 Reach</b> starts at 98° vertical FOV. The higher travel view shows the mast display, the front edge of a low, retracted bare pallet and part of the wheel. As the forks rise above eye level, the driver leans back and farther right to look through the guard.</p>
- <p><b>HD lighting · 3.1.0</b> Select HD on the launch screen or in Setup. On the 4250, switch the work lights with <b>F7</b>, the headlamp button or the rocker under the overhead guard. Choose a door in the trailer panel to switch or aim its yellow dock lamp. The backslash key toggles the nearest lamp and the bracket keys lower or raise it. Door 09 has no interior lights. F6 runs the Dock 07 graphics test at three physics rates.</p>
+ <p><b>HD lighting · 3.1.1</b> Select HD on the launch screen or in Setup. On the 4250, switch the work lights with <b>F7</b>, the headlamp button or the rocker under the overhead guard. Choose a door in the trailer panel to switch or aim its yellow dock lamp. The backslash key toggles the nearest lamp and the bracket keys lower or raise it. Door 09 has no interior lights. F6 runs the Dock 07 graphics test at three physics rates.</p>
  <p><b>4250 Dockstocker</b> starts at 90° vertical FOV. Press <b>3</b> for Overhead to see the blue spot about 3.4 m behind the bumper on level ground. It stays on while the truck is powered and occupied, even at rest.</p>
  <p><b>Follow pallet edge or fork tips</b> is on by default in Cab. Tracking starts when the undersides of both forks rise above the driver’s normal eye level. The view eases back as the forks rise, keeping the pallet edge or bare tips in the upper part of the view and leaving room for the cab display. It makes finer sightline adjustments as the lift slows. When the forks descend below eye level, the tracking view eases back to the aisle. The checkbox stays on.</p>
  <p>Drag to look or lean at any time. Your view holds until you move the carriage with a lift or lower command. Follow resumes only above eye level. <b>Home</b> centres the view and resumes tracking if the forks are high enough. Switch Follow off in Cab → FOV or Setup to keep full control at any height.</p>
@@ -940,7 +946,7 @@
  <details class="mixCredits">
    <summary>Field recordings &amp; credits</summary>
    <p>The simulator mixes CC0 field recordings with synthesized sounds. The mix approximates the truck and warehouse acoustics.</p>
-   <!--SOUND_SOURCES-->
+   <div data-credit><!--SOUND_SOURCES--></div>
  </details>
  </div>
  <div class="page" id="model" hidden>
@@ -964,8 +970,9 @@
  <p>Use this for exploring trends only. It cannot determine safe loads, speeds or slope limits, certify training or predict the tipping point of a particular truck. Consult the actual data plate, operator manual and qualified instructor for real equipment.</p>
  <p>References include Raymond’s 4150/4250 specification sheet (4250-C40TT, p. 4), Raymond 7000 Series literature and Toyota Material Handling International 7500/7520 Single-Reach specifications. The source package includes model notes, sources and checks.</p></div>
  </div>
- <div class="buttons"><button id="download" data-ico="save">Save run CSV</button><div class="space"></div><button class="primary exit">Back</button></div>
+ <div class="buttons"><button id="download" data-ico="save" data-fr-label="Exporter en CSV">Save run CSV</button><div class="space"></div><button class="primary exit" data-fr-label="Retour">Back</button></div>
 </dialog>
+<!--FRENCH_GUIDE-->
 <div id="error" hidden></div>
 <script>
 window.addEventListener("error", function (event) {

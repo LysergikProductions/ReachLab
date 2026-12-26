@@ -3,6 +3,8 @@
 import { readFileSync as read } from 'node:fs'
 import { truck, dockTruck, def, door, hoistRate, stageHeight, railTravel } from '../src/spec.js'
 import { mastExtension } from '../src/mast.js'
+import { guideText } from '../src/reference/text.mjs'
+import { frenchMachine } from '../src/reference/machines-fr.mjs'
 
 const mm = n => Math.round(n * 1000)
 const common = (id, spec) => {
@@ -85,14 +87,29 @@ const details = {
   }
 }
 const attr = s => s.replaceAll('&','&amp;').replaceAll('"','&quot;')
-export function guideHTML(id) {
-  const d = details[id], t = common(id,id==='4250'?dockTruck:truck)
+export function guideHTML(id,lang='en') {
+  if (!['en','fr'].includes(lang)) throw new RangeError('Unknown guide language '+lang)
+  id=String(id)
+  if (!['7500','4250'].includes(id)) throw new RangeError('Unknown truck guide '+id)
+  const fr=lang==='fr', locale=lang+'-CA'
+  const d=fr ? frenchMachine(id,details[id]) : details[id]
+  const t=common(id,id==='4250'?dockTruck:truck)
+  const {labels:l,dynamic}=guideText(lang)
+  const n=value=>value.toLocaleString(locale)
+  const unit=fr?' ':' '
   const file = f => read('src/reference/'+f,'utf8')
   const encode = f => read(f).toString('base64')
+  const render = fileName => file(fileName).replace(/\{\{(\w+)\}\}/g,(_,key)=>{
+    if(!(key in fill)) throw new Error('Missing reference field '+key)
+    return fill[key]
+  })
   const fill = {
-    ...d, model:t.name, flavour:t.dock?'Steering':'Reach', start:d.start, min:t.min, max:t.max, cap:t.cap,
-    diagramTitle:t.dock?'When does the inside drive reverse?':'Where does the load sit?',
-    caption:t.dock?'Rear wheels grounded · steady state · forks low':'Side shift centred · level forks · 1,200 mm pallet',
+    ...l, ...d, model:t.name, flavour:t.dock?l.steering:l.reach, min:t.min, max:t.max, cap:t.cap,
+    locale, otherLocale:fr?'en-CA':'fr-CA', otherLabel:fr?'English':'Français',
+    switchURL:(fr?'':'/fr')+'/reachlab/guides/'+id+'.html',
+    diagramTitle:t.dock?l.steerTitle:l.reachTitle, presetAngle:n(37.5)+'°',
+    caption:t.dock?l.steerCaption:l.reachCaption,
+    dynamic:JSON.stringify(dynamic),
     css:file('guide.css'), js:file('guide.js'), config:JSON.stringify(t),
     credits:['@fontsource-variable/inter','@fontsource/barlow-condensed']
       .map(pkg=>read('node_modules/'+pkg+'/LICENSE','utf8').replaceAll('--','—')).join('\n'),
@@ -100,21 +117,18 @@ export function guideHTML(id) {
     barlow:encode('node_modules/@fontsource/barlow-condensed/files/barlow-condensed-latin-700-normal.woff2'),
     image:encode('src/launch/'+id+'.webp'),
     modes:d.modes.map(([v,label])=>`<button data-height="${v}">${label}</button>`).join(''),
-    pins:d.parts.map(([x,y,name],i)=>`<button class="pin" style="left:${x}%;top:${y}%" data-part="${i}" aria-label="${name}">${i+1}</button>`).join(''),
+    pins:d.parts.map(([x,y,name],i)=>`<button class="pin" style="left:${x}%;top:${y}%" data-part="${i}" title="${attr(name)}" aria-label="${attr(name)}">${i+1}</button>`).join(''),
     parts:d.parts.map(([, ,name,desc],i)=>`<div class="part"><button data-part="${i}"><span>0${i+1}</span>${name}</button><p>${desc}</p></div>`).join(''),
     dimensions:[
-      ['Nominal load',t.cap.toLocaleString('en-CA')+' kg at '+(t.dock?610:600)+' mm'],
-      ['Forks · length × width × thickness',`1,067 × 102 × ${+t.blade.toFixed(1)} mm`],
-      ['Support span',t.wheelbase.toLocaleString('en-CA')+' mm'],
-      ['Tilt · tips up / down',t.dock?'5° / 3°':'4° / 3°'],['Side shift · model','±102 mm'],
-      ['Battery · model',`36 V · ${t.ah.toLocaleString('en-CA')} Ah`]
+      [l.capacity,n(t.cap)+unit+'kg '+l.at+' '+(t.dock?610:600)+unit+'mm'],
+      [l.forkSize,n(t.length)+' × 102 × '+n(+t.blade.toFixed(1))+unit+'mm'],
+      [l.span,n(t.wheelbase)+unit+'mm'],
+      [l.tilt,t.dock?'5° / 3°':'4° / 3°'],[l.lateral,'±102'+unit+'mm'],
+      [l.battery,'36'+unit+'V · '+n(t.ah)+unit+'Ah']
     ].map(([label,v])=>`<div><dt>${label}</dt><dd>${v}</dd></div>`).join(''),
     audit:d.audit.map(([title,body])=>`<div><h3>${title}</h3><p>${body}</p></div>`).join(''),
     docs:d.sources.map(([title,body,url],i)=>`<a href="${attr(url)}" target="_blank" rel="noopener noreferrer"><span>0${i+1}</span><div><b>${title} ↗</b><p>${body}</p></div></a>`).join(''),
-    motion:file(t.dock?'steer.html':'reach.html')
   }
-  return file('template.html').replace(/\{\{(\w+)\}\}/g,(_,key)=>{
-    if(!(key in fill)) throw new Error('Missing reference field '+key)
-    return fill[key]
-  })
+  fill.motion = render(t.dock?'steer.html':'reach.html')
+  return render('template.html')
 }

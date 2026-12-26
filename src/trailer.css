@@ -332,3 +332,21 @@ body.pickerActive #manual .tiltHelp,
 body:not(.pickerActive) #manual .pickerHelp,
 #config.pickerSetup .tiltHelp,
 #config:not(.pickerSetup) .pickerHelp{display:none}
+
+/* Field guide language and the longer French chapter names. */
+#manual #docLang{color:var(--teal);border:1px solid #3d6566;border-radius:6px;padding:6px 10px;margin-left:auto;font-size:13px}
+#manual #supportDevelopment{margin-left:0}
+#manual .pickerGuide a{line-height:1.35}
+#manual #chapters button{white-space:normal;height:auto;min-height:32px}
+#manual #chapters{flex-wrap:wrap}
+@media(max-width:680px){
+  #manual .dtitle{flex-wrap:wrap;padding:12px 16px;gap:6px}
+  #manual .dtitle h1{font-size:18px}
+  #manual #supportDevelopment{order:1;flex:0 0 100%;justify-content:start}
+  #manual #chapters button{min-width:84px}
+}
+@media(max-width:440px){
+  #manual .dtitle>div{flex:1 1 105px}
+  #manual .dtitle small{display:none}
+  #manual .dtitle h1{font-size:16px}
+}

@@ -15,7 +15,7 @@
 #quickStart .startTop, #quickStart .startTruck, #quickStart .startEnds,
 #quickStart label, #startSteps {display:flex; align-items:center; justify-content:space-between}
 #startBrand {display:flex;align-items:center;gap:12px}
-#startBrand::after {content:"3.1.0";font:600 10px Inter,sans-serif;letter-spacing:.09em;color:#66d4c0}
+#startBrand::after {content:"3.1.1";font:600 10px Inter,sans-serif;letter-spacing:.09em;color:#66d4c0}
 #startBrand .brand {display:flex; gap:9px}
 #startBrand .brand strong {display:block; font:700 23px Barlow,sans-serif}
 #startBrand .brand svg {width:27px; height:27px}

@@ -1,10 +1,10 @@
-# ReachLab 3.1.0 technical reference
+# ReachLab 3.1.1 technical reference
 
 Open **ReachLab.html** in a WebGL 2 browser with JavaScript enabled. The [launch screen](src/launch.js) opens before the 3D renderer. Its previews are embedded WebPs rendered from the simulator by `python qa/launch-art.py`. Choosing a truck opens its load and environment controls. The 5500 with a 29 kg pallet starts in aisle A. The [feature guide](features.md) covers all three models and the loading dock. The older 4250 and 7500 static export notes below apply to those vehicles only.
 
 ## Illustrated truck guides
 
-**Help → Controls** opens the [7500](guides/7500.html), [4250](guides/4250.html) and [5500](guides/5500.html) references in separate tabs. The launcher includes all three pages in its HTML. No network or 3D rendering is needed to use the diagrams.
+**Help → Controls** opens the [7500](guides/7500.html), [4250](guides/4250.html) and [5500](guides/5500.html) references in separate tabs. The standalone simulator includes the three guides, traction tests and acceleration tests in English and Canadian French. Select **Français** in Help to change the field guide and document links. The hosted pages use the same relative path after the language prefix. For example, the French 7500 guide is at `/fr/reachlab/guides/7500.html`. No network or 3D rendering is needed to use the diagrams.
 
 The [guide generator](tools/truck-guides.mjs) uses [the model specifications](src/spec.js), the lift-rate functions and the first 240 mm of [mast take-up](src/mast.js) after changeover. Edit the [template and diagrams](src/reference/) or the standalone 5500 page and run `npm run build`. The door margin assumes a level chassis, vertical mast and no load. Subtracting the highest of the guard, backrest and rails from the door height gives the signed margin. The diagrams exclude floor transitions, pitch, electrical limits and impacts.
 

@@ -1,3 +1,4 @@
+import { wireFieldGuide, syncHelpDocuments } from './fieldGuide.js'
 import { warmShaders, waitForGPU } from './hdWarmup.js'
 import { beaconOutput } from './pickerBeacon.js'
 import { touchDevice } from './touchInput.js'
@@ -452,12 +453,7 @@ function chooseCam(mode) {
 }
 function help() {
   releaseControls()
-  // Decode each self-contained guide once, only when Help is first opened.
-  for (const link of document.querySelectorAll('.pickerGuide a[data-embedded]')) {
-    const bytes=Uint8Array.from(atob(link.dataset.embedded),c=>c.charCodeAt(0))
-    link.href=URL.createObjectURL(new Blob([bytes],{type:'text/html;charset=utf-8'}))
-    delete link.dataset.embedded
-  }
+  syncHelpDocuments()
   for (const link of document.querySelectorAll('.pickerGuide a')) {
     if (link.id === 'guide' + sim.cfg.truck) link.setAttribute('aria-current','true')
     else link.removeAttribute('aria-current')
@@ -717,7 +713,7 @@ function error(e) {
     (window.self !== window.top ? 'Download the HTML and open it directly in Chrome or Edge. ' : '') +
     (graphics
       ? 'This simulator needs WebGL 2. Check graphics acceleration and restart the browser.'
-      : 'If this repeats, share this message with the simulator version (3.1.0).')
+      : 'If this repeats, share this message with the simulator version (3.1.1).')
   $('error').hidden = false
 }
 function frame(now) {
@@ -897,6 +893,7 @@ function pickerAction(action, caseId){
   resetForecast()
 }
 function wire() {
+  wireFieldGuide()
   icons()
   wireWalking()
   wireReceipt()

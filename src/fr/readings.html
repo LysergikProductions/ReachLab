@@ -1,0 +1,135 @@
+ <div class="page" id="readings" hidden>
+ <h3>Performances</h3>
+ <div class="checks"><label><input type="checkbox" id="showPerformance" aria-controls="performanceMeter" aria-keyshortcuts="F3"> Afficher les FPS et les TPS de la simulation physique (F3)</label></div>
+ <p>Le mode HD démarre en résolution <b>Native</b> pour afficher tous les détails. Pour augmenter la fréquence d’affichage, essayez le réglage <b>Auto</b> dans le menu de configuration (Setup). Il ajuste la résolution de la scène pour viser 60 FPS. Le réglage <b>Fixe · 75 % (Fixed)</b> maintient une échelle constante. F3 affiche l’échelle en cours. La fréquence de simulation physique reste celle que vous avez choisie.</p>
+ <p>Le compteur FPS indique le nombre de nouvelles images 3D par seconde réelle. Il peut tomber à zéro quand la scène reste immobile. Le compteur TPS indique le nombre de pas de simulation physique exécutés par seconde réelle, sans compter les prévisions. Cliquez sur le bouton TPS ou appuyez sur F6 pour changer la fréquence fixe de simulation ou comparer les performances aux trois fréquences. La touche T active le ralenti. À mi-vitesse, la cible de TPS est réduite de moitié et chaque pas conserve sa durée.</p>
+ <p>Les valeurs affichées sont des moyennes sur environ une seconde. La couleur ambre indique que les TPS sont à plus de 5 % sous la cible. Si les FPS baissent mais que les TPS restent à la cible, la simulation physique suit le rythme.</p>
+ <h3>Forces et mouvements du tablier</h3>
+ <p class="pickerHelp">Appuyez sur <b>R</b> pour comparer les fourches du 5500 du talon à la pointe. Survolez les barres pour comparer les contraintes de flexion des lames gauche et droite. Appuyez sur <b>5</b> pour voir les contacts et la flexion des lames.</p>
+ <section class="tiltHelp">
+ <p>Sur l’un ou l’autre des chariots à fourches standard, appuyez sur R pour voir les contraintes estimées. Dans le menu de configuration (Setup), avancez le centre de charge ou décalez-le d’un côté. Comparez les réactions aux deux crochets et les couleurs des barres à mesure que vous soulevez la palette. Le calcul élastique repose sur des estimations de la géométrie et des propriétés des matériaux. Il ne permet pas de déterminer une charge sécuritaire.</p>
+ <p>Le capuchon avant sert de pivot d’inclinaison estimé. Le talon, le dosseret de charge, les caméras des fourches et les points de contact suivent l’ensemble mobile. En transportant une palette près du sol, déplacez-la latéralement au-dessus d’un longeron d’appui et abaissez-la. Observez comment elle bascule lorsque le longeron commence à en supporter le poids. Donnez une brève impulsion de levage, puis maintenez la commande pendant la levée libre. En hauteur, observez le mouvement du mât après l’arrêt.</p>
+ </section>
+ <h3>Instruments du tablier</h3>
+ <div class="checks" id="loadOptions">
+  <label>Moyenne mobile
+   <select id="loadSamples">
+    <option value="1">Brut · 1 échantillon</option>
+    <option value="30">SMA 30 · 125 ms</option>
+    <option value="60">SMA 60 · 250 ms</option>
+    <option value="100" selected>SMA 100 · 417 ms</option>
+    <option value="120">SMA 120 · 500 ms</option>
+    <option value="240">SMA 240 · 1 s</option>
+   </select>
+  </label>
+  <label><input type="checkbox" id="loadEveryFrame"> Actualiser à chaque image</label>
+ </div>
+ <p>La moyenne mobile simple (SMA) utilise un échantillon par pas de simulation physique. Le nombre d’échantillons s’adapte à la fréquence pour conserver la durée choisie. Une période plus longue stabilise la lecture, mais retarde l’affichage des variations. Par défaut, la charge, les forces sur les fourches et la flexion des pointes sont actualisées 24 fois par seconde simulée.</p>
+ <p>Pour examiner un choc en détail, choisissez « Brut » (Raw) et cochez « Actualiser à chaque image » (Refresh every frame). Les alertes de stabilité, le mouvement du chariot et les échantillons du fichier CSV utilisent toujours les valeurs d’origine de la simulation.</p>
+ <h3>Flexion des fourches</h3>
+ <p>La flexion des pointes (Tip flex) mesure en millimètres l’abaissement total de chaque pointe par rapport à son profil initial. L’indicateur <b>Tip Δ</b> de couleur ambre signale une déformation permanente. À partir de 1 % de dommages, le bouton affiche plutôt le taux de dommages. Le rouge indique une lame fissurée ou rompue. Appuyez sur 5 pour voir les détails. La hauteur de levée (Lift) se mesure au talon. L’inclinaison (Tilt) correspond à l’angle commandé des fourches par rapport au châssis. Même si les fourches sont à niveau, leurs pointes peuvent fléchir sous la charge.</p>
+ <p>Appuyez sur 5 ou cliquez sur « Tip flex » pour voir les fourches de près. Les traits discontinus montrent les profils rectilignes d’origine à l’inclinaison actuelle. La charge reste dans la simulation même lorsqu’elle est masquée. Cliquez sur « Show pallet » pour afficher le plancher et les semelles de la palette en transparence. Les flèches dorées indiquent la position estimée de la charge le long de chaque lame. Les forces sont exprimées en kN. Faites glisser la souris pour faire pivoter la vue et utilisez la molette pour zoomer. Appuyez de nouveau sur 5 pour retrouver le même angle de vue. En mode de conduite à la souris, gardez le bouton central enfoncé pour faire pivoter la vue.</p>
+ <p>Dans « Open floor » (aire dégagée), essayez le préréglage de charge nominale. Comparez un centre de charge à 0,60 m puis à 0,90 m. Essayez ensuite un décalage latéral de 0,20 m. Observez les pointes au début et à la fin de la levée. Le fichier CSV de l’essai contient l’abaissement et l’angle de chaque pointe ainsi que les réactions estimées des lames.</p>
+ <h3>Prévision de stabilité</h3>
+ <p>Le losange ambre indique la position actuelle de la ligne de charge. Le losange violet translucide indique sa position dans 0,50 s si vous maintenez les commandes actuelles. Le pointillé montre la trajectoire prévue pour la prochaine demi-seconde. La trace ambre qui s’estompe montre les deux secondes précédentes. Cliquez sur la ligne violette du panneau « Stability » (stabilité) pour activer ou désactiver la prévision.</p>
+ <p>Le nombre violet indique la marge prévue par rapport au bord dans 0,50 s. Le simulateur vérifie les déplacements de la palette, les pertes d’appui et l’instabilité du chariot. Il examine chaque pas futur pour détecter un franchissement, même si le losange revient ensuite à l’intérieur. La mise en évidence d’un bord et un compte à rebours signalent un franchissement prévu. Le soulèvement d’une roue peut aussi déclencher une alerte. Un franchissement ne signifie pas à lui seul que le chariot se renversera.</p>
+ <div class="checks"><label><input id="syncForecast" type="checkbox"> Attendre chaque prévision</label></div>
+ <p>Par défaut, le calcul des prévisions se fait en arrière-plan. Les points de suspension indiquent qu’une nouvelle prévision est en cours. Les mesures et les alertes en temps réel restent actives. Le fichier CSV associe chaque prévision terminée au pas de simulation correspondant. Les champs des prévisions en attente ou omises restent vides. Cochez <b>Attendre chaque prévision</b> pour enregistrer toutes les prévisions. Le travail supplémentaire peut ralentir l’affichage lors des chocs. Les deux modes utilisent la fréquence de simulation physique en vigueur.</p>
+ <p>Pour une démonstration, choisissez Setup → Turn test (essai de virage). Appuyez sur T pour passer au ralenti. Observez le diagramme au début du virage, vers 5,3 s. Le calcul de prévision suppose que la commande actuelle reste constante et ne connaît pas la suite du scénario. Si vous modifiez les commandes, la prévision change aussi.</p>
+ <div class="checks"><label><input id="trail" type="checkbox" checked> Trace de la ligne de charge sur deux secondes</label><label><input id="warnings" type="checkbox" checked> Alertes de stabilité</label></div>
+ <p>La couleur ambre indique une marge inférieure à 100 mm ou un sol inégal sous les roues. Un clignotement rouge signale un franchissement prévu ou réel, le soulèvement d’une roue, une forte inclinaison ou une palette dont la masse dépasse la référence nominale du modèle choisi. L’affichage de stabilité n’agit jamais sur la direction, la vitesse ou le frein. La référence sert uniquement à comparer des masses. Le simulateur ne permet pas de déterminer la capacité réelle du chariot ni la stabilité d’une palette.</p>
+ <h3>Comparaison des vitesses</h3>
+ <p>La vitesse au sol (Ground) correspond à la vitesse horizontale au centre de l’essieu directeur, déplacement latéral compris. La vitesse de la roue motrice (Drive) est celle de la bande de roulement du pneu central du 5500, du pneu arrière gauche du 7500 ou du pneu avant gauche du 4250. Les deux valeurs sont affichées en valeur absolue. <span class="pickerHelp"><b>F</b> indique une marche chariot en avant et <b>R</b> une marche fourches en avant.</span><span class="tiltHelp"><b>F</b> indique une marche fourches en avant et <b>R</b> une marche groupe moteur en avant.</span> Le signe du régime en tr/min indique le sens de rotation de la roue.</p>
+ <p>Cliquez sur la vitesse de la roue motrice ou appuyez sur V pour examiner les groupes de roues. Le 5500 possède deux bogies tandem et une roue motrice centrale. « Tread » indique la vitesse signée de la bande de roulement. « Local » indique la vitesse du chariot à cet endroit, dans le sens de roulement de la roue. Leur différence donne le glissement longitudinal. Un simple virage peut suffire à faire diverger les deux indicateurs principaux. Un tiret indique qu’aucun contact ne supporte de charge. La colonne « mm » donne une estimation de la compression du pneu. « Wet » estime l’humidité de chaque bande de roulement, de 0 % (sèche) à 100 % (saturée). Le coefficient d’adhérence μ tient compte de l’état du sol et de l’humidité du pneu. Sur du béton sec, observez comment μ remonte à sa valeur initiale à mesure que « Wet » diminue.</p>
+ <p>Le panneau « Wheel speeds » (vitesses des roues) indique le réglage, la vitesse initiale, la distance et la durée de chaque déplacement en roue libre après relâchement complet de la commande de marche. Il suit le milieu de l’essieu arrière jusqu’à ce que la vitesse au sol passe sous 0,09 km/h. Toute commande de marche, tout freinage, toute collision ou tout basculement interrompt la mesure. « Mixed » signifie que le réglage a changé pendant la marche en roue libre.</p>
+ <p>Shift + I affiche les masses des composants. Choisissez une ligne pour suivre le centre de masse correspondant en 3D. Les changements de hauteur du mât, d’extension, de déplacement latéral ou d’inclinaison actualisent toutes les positions et le résultat d’ensemble.</p>
+ <h3>Lecture du diagramme</h3><p>Appuyez sur I pour alterner entre le diagramme et les valeurs en temps réel. Le diagramme mesure les distances depuis l’essieu directeur vers les fourches et vers la droite. Sur le 5500, l’origine se trouve au pneu moteur central et les distances longitudinales positives vont vers les fourches. Les décalages vers la gauche sont négatifs. Les valeurs des roues indiquent les forces normales instantanées en kN. La marge statique ne tient compte que de la gravité.</p><p>Les fourches pointent vers le haut du diagramme. Le cercle cyan représente la projection verticale du centre de gravité de l’ensemble. Son repère 3D suit le centre de masse réel. Les pourcentages estiment la part de la réaction totale au sol supportée par chaque groupe de roues, y compris les galets jumelés des longerons du 7500.</p>
+ <p>Le losange ambre représente la projection qui passe par le centre de gravité (CoG) dans la direction de l’accélération de la pesanteur moins l’accélération filtrée du centre de masse. La marge au bord (Edge margin) correspond à la distance signée entre ce point et le bord le plus proche du polygone d’appui nominal des roues. Une valeur négative indique que la projection estimée a franchi un bord. Observez le soulèvement réel des roues et la rotation du châssis pour voir ce qui se produit. Les chocs brefs, les contacts autres que ceux des roues et le mouvement de la suspension peuvent fausser cette estimation.</p>
+ <p>La hauteur du centre de gravité (CoG height) est la distance verticale entre le centre de masse et le sol juste en dessous. La levée (Lift) mesure la course du talon le long du mât. Sur le 4250, le talon décrit aussi un arc lorsque le mât entier s’incline. Un roulis positif indique que le côté droit est plus bas. Un tangage positif indique que les fourches pointent vers le haut de la pente. À 22°, une alerte de forte inclinaison coupe la puissance de traction simulée. Au-delà de 62°, l’affichage enregistre un renversement. Aucun de ces seuils ne force la rotation du chariot. La courbe latérale couvre six secondes. L’accélération vers la droite est positive. L’aiguille de direction indique la commande de la roue centrale virtuelle.</p>
+ <p>Le fichier CSV conserve jusqu’aux dix dernières minutes à 20 Hz. Il comprend le réglage de roue libre choisi, les périodes de marche en roue libre, la distance et les prévisions à une demi-seconde. L’horloge de simulation peut ralentir si l’ordinateur n’arrive pas à produire les images en temps réel. Au besoin, choisissez le mode graphique réduit.</p></div>
+ <div class="page" id="soundPage" hidden>
+ <div class="mixHeading">
+   <h3 id="mixTitle">Mélangeur audio</h3>
+   <button type="button" id="resetMix" data-ico="reset">Réinitialiser le mixage</button>
+ </div>
+ <div class="mixBank" role="group" aria-labelledby="mixTitle">
+   <div class="mixRow">
+     <label for="volume" data-ico="sound">Volume principal</label>
+     <input type="range" min="0" max="100" value="55" id="volume">
+     <b id="volValue">55 %</b>
+   </div>
+   <div class="mixRow">
+     <label for="cueVolume">Bruits mécaniques</label>
+     <input type="range" min="0" max="150" value="100" id="cueVolume">
+     <b id="cueValue">100 %</b>
+   </div>
+   <div class="mixRow">
+     <label for="motorVolume">Moteur de traction</label>
+     <input type="range" min="0" max="150" value="100" id="motorVolume">
+     <b id="motorValue">100 %</b>
+   </div>
+   <div class="mixRow">
+     <label for="hydVolume">Circuit hydraulique</label>
+     <input type="range" min="0" max="150" value="100" id="hydVolume">
+     <b id="hydValue">100 %</b>
+   </div>
+   <div class="mixRow">
+     <label for="hissVolume">Sifflement à la descente</label>
+     <input type="range" min="0" max="150" value="100" id="hissVolume">
+     <b id="hissValue">100 %</b>
+   </div>
+   <div class="mixRow">
+     <label for="roadVolume">Galets et pneus</label>
+     <input type="range" min="0" max="150" value="100" id="roadVolume">
+     <b id="roadValue">100 %</b>
+   </div>
+   <div class="mixRow">
+     <label for="stepVolume">Bruits de pas</label>
+     <input type="range" min="0" max="150" value="100" id="stepVolume">
+     <b id="stepValue">100 %</b>
+   </div>
+   <div class="mixRow">
+     <label for="hornVolume">Klaxon</label>
+     <input type="range" min="0" max="150" value="100" id="hornVolume">
+     <b id="hornValue">100 %</b>
+   </div>
+ </div>
+ <div class="checks">
+ <label for="voice">Type de klaxon <select id="voice"><option value="mechanical">Mécanique</option><option value="electronic">Électronique</option></select></label>
+ <label><input type="checkbox" id="alarm"> Alarme de recul</label>
+ <label class="pickerHelp"><input type="checkbox" id="wireSound" checked> Signaux sonores de filoguidage</label>
+ <label><input type="checkbox" id="warningSound" checked> Carillon de stabilité</label>
+ <label><input type="checkbox" id="room" checked> Réflexions sonores dans l’entrepôt</label>
+ </div>
+ <p>Pendant la conduite, maintenez <kbd>B</kbd> pour klaxonner ou appuyez sur <kbd>M</kbd> pour couper le son. La direction apparente, le timbre et le volume du klaxon changent lorsque vous déplacez la caméra. Un carillon accompagne les alertes de stabilité rouges.</p>
+ <p>Écoutez la pompe à la montée et le sifflement hydraulique à la descente. Le réglage <b>Sifflement à la descente</b> ajuste le son du clapet de retour dans le mixage du circuit hydraulique. Maintenez <kbd>Shift</kbd> pour entendre la descente en mode de précision.</p>
+ <p>Les fourches marquent une courte pause quand les rails reprennent la charge. Dans le modèle, cette transition se produit à <b>2,862 m</b> sur le 5500, à <b>2,083 m</b> sur le 7500 et à <b>1,395 m</b> sur le 4250. Sur le 4250, le dosseret de charge dépasse le haut du mât abaissé à <b>0,889 m</b>. On entend encore le clapet lors du passage d’un étage du mât à l’autre pendant la descente.</p>
+ <p><b>L’acier</b> résonne sur le béton et produit un raclement en glissant. Le bois produit un choc plus sourd. Le frein à ressort émet un déclic lorsqu’il s’enclenche.</p>
+ <p><b>Le bruit du moteur</b> varie selon le régime et l’effort de la roue motrice. Le bruit de roulement varie selon la vitesse au sol, même lorsque la roue est bloquée.</p>
+ <details class="mixCredits">
+   <summary>Enregistrements sur le terrain et crédits</summary>
+   <p>Le simulateur combine des enregistrements sur le terrain sous licence CC0 et des sons de synthèse. Le mixage reproduit approximativement l’acoustique du chariot et de l’entrepôt.</p>
+   <!--SOUND_SOURCES-->
+ </details>
+ </div>
+ <div class="page" id="model" hidden>
+ <details class="mixCredits" id="projectLicence">
+   <summary>ReachLab · GNU GPL version 3 · Code source et licence</summary>
+   <p>Copyright © 2026, contributeurs de ReachLab. Vous pouvez utiliser, partager et modifier ce programme selon les modalités de la licence publique générale GNU, version 3 uniquement. Ce programme est fourni sans garantie.</p>
+   <p><a href="https://github.com/LysergikProductions/ReachLab" target="_blank" rel="noopener noreferrer">Code source de ReachLab sur GitHub</a></p>
+   <pre style="white-space:pre-wrap;font-size:11px"><!--REACHLAB_LICENSE--></pre>
+ </details>
+ <h3>Modèle expérimental indépendant de Raymond</h3>
+ <h3>Modèle du préparateur de commandes</h3>
+ <p>Le 5500 utilise le tableau du mât OPC30TT de 9,296 m. Le toit de protection atteint 11,455 m. Les deux bogies tandem et le pneu moteur central forment un triangle d’appui. La cote de 1,524 m va jusqu’au premier galet. Le solveur situe le point moyen des deux contacts à 89 mm derrière ce galet. Les limites de vitesse selon la hauteur suivent une ancienne courbe de commande de levage à courant alternatif. La vitesse permise par le modèle passe de 10,4 km/h à 1,524 m de hauteur à 1,61 km/h à 6,096 m.</p>
+ <p>La charge nominale de 1 361 kg à 600 mm sert de référence. Le modèle ne dispose d’aucune plaque de capacité résiduelle vérifiée pour cette configuration. Les masses des composants, le rapport de direction, la rigidité, la logique des portillons, la retenue de la pince et la transition entre les rails sont des estimations. La batterie au plomb de 24 V et son chargeur utilisent des caractéristiques de cellules adaptées à leur échelle. Le transfert d’une caisse met à jour deux corps rigides composites. Le modèle ne simule ni une personne qui grimpe, ni un dispositif antichute, ni le glissement individuel des boîtes. La position des capteurs de filoguidage, le délai d’acquisition du fil et les fréquences des signaux sonores sont des estimations.</p>
+ <p>Les trois chariots utilisent un modèle de corps rigides à pas fixe, à 60, 120 ou 240 TPS. Le 7500-R45TT a un empattement de 1,578 m, une hauteur de levée maximale de 7,645 m et une charge nominale de 2 041 kg à 600 mm. Le 4250-C40TT a un empattement de 1,349 m, une hauteur de levée maximale de 4,775 m et une charge nominale de 1 814 kg à 610 mm. La capacité utile varie selon la configuration réelle, la hauteur et la position de la charge.</p>
+ <p>Les trois chariots partagent les mêmes commandes de freinage dans le simulateur. Le blocage immédiat (Immediate lock) reproduit une réaction observée. Le freinage par inversion suivi du blocage (Plug then lock) reprend la séquence de la publication 1112860 de Raymond (p. 8-26 et 7-61 à 7-62). Les délais par défaut sont estimés d’après le temps de réponse des contacteurs. Les commandes offertes sur un chariot réel dépendent du modèle. Les forces de freinage, la durée de la transition entre les étages du mât et le choc qui en résulte sont des estimations.</p>
+ <p>Le manuel d’entretien du 7500 de Raymond situe la masse du groupe moteur à environ 80 kg. Les unités indiquées pour le tablier standard sont incohérentes. Le menu de configuration (Setup) permet donc de comparer les deux interprétations. Les dimensions de 1 067 × 102 × 44 mm proviennent de la fiche technique du 7500. La masse estimée de 95,25 kg pour les fourches du 7500 repose sur une paire comparable de marque Cascade. Dans le modèle, la lame s’amincit jusqu’à 10 mm à la pointe. Le calcul de flexion élastique suppose un talon fixe et un acier dont le module d’élasticité est de 210 GPa. Le profil exact, la répartition de la pression et l’amortissement sont estimés. La lame à vide sert de référence pour les mesures à la pointe. À lui seul, le calcul élastique ne prédit ni la déformation permanente, ni les dommages, ni la rupture d’une fourche. La souplesse des pneus repose sur des données d’essais de polyuréthane industriel adaptées aux dimensions des roues. La réponse des pneus en caoutchouc du 4250 est approximative.</p>
+ <p>Le modèle physique des cinq remorques à quai représente des semi-remorques fermées de 16 m immobilisées par un dispositif de retenue. Leur plateau rigide repose sur deux appuis munis de ressorts et d’amortisseurs. La position, la rigidité, l’amortissement et les limites de course de ces appuis sont estimés. Le modèle permet le déplacement vertical et le tangage. Il exclut le roulis, l’éloignement progressif du quai, la correction automatique de hauteur, la flexion du plancher et le déplacement des sacs à l’intérieur des charges emballées sous film. La masse de l’envoi est une donnée d’entrée de la simulation. Elle ne détermine ni la capacité de la remorque ni la charge admissible sur la route.</p>
+ <p>La neige ne modifie que l’adhérence des pneus. L’humidité représente une pellicule d’eau sur chaque bande de roulement. Le modèle estime les vitesses d’accumulation, d’évacuation et d’évaporation de cette eau ainsi que son effet sur le frottement. Il ne simule ni le déplacement de la neige par les roues, ni son accumulation, ni la formation de glace, ni la disparition progressive de la couche de neige. Utilisez ces résultats pour comparer des essais simulés, jamais pour estimer des distances d’arrêt réelles.</p>
+ <p>Pour le 4250, les masses des composants, le pivot du mât, le chevauchement des rails, le parcours des chaînes, les courses des vérins, la réponse de la batterie et les caractéristiques des pneus sont des estimations. La hauteur de 5,994 m en position levée comprend le dosseret de charge. La lame standard du 4250-C40 a une épaisseur de 38,1 mm. La transition vers le montant de 44 mm au niveau des crochets a été reconstituée. Les calculs de flexion et de contact utilisent l’épaisseur plus faible de la lame. Les hypothèses de simulation relatives à la direction, à la logique de freinage et aux accessoires sont les mêmes que pour le 7500.</p>
+ <p>Les frottements au sol et sur les fourches sont estimés séparément. Les marchandises sèches se déplacent comme un seul corps rigide. Pour les réservoirs d’eau, deux modes amortis et un plan limité aux parois reproduisent approximativement le ballottement. Les fûts libres ont un contact cylindrique avec le sol et une résistance au roulement estimée. La masse, la rigidité et la géométrie des accessoires ainsi que les tolérances de la pince sont estimées pour chaque scénario. La charge nominale de référence indiquée précédemment ne détermine pas la capacité d’un accessoire. Les autres masses, les centres de masse des composants, l’inertie, la position des appuis, la réponse et l’adhérence des pneus, les rampes de commande hydraulique, la direction et les seuils de limitation de vitesse sont estimés. On ne disposait ni du logiciel de commande du fabricant ni de mesures d’essais de renversement. Le balancement du mât est amorti dans chacune des directions horizontales. Les sections de rail restent rigides. Les passages de fourches des palettes et les contacts lors des chocs sont simplifiés. Les fourches actives conservent leurs déformations plastiques. La rupture et les dommages aux autres composants dépassent le cadre de ce modèle. Les charges élevées et les déplacements sans restriction sont des essais virtuels en conditions extrêmes.</p>
+ <p>Utilisez le modèle uniquement pour explorer des tendances. Il ne permet pas de déterminer les charges, les vitesses ou les limites de pente sécuritaires, de certifier une formation ni de prédire le point de basculement d’un chariot particulier. Pour utiliser un équipement réel, consultez sa plaque signalétique, son manuel de conduite et un formateur qualifié.</p>
+ <p>Les références comprennent la fiche technique Raymond 4150/4250 (4250-C40TT, p. 4), la documentation de la série 7000 de Raymond et les caractéristiques des modèles 7500/7520 à simple profondeur de Toyota Material Handling International. L’archive du code source contient les notes de modélisation, les sources et les vérifications.</p></div>
+ </div>

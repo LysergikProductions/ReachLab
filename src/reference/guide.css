@@ -15,7 +15,12 @@ nav{min-height:68px;gap:30px}
 .brand span{font:600 13px var(--mono);color:var(--soft);letter-spacing:0}
 .links{margin-left:auto;gap:26px;font-weight:600;font-size:14px}
 .links a{color:var(--soft)}
-nav button{margin-left:auto}
+.actions{margin-left:auto;display:flex;align-items:center;gap:16px;white-space:nowrap;font-size:14px;font-weight:600}
+.links{flex-wrap:wrap}
+html:lang(fr) h1{font-size:clamp(41px,4.6vw,57px)}
+html:lang(fr) .heading>div{max-width:100%}
+html:lang(fr) #phase{text-align:center}
+output{white-space:nowrap}
 main{padding-bottom:35px}
 p,h1,h2,h3,figure,dl,dd{margin:0}
 h1,h2{font-family:Barlow,Inter,sans-serif;font-weight:700;letter-spacing:-.02em;line-height:1}
@@ -91,7 +96,7 @@ footer a{white-space:nowrap}
  .presets button{padding-inline:8px}
  .audit{gap:15px}
 }
-@media(max-width:850px){
+@media(max-width:950px){
  nav{flex-wrap:wrap;gap:10px;padding-block:14px}
  .links{order:3;width:100%;justify-content:space-between;gap:5px;font-size:13px}
  .settings{padding:18px}
@@ -114,6 +119,14 @@ footer a{white-space:nowrap}
  .parts{gap:4px}
  figcaption{font-size:11px}
 }
+@media(max-width:440px){
+ .actions{gap:10px;font-size:13px}
+ .links{justify-content:flex-start;column-gap:14px}
+ .brand svg{width:27px}
+ .brand span{font-size:11px}
+ .eyebrow{font-size:11px;letter-spacing:.035em}
+ .micro{font-size:11px}
+}
 @media(max-width:400px){
  .settings{padding:14px}
  .links{font-size:12px}
@@ -130,11 +143,11 @@ footer a{white-space:nowrap}
  nav{min-height:40px;padding:0}
  .heading{gap:10px;margin:16px 0}
  .heading p,.note,.audit p,.parts p,.docs p,dl div{font-size:12px}
- .links,nav button,.presets,input,footer a{display:none}
+ .links,.actions,.presets,input,footer a{display:none}
  .settings{gap:9px;padding:18px}
  .split,.twin{grid-template-columns:44% 56%;gap:0}
  .docs{grid-template-columns:1fr 1fr}
- h1{font-size:46px}h2{font-size:33px}
+ h1,html:lang(fr) h1{font-size:43px}h2{font-size:33px}
  .number{font-size:36px}
  .values strong,.motion .values strong{font-size:17px}
  .values{padding-block:8px}
@@ -142,6 +155,7 @@ footer a{white-space:nowrap}
  .anatomy figure{max-width:370px}
  #parts,#speed{break-before:page}
  #speed,#sources{zoom:.88}
+ html:lang(fr) #speed,html:lang(fr) #sources{zoom:.825}
  #motion{zoom:.9}
  #motion .settings{gap:6px;padding:12px}
  #motion .values{padding-block:7px}

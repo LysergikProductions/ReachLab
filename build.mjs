@@ -2,7 +2,8 @@ import { compactPcm } from './audio/compact.mjs'
 import { creditHTML, creditText } from './audio/pack.mjs'
 import { build } from 'esbuild'
 import { guideHTML } from './tools/truck-guides.mjs'
-import { readFileSync as read, writeFileSync as write } from 'node:fs'
+import { englishReport, frenchReport } from './tools/reports-fr.mjs'
+import { mkdirSync, readFileSync as read, writeFileSync as write } from 'node:fs'
 const sightCode = (await build({
   entryPoints: ['src/sightWorker.js'], bundle: true, format: 'iife',
   platform: 'browser', target: ['chrome100','edge100'], minify: true,
@@ -36,11 +37,35 @@ html = html.replace('<!--LAUNCH-->',()=>read('src/launch.html','utf8'))
 const preview = id => 'data:image/webp;base64,' + read('src/launch/'+id+'.webp').toString('base64')
 for (const id of ['7500','4250','5500']) html = html.replace('@'+id+'@',()=>preview(id))
 css = css.replace('@warehouse@',()=>preview('warehouse'))
+// Generate each page once. The hosted and offline guides share the same bytes.
+function embed(id, en, fr) {
+  html = html.replace('/*REFERENCE_'+id+'*/',()=>read(en).toString('base64'))
+    .replace('/*FRENCH_'+id+'*/',()=>read(fr).toString('base64'))
+}
+const french = 'fr/reachlab/'
+mkdirSync(french+'guides', {recursive:true})
 for (const id of ['7500','4250','5500']) {
   const path = 'guides/'+id+'.html'
-  if (id !== '5500') write(path,guideHTML(id))
-  html = html.replace('/*REFERENCE_'+id+'*/',()=>read(path).toString('base64'))
+  if (id !== '5500') {
+    write(path,guideHTML(id))
+    write(french+path,guideHTML(id,'fr'))
+  }
+  embed(id, path, french+path)
 }
+for (const [slug,version] of [['traction','3.0.3'],['acceleration','3.0.9']]) {
+  const original=read('verification/'+slug+'-'+version+'.html','utf8')
+  const path=slug+'/index.html'
+  mkdirSync('reports/'+slug, {recursive:true})
+  mkdirSync(french+slug, {recursive:true})
+  write('reports/'+path,englishReport(slug,original))
+  write(french+path,frenchReport(slug,original))
+  embed(slug,'reports/'+path,french+path)
+}
+const translation=['controls','operation','handling','readings']
+  .map(part=>read('src/fr/'+part+'.html','utf8')).join('\n')
+  .replace('<!--SOUND_SOURCES-->','').replace('<!--REACHLAB_LICENSE-->','')
+html=html.replace('<!--FRENCH_GUIDE-->',()=>
+  '<template id="frManual"><div class="body"><div class="page" id="controls">'+translation+'</template>')
 const fonts = [
   ['Inter', '@fontsource-variable/inter', 'wght', '100 900'],
   ['Plex', '@fontsource/ibm-plex-mono', '500', 500],
@@ -72,8 +97,8 @@ for(const hz of [60,120,240]) {
     '\n<!--\n' +
     credits.replaceAll('--', '—') +
     '\n-->'
- const content=game.replace('<title>Reach Lab 3.1.0','<title>Reach Lab 3.1.0 · '+hz+' TPS')
- write('ReachLab-3.1.0-'+hz+'TPS.html',content)
+ const content=game.replace('<title>Reach Lab 3.1.1','<title>Reach Lab 3.1.1 · '+hz+' TPS')
+ write('ReachLab-3.1.1-'+hz+'TPS.html',content)
  if(hz===240)write('ReachLab.html',content)
 }
 write('Third-party.txt', credits)

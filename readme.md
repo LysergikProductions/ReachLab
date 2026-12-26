@@ -1,4 +1,4 @@
-# ReachLab 3.1.0
+# ReachLab 3.1.1
 
 Pick a mixed order from a warehouse rack with the ReachWorks 5500. Unload trailers with the 4250 Dockstocker or put freight away with the 7500 single reach. All three trucks share one warehouse, and the physics, instruments, audio and 3D models run offline.
 
@@ -9,6 +9,20 @@ Pick a mixed order from a warehouse rack with the ReachWorks 5500. Unload traile
 At rest, hold **A** until full left lock. Release it and hold **D** all the way to the right. The return rate reaches 119.2°/s, falls to 35°/s at straight, then climbs to 91.7°/s on the other side. Press **F** to centre exactly. The same response applies in the opposite direction.
 
 [Compare full sweeps with 3.0.9 and the sketch](verification/steering-preview.html) · [Steering model and checks](REFERENCE.md#short-taps-and-centre-crossings)
+
+## Documentation in English and Canadian French
+
+Press **H** and choose **Français** to switch the field guide and its links. Both languages are available offline. Driving controls and the setup screen keep their English names.
+
+| Document | English | Français |
+| --- | --- | --- |
+| 7500 | [Reach](guides/7500.html) | [Chariot à mât rétractable](fr/reachlab/guides/7500.html) |
+| 4250 | [Dockstocker](guides/4250.html) | [Chariot à contrepoids](fr/reachlab/guides/4250.html) |
+| 5500 | [Order picker](guides/5500.html) | [Préparateur de commandes](fr/reachlab/guides/5500.html) |
+| 3.0.3 tests | [Traction](reports/traction/index.html) | [Adhérence](fr/reachlab/traction/index.html) |
+| 3.0.9 tests | [Acceleration](reports/acceleration/index.html) | [Accélération](fr/reachlab/acceleration/index.html) |
+
+The report titles identify the simulation version used to collect the results. The documentation revision is 3.1.1. The numerical data in both languages comes from the archived reports.
 
 ## Try the lights
 
