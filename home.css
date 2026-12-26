@@ -18,9 +18,9 @@ nav a{padding-block:12px}
 .language [aria-current]{text-decoration:underline;text-decoration-color:var(--gold);text-underline-offset:6px;text-decoration-thickness:2px;color:white}
 nav a:hover,footer a:hover,.shot:hover{color:var(--gold)}
 .hero{position:relative;isolation:isolate;background:#10161b;overflow:hidden;border-block:1px solid var(--line)}
-/* Frame the warehouse between the in-game navigation and control bars. */
+/* The HD warehouse capture comes directly from the game camera. */
 .warehouse{position:absolute;z-index:-2;inset:0 0 0 auto;width:min(86%,1810px);overflow:hidden}
-.warehouse img{position:absolute;width:113%;height:124%;top:-10%;left:0;object-fit:cover;object-position:36% 50%}
+.warehouse img{position:absolute;width:105%;height:100%;top:0;left:0;object-fit:cover;object-position:36% 28%}
 .hero:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#10161b 14%,#10161bf5 20%,#0b1116d9 32%,#0b1116aa 40%,transparent 53%),linear-gradient(0deg,#0b101744,transparent 18%)}
 .intro{min-height:clamp(473px,45.4vw,870px);padding-block:54px}
 .copy{width:min(44%,670px)}
@@ -41,9 +41,33 @@ h1{font-size:clamp(80px,8.2vw,156px);line-height:1.04;letter-spacing:-.072em;mar
 .traction-link svg{flex:none}
 .traction-link:hover{color:#ffc584;text-decoration:underline;text-underline-offset:4px}
 h2{font-weight:650;letter-spacing:-.038em;font-size:clamp(23px,1.85vw,34px)}
-.strip{display:grid;gap:clamp(13px,1.3vw,26px);grid-template-columns:repeat(4,minmax(0,1fr))}
-.shot{text-align:left;min-width:0;display:block}
-.shot img{width:100%;height:auto;display:block;border:1px solid #394047;border-radius:7px;transition:border-color .16s}
+.carousel{
+  --count:4;--gap:clamp(13px,1.3vw,26px);
+  --card:calc((100% + var(--gap)) / var(--count) - var(--gap));
+  --offset:min(52px,calc(var(--edge) - 28px));
+  position:relative
+}
+.strip{
+  display:grid;grid-auto-flow:column;grid-auto-columns:var(--card);gap:var(--gap);
+  overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain
+}
+.carousel:has(button:not([hidden])) .strip{scrollbar-width:none}
+@media(prefers-reduced-motion:no-preference){.strip{scroll-behavior:smooth}}
+.carousel button:not([hidden]){
+  position:absolute;z-index:1;top:0;transform:translateY(-50%);
+  /* Centre on each 80:47 screenshot, independently of caption length. */
+  margin-top:calc(var(--card) * 47 / 160);
+  width:44px;height:44px;display:grid;place-items:center;padding:0;
+  color:white;background:transparent;border:0;border-radius:50%
+}
+.slide-prev{left:calc(-22px - var(--offset))}
+.slide-next{right:calc(-22px - var(--offset))}
+.carousel button:not([hidden]):hover{background:#ffffff1a}
+.slide-status{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.shot{text-align:left;min-width:0;display:block;scroll-snap-align:start}
+.shot:focus-visible{outline:none;color:var(--gold)}
+.shot:focus-visible img{outline:3px solid var(--gold);outline-offset:-3px}
+.shot img{width:100%;height:auto;aspect-ratio:80/47;object-fit:cover;display:block;border:1px solid #394047;border-radius:7px;transition:border-color .16s}
 .shot span{gap:8px;justify-content:space-between;margin-top:13px;font-size:clamp(16px,1.22vw,24px);letter-spacing:-.025em;font-weight:600}
 .shot svg{flex:none;width:16px;height:16px;color:#99a7b2}
 .shot small{display:block;line-height:1.45;font-size:clamp(13px,.98vw,18px);margin-top:6px;color:var(--soft)}
@@ -82,7 +106,8 @@ body:has(dialog[open]){overflow:hidden}
  :root{--edge:4vw}
  header{min-height:68px;gap:18px}.brand{gap:8px}.brand img{width:32px;height:32px}nav{gap:15px;font-size:14px}.language{padding-left:16px}
  .intro{min-height:46vw;padding-block:38px}.copy{width:47%}.copy p{font-size:18px}h1{font-size:8.4vw}
- .launch{margin:25px 0 13px}.strip{grid-template-columns:repeat(2,minmax(0,1fr));gap:25px 20px}
+ .launch{margin:25px 0 13px}
+ .carousel{--count:2;--gap:20px;--offset:28px;margin-inline:calc(58px - var(--edge))}
 }
 @media(max-width:900px){
  header{display:grid;grid-template-columns:1fr auto;gap:0;padding-top:10px}
@@ -99,13 +124,18 @@ body:has(dialog[open]){overflow:hidden}
  .intro{padding:0 0 31px;min-height:0}.copy{width:100%;margin-top:-3vw}.copy p{max-width:26em;font-size:17px}
  h1{font-size:clamp(55px,14.5vw,88px);margin-block:9px 12px}.kicker{font-size:12px}
  .launch{margin:20px 0 12px;padding:15px 20px;gap:20px}
- .gallery{padding-block:25px}.strip{gap:22px 13px}.titlebar{margin-bottom:15px}
+ .gallery{padding-block:25px}.titlebar{margin-bottom:15px}
+ .carousel{--gap:13px;--offset:-29px;margin-inline:0}
+ .carousel button:not([hidden]){background:#101316bb}
+ .carousel button:not([hidden]):hover{background:#101316e6}
+ .carousel button svg{width:28px;height:28px}
  .shot span{margin-top:8px}.shot small{margin-top:3px}
 }
 @media(max-width:520px){
  .brand{font-size:15px;gap:6px}.brand img{width:28px;height:28px}.language{gap:12px;font-size:13px}
  .models{gap:8px;justify-content:space-between}.model{font-size:13px;gap:6px}
- .launch{width:100%}.controls{display:flex;justify-content:center;border:1px solid #565b61;border-radius:8px;margin-top:10px}.strip{grid-template-columns:1fr;gap:26px}
+ .launch{width:100%}.controls{display:flex;justify-content:center;border:1px solid #565b61;border-radius:8px;margin-top:10px}
+ .carousel{--count:1}
  footer{font-size:13px}dialog .tools{padding:7px 8px;gap:4px}
 }
 @media(max-width:380px){

@@ -64,27 +64,56 @@
           </a>
         </div>
       </div>
-      <div class="strip">
-      <a class="shot" href="/screenshots/tech-stress.jpg" aria-haspopup="dialog">
-        <img src="/screenshots/tech-stress.jpg" width="1600" height="940" loading="lazy" alt="Carte des contraintes de flexion des traverses du 4250 avec une échelle en MPa.">
-        <span>Contraintes du tablier<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6m-6 0 6-6M4 14v6h6m-6 0 6-6"/></svg></span>
-        <small>Repérez les zones les plus sollicitées du tablier sous une charge de 1 550 kg.</small>
-      </a>
-      <a class="shot" href="/screenshots/tech-wheels.jpg" aria-haspopup="dialog">
-        <img src="/screenshots/tech-wheels.jpg" width="1600" height="940" loading="lazy" alt="Le 4250 pousse une palette. Le chariot avance à 10,8 km/h et la roue motrice tourne à 8,9 km/h.">
-        <span>Glissement des roues<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6m-6 0 6-6M4 14v6h6m-6 0 6-6"/></svg></span>
-        <small>Comparez la vitesse du chariot à celle des roues pendant le glissement d’une palette.</small>
-      </a>
-      <a class="shot" href="/screenshots/tech-wire.jpg" aria-haspopup="dialog">
-        <img src="/screenshots/tech-wire.jpg" width="2400" height="1410" loading="lazy" alt="Deux triangles verts et trois barres jaunes sur la console du préparateur de commandes dans l’allée A.">
-        <span>Filoguidage<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6m-6 0 6-6M4 14v6h6m-6 0 6-6"/></svg></span>
-        <small>Les cinq voyants du 5500 restent allumés lorsque le chariot suit le fil au sol.</small>
-      </a>
-      <a class="shot" href="/screenshots/tech-battery.jpg" aria-haspopup="dialog">
-        <img src="/screenshots/tech-battery.jpg" width="1600" height="940" loading="lazy" alt="Chariot à mât rétractable en charge, courbe de tension et lecture de 33,26 V.">
-        <span>Tension de la batterie<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6m-6 0 6-6M4 14v6h6m-6 0 6-6"/></svg></span>
-        <small>Suivez la chute de tension quand le 7500 soulève une palette de 1 360 kg.</small>
-      </a>
+      <div class="carousel" role="group" aria-roledescription="carrousel" aria-labelledby="instruments">
+        <button class="slide-prev" type="button" aria-controls="screenshots" aria-label="Capture précédente" hidden>
+          <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 4 8 12l8 8"/></svg>
+        </button>
+        <div class="strip" id="screenshots">
+          <a class="shot" href="/screenshots/tech-stress.jpg" aria-haspopup="dialog">
+            <img src="/screenshots/tech-stress.jpg" width="1600" height="940" loading="lazy" alt="Contraintes dans les lames, les talons et les montants des fourches sous une charge de 1 550 kg.">
+            <span>Contraintes du tablier<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6m-6 0 6-6M4 14v6h6m-6 0 6-6"/></svg></span>
+            <small>Suivez la flexion des fourches et repérez les contraintes maximales sous une charge de 1 550 kg.</small>
+          </a>
+          <a class="shot" href="/screenshots/tech-wheels.jpg" aria-haspopup="dialog">
+            <img src="/screenshots/tech-wheels.jpg" width="2400" height="1410" loading="lazy" alt="Le 4250 transporte une palette de 850 kg dans un virage serré. Le graphique indique la vitesse de chaque roue.">
+            <span>Glissement des roues<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6m-6 0 6-6M4 14v6h6m-6 0 6-6"/></svg></span>
+            <small>Comparez la vitesse au sol à celle des roues dans un virage serré avec une palette de 850 kg.</small>
+          </a>
+          <a class="shot" href="/screenshots/tech-wire.jpg" aria-haspopup="dialog">
+            <img src="/screenshots/tech-wire.jpg" width="2400" height="1410" loading="lazy" alt="Voyants de filoguidage sur la console du préparateur de commandes 5500.">
+            <span>Filoguidage<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6m-6 0 6-6M4 14v6h6m-6 0 6-6"/></svg></span>
+            <small>Les cinq voyants du 5500 restent allumés lorsque le chariot suit le fil au sol.</small>
+          </a>
+          <a class="shot" href="/screenshots/tech-battery.jpg" aria-haspopup="dialog">
+            <img src="/screenshots/tech-battery.jpg" width="1600" height="940" loading="lazy" alt="Courbe de tension de la batterie du 7500 en charge.">
+            <span>Tension de la batterie<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6m-6 0 6-6M4 14v6h6m-6 0 6-6"/></svg></span>
+            <small>Suivez la chute de tension quand le 7500 soulève une palette.</small>
+          </a>
+          <a class="shot" href="/screenshots/tech-lights.jpg" aria-haspopup="dialog">
+            <img src="/screenshots/tech-lights.jpg" width="1600" height="940" loading="lazy" alt="Les deux phares du 4250 éclairent l’intérieur d’une remorque sombre.">
+            <span>Éclairage des remorques<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6m-6 0 6-6M4 14v6h6m-6 0 6-6"/></svg></span>
+            <small>En mode HD, allumez les phares du 4250 pour éclairer la remorque.</small>
+          </a>
+          <a class="shot" href="/screenshots/tech-fleet.jpg" aria-haspopup="dialog">
+            <img src="/screenshots/tech-fleet.jpg" width="1600" height="940" loading="lazy" alt="Chariots stationnés aux postes de recharge, vus à hauteur de piéton.">
+            <span>Postes de recharge<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6m-6 0 6-6M4 14v6h6m-6 0 6-6"/></svg></span>
+            <small>Descendez du chariot et vérifiez le niveau de charge des batteries.</small>
+          </a>
+          <a class="shot" href="/screenshots/tech-forks.jpg" aria-haspopup="dialog">
+            <img src="/screenshots/tech-forks.jpg" width="1600" height="940" loading="lazy" alt="Traces de frottement et acier poli à la pointe des fourches du 4250.">
+            <span>Usure des fourches<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6m-6 0 6-6M4 14v6h6m-6 0 6-6"/></svg></span>
+            <small>Choisissez parmi trois degrés d’usure et examinez les traces laissées par les palettes.</small>
+          </a>
+          <a class="shot" href="/screenshots/tech-docks.jpg" aria-haspopup="dialog">
+            <img src="/screenshots/tech-docks.jpg" width="1600" height="940" loading="lazy" alt="Panneau de commande de la lampe et vue sur la remorque au quai 02.">
+            <span>Commandes du quai<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6m-6 0 6-6M4 14v6h6m-6 0 6-6"/></svg></span>
+            <small>Orientez la lampe de quai pour éclairer la remorque avant d’y entrer.</small>
+          </a>
+        </div>
+        <button class="slide-next" type="button" aria-controls="screenshots" aria-label="Capture suivante" hidden>
+          <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4l8 8-8 8"/></svg>
+        </button>
+        <span class="slide-status" role="status"></span>
       </div>
     </section>
     <section class="wrap guides" aria-labelledby="guide-title">
@@ -97,8 +126,8 @@
     </section>
   </main>
   <footer class="wrap">
-    <span>ReachLab 3.1.1</span>
-    <a href="https://github.com/LysergikProductions/ReachLab/tree/a8c82da4fee1fa06cfbb650fde633601a6b90bbc">Code source sur GitHub<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M6 6h12v12"/></svg></a>
+    <span>ReachLab 3.1.2</span>
+    <a href="https://github.com/LysergikProductions/ReachLab/tree/d39394c8ae08a724908163182f8de33ab6f6b3c8">Code source sur GitHub<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M6 6h12v12"/></svg></a>
   </footer>
   <dialog aria-labelledby="shot-title">
     <div class="tools">

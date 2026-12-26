@@ -64,27 +64,56 @@
           </a>
         </div>
       </div>
-      <div class="strip">
-      <a class="shot" href="/screenshots/tech-stress.jpg" aria-haspopup="dialog">
-        <img src="/screenshots/tech-stress.jpg" width="1600" height="940" loading="lazy" alt="Colour map of bending stress on the 4250 fork bars with the stress scale in MPa.">
-        <span>Carriage stress<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6m-6 0 6-6M4 14v6h6m-6 0 6-6"/></svg></span>
-        <small>See where a 1,550 kg load puts the most stress on the fork bars.</small>
-      </a>
-      <a class="shot" href="/screenshots/tech-wheels.jpg" aria-haspopup="dialog">
-        <img src="/screenshots/tech-wheels.jpg" width="1600" height="940" loading="lazy" alt="The 4250 pushes a pallet. Ground speed reads 10.8 km/h and drive speed reads 8.9 km/h.">
-        <span>Wheel slip<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6m-6 0 6-6M4 14v6h6m-6 0 6-6"/></svg></span>
-        <small>Compare ground speed with tire speed as a pallet slides across the floor.</small>
-      </a>
-      <a class="shot" href="/screenshots/tech-wire.jpg" aria-haspopup="dialog">
-        <img src="/screenshots/tech-wire.jpg" width="2400" height="1410" loading="lazy" alt="Two green triangles and three yellow bars on the order picker console in aisle A.">
-        <span>Wire guidance<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6m-6 0 6-6M4 14v6h6m-6 0 6-6"/></svg></span>
-        <small>The five lights on the 5500 stay lit once the truck is tracking the wire.</small>
-      </a>
-      <a class="shot" href="/screenshots/tech-battery.jpg" aria-haspopup="dialog">
-        <img src="/screenshots/tech-battery.jpg" width="1600" height="940" loading="lazy" alt="A loaded reach truck with a voltage plot and a battery reading of 33.26 V.">
-        <span>Battery voltage<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6m-6 0 6-6M4 14v6h6m-6 0 6-6"/></svg></span>
-        <small>Track the voltage drop as the 7500 lifts a 1,360 kg pallet.</small>
-      </a>
+      <div class="carousel" role="group" aria-roledescription="carousel" aria-labelledby="instruments">
+        <button class="slide-prev" type="button" aria-controls="screenshots" aria-label="Previous screenshot" hidden>
+          <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 4 8 12l8 8"/></svg>
+        </button>
+        <div class="strip" id="screenshots">
+          <a class="shot" href="/screenshots/tech-stress.jpg" aria-haspopup="dialog">
+            <img src="/screenshots/tech-stress.jpg" width="1600" height="940" loading="lazy" alt="A stress map on the blades, heels and shanks of the 4250 under a 1,550 kg load.">
+            <span>Carriage stress<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6m-6 0 6-6M4 14v6h6m-6 0 6-6"/></svg></span>
+            <small>See how the forks bend and where stress peaks under a 1,550 kg load.</small>
+          </a>
+          <a class="shot" href="/screenshots/tech-wheels.jpg" aria-haspopup="dialog">
+            <img src="/screenshots/tech-wheels.jpg" width="2400" height="1410" loading="lazy" alt="The 4250 carries an 850 kg pallet through a sharp turn. The graph shows the speed of each wheel.">
+            <span>Wheel slip<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6m-6 0 6-6M4 14v6h6m-6 0 6-6"/></svg></span>
+            <small>Compare ground speed with wheel speed in a sharp turn with an 850 kg pallet.</small>
+          </a>
+          <a class="shot" href="/screenshots/tech-wire.jpg" aria-haspopup="dialog">
+            <img src="/screenshots/tech-wire.jpg" width="2400" height="1410" loading="lazy" alt="Wire guidance lights on the 5500 order picker console.">
+            <span>Wire guidance<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6m-6 0 6-6M4 14v6h6m-6 0 6-6"/></svg></span>
+            <small>The five lights on the 5500 stay lit once the truck is tracking the wire.</small>
+          </a>
+          <a class="shot" href="/screenshots/tech-battery.jpg" aria-haspopup="dialog">
+            <img src="/screenshots/tech-battery.jpg" width="1600" height="940" loading="lazy" alt="Battery voltage graph on a loaded 7500 reach truck.">
+            <span>Battery voltage<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6m-6 0 6-6M4 14v6h6m-6 0 6-6"/></svg></span>
+            <small>Track the voltage drop as the 7500 lifts a pallet.</small>
+          </a>
+          <a class="shot" href="/screenshots/tech-lights.jpg" aria-haspopup="dialog">
+            <img src="/screenshots/tech-lights.jpg" width="1600" height="940" loading="lazy" alt="Twin work lights on the 4250 illuminate a dark trailer.">
+            <span>Trailer lighting<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6m-6 0 6-6M4 14v6h6m-6 0 6-6"/></svg></span>
+            <small>Switch on the 4250’s work lights in HD mode to see inside a dark trailer.</small>
+          </a>
+          <a class="shot" href="/screenshots/tech-fleet.jpg" aria-haspopup="dialog">
+            <img src="/screenshots/tech-fleet.jpg" width="1600" height="940" loading="lazy" alt="Trucks parked at the charging bays, seen from floor level.">
+            <span>Charging bays<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6m-6 0 6-6M4 14v6h6m-6 0 6-6"/></svg></span>
+            <small>Step out of the cab and walk down the line to check which trucks are charged.</small>
+          </a>
+          <a class="shot" href="/screenshots/tech-forks.jpg" aria-haspopup="dialog">
+            <img src="/screenshots/tech-forks.jpg" width="1600" height="940" loading="lazy" alt="Worn paint and polished steel at the tips of the 4250’s forks.">
+            <span>Fork wear<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6m-6 0 6-6M4 14v6h6m-6 0 6-6"/></svg></span>
+            <small>Choose from three stages of wear and inspect the marks left by pallets.</small>
+          </a>
+          <a class="shot" href="/screenshots/tech-docks.jpg" aria-haspopup="dialog">
+            <img src="/screenshots/tech-docks.jpg" width="1600" height="940" loading="lazy" alt="The dock lamp controls and a view into the trailer at Dock 02.">
+            <span>Dock controls<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6m-6 0 6-6M4 14v6h6m-6 0 6-6"/></svg></span>
+            <small>Aim the dock lamp to light the trailer before driving in.</small>
+          </a>
+        </div>
+        <button class="slide-next" type="button" aria-controls="screenshots" aria-label="Next screenshot" hidden>
+          <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4l8 8-8 8"/></svg>
+        </button>
+        <span class="slide-status" role="status"></span>
       </div>
     </section>
     <section class="wrap guides" aria-labelledby="guide-title">
@@ -97,8 +126,8 @@
     </section>
   </main>
   <footer class="wrap">
-    <span>ReachLab 3.1.1</span>
-    <a href="https://github.com/LysergikProductions/ReachLab/tree/a8c82da4fee1fa06cfbb650fde633601a6b90bbc">Source on GitHub<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M6 6h12v12"/></svg></a>
+    <span>ReachLab 3.1.2</span>
+    <a href="https://github.com/LysergikProductions/ReachLab/tree/d39394c8ae08a724908163182f8de33ab6f6b3c8">Source on GitHub<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M6 6h12v12"/></svg></a>
   </footer>
   <dialog aria-labelledby="shot-title">
     <div class="tools">
