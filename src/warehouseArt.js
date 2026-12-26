@@ -53,7 +53,7 @@ export function aisleStops() {
   return stops
 }
 
-export function floorTexture(low) {
+export function floorTexture(low, preparingHD = false) {
   const size = low ? 2048 : 4096
   return texture(size, size, (g,w,h) => {
     const rand = rng(765)
@@ -198,7 +198,7 @@ export function floorTexture(low) {
         g.stroke()
       }
     }
-  })
+  }, preparingHD)
 }
 
 // One sectional shutter serves both the closed and raised positions.

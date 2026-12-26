@@ -29,6 +29,10 @@
       <img alt="" id="startPhoto">
     </div>
     <div class="startFields">
+      <div class="hdRow"><b>Graphics</b><div class="gfxGroup" role="group" aria-label="Graphics quality"><label><input type="radio" name="startGraphics" id="startlow" value="low" autocomplete="off"><span>Low</span></label><label><input type="radio" name="startGraphics" id="startstandard" value="standard" autocomplete="off"><span>Standard</span></label><label><input type="radio" name="startGraphics" id="starthd" value="hd" autocomplete="off"><span>HD</span></label></div></div>
+      <label id="startPixelsRow" hidden>HD resolution<select id="startPixels"><option value="native">Native · 100%</option><option value="auto">Auto · target 60 FPS</option><option value="75">Fixed · 75%</option></select></label>
+      <label id="startBayRow" hidden>Start at<select id="startBay"><option value="0">Open floor</option><option value="2">02 · Salt</option><option value="5">05 · Mixed freight</option><option value="7">07 · Empty trailer</option><option value="9">09 · Empty container</option><option value="11">11 · CHEP stacks</option></select></label>
+      <small id="startLightHint" hidden>F7 switches the work lights. Adjust dock lamps in the trailer panel.</small>
       <label for="startLook">Automatically turn head<input id="startLook" type="checkbox" role="switch" autocomplete="off" checked></label>
       <label for="startSnow">Snow on dock plates<input id="startSnow" type="checkbox" role="switch" autocomplete="off"></label>
       <div class="startLoad">
@@ -42,6 +46,6 @@
       </div>
     </div>
     <button id="startRun">Start run <svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><path d="m14 5 7 7-7 7M21 12H3"/></svg></button>
-    <div class="startHint">Use the Setup button to access more settings!</div>
+    <div class="startHint">Setup opens the full truck and warehouse settings.</div>
   </div>
 </dialog>

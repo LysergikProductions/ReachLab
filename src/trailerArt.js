@@ -5,6 +5,8 @@ import { group, box, cyl, decal, texture, batch, rng, pi } from './art.js'
 import { van, vans } from './shipment.js'
 import { warehouse } from './spec.js'
 import { joint, bedAt } from './dockSurface.js'
+import { vanRoof, deckFinish, containerShell, containerBed } from './trailerDesign.js'
+export { cabinLamps } from './trailerDesign.js'
 
 const {mouth, centre, length:depth, inside, opening:rearClear, ceiling:headroom} = van
 const length = 16.1544
@@ -133,7 +135,7 @@ function ceiling(o) {
   batch(o,false)
 }
 
-function sideWall(g, side, mat) {
+function sideWall(g, side, mat, hd) {
   const z=centre+side*inside/2
   const skin=centre+side*1.295
   // The metal skin used to have an extra inward face just 0.95 mm
@@ -151,7 +153,7 @@ function sideWall(g, side, mat) {
     box(g,0xc5d1d8,x,1.36,skin+side*0.007,0.018,2.6,0.01)
     box(g,0xe6ebf0,x,0.21,z-side*0.008,0.026,0.026,0.003)
     for(const y of [0.05,2.65]) box(g,zinc,x,y,skin+side*0.008,0.025,0.025,0.01)
-    if (j%4===1) box(g,0xffc34b,x,2.742,skin+side*0.025,0.091,0.04,0.01,'lit')
+    if (j%4===1) box(g,0xffc34b,x,2.742,skin+side*0.025,0.091,0.04,0.01,hd?'':'lit')
   }
   // The rear swing doors are folded back along the outside.
   box(g,0xbac5cc,mouth-0.695,1.394,skin+side*0.06,1.27,2.79,0.047)
@@ -160,73 +162,83 @@ function sideWall(g, side, mat) {
   batch(g,false)
 }
 
-function landing(g, yard) {
-  const floor = paint(texture(2048,336,woodFloor))
+function landing(g, yard, door) {
+  const floor = door ? deckFinish(door) : paint(texture(2048,336,woodFloor))
   // Leave a seat below the lip. With a high trailer and continuous mode,
   // the top of the steel may be slightly below the plane of the boards.
   const seat = mouth - joint.toe
   decal(g,floor,mid-seat/2,0,centre,depth-seat,inside,0,-pi/2)
-  box(g,0x3b4b5b,mouth-length/2,-0.154,centre,length,0.216,2.6)
+  if (door===9) containerBed(g)
+  else box(g,0x3b4b5b,mouth-length/2,-0.154,centre,length,0.216,2.6)
   // The axles and feet stay on the apron while the sprung box heaves.
   for(const sign of [-1,1]) {
     const z=centre+sign*1.29
     box(g,zinc,mouth-seat/2,-0.028,centre+sign*(inside+2.44)/4,seat,0.056,(inside-2.44)/2)
     for(const x of [-20.1,-21.35,-22.6]) {
-      for (const offset of [0.188,0.49])
-        cyl(yard,rubber,x,-0.86,z-offset*sign,0.476,0.29,'z')
-      cyl(yard,zinc,x,-0.86,z-0.035*sign,0.28,0.060,'z')
-      cyl(yard,dark,x,-0.86,z-0.013*sign,0.21,0.047,'z')
-      cyl(yard,zinc,x,-0.86,z+0.016*sign,0.09,0.03,'z')
-      for (let i=0;i<8;i++)
-        cyl(yard,0xbfccd1,x+Math.cos(i*pi/4)*0.15,-0.86+Math.sin(i*pi/4)*0.15,z+sign*0.014,0.018,0.022,'z')
-      cyl(yard,dark,x,-0.62,z-0.81*sign,0.127,0.38)
+      if (yard) {
+        for (const offset of [0.188,0.49])
+          cyl(yard,rubber,x,-0.86,z-offset*sign,0.476,0.29,'z')
+        cyl(yard,zinc,x,-0.86,z-0.035*sign,0.28,0.060,'z')
+        cyl(yard,dark,x,-0.86,z-0.013*sign,0.21,0.047,'z')
+        cyl(yard,zinc,x,-0.86,z+0.016*sign,0.09,0.03,'z')
+        for (let i=0;i<8;i++)
+          cyl(yard,0xbfccd1,x+Math.cos(i*pi/4)*0.15,-0.86+Math.sin(i*pi/4)*0.15,z+sign*0.014,0.018,0.022,'z')
+        cyl(yard,dark,x,-0.62,z-0.81*sign,0.127,0.38)
+      }
       cyl(g,rubber,x,-0.435,z-0.81*sign,0.161,0.38)
     }
     box(g,dark,-29.94,-0.55,z-0.34*sign,0.21,0.65,0.205)
-    box(yard,0x657682,-29.94,-0.97,z-0.34*sign,0.168,0.65,0.164)
-    box(yard,rubber,-29.94,-1.316,z-0.34*sign,0.39,0.057,0.36)
+    if (yard) box(yard,0x657682,-29.94,-0.97,z-0.34*sign,0.168,0.65,0.164)
+    if (yard) box(yard,rubber,-29.94,-1.316,z-0.34*sign,0.39,0.057,0.36)
+    if (door===9) continue
     box(g,zinc,mid,-0.074,z,depth,0.148,0.035)
     box(g,0xb3bec6,mid,0.023,z,depth,0.046,0.025)
     for (let j=0;j<32;j++)
       box(g,j%2?0xf1eff1:0xb92e27,mouth-0.25-j*0.5,-0.057,z+sign*0.019,0.46,0.05,0.004)
   }
-  for (const x of [-20.1,-21.35,-22.6]) cyl(yard,dark,x,-0.86,centre,0.15,2.238,'z')
+  if (yard) for (const x of [-20.1,-21.35,-22.6]) cyl(yard,dark,x,-0.86,centre,0.15,2.238,'z')
   box(g,0x6a7882,mouth-0.018,-0.079,centre,0.038,0.091,inside)
-  batch(yard,false)
+  if (yard) batch(yard,false)
   batch(g,false)
 }
 
 // The frame, lift gear, interlocks and number belong to the building.
 // Only the van's rear header and sill travel with the sprung body.
-function rearHeader(sill) {
+function rearHeader(sill,hd) {
   box(sill,0x26333e,mouth-0.20,headroom+0.435,centre,0.07,0.87,3.36)
   box(sill,yellow,mouth-0.147,3.12,centre,0.039,0.072,2.484)
   box(sill,0x8f9ca7,mouth-0.08,headroom+0.018,centre,0.18,0.036,2.624)
-  box(sill,0xfdf8e9,mouth-0.13,2.877,centre,0.08,0.032,1.72,'lit')
+  if (!hd) box(sill,0xfdf8e9,mouth-0.13,2.877,centre,0.08,0.032,1.72,'lit')
   for (let side of [-1,1]) box(sill,zinc,-18.06,headroom/2,centre+side*(inside+rearClear)/4,0.12,headroom,(inside-rearClear)/2)
   batch(sill,false)
 }
 
-// Build and batch one shell. All vans share the same geometries, timber
-// floor, liners and lighting materials. Each keeps its own transform.
-function shell() {
-  const template=new T.Group(), yard=group(template)
+// The stock shell is shared. Assemble individual HD bodies only on demand,
+// retaining the original axle and landing gear groups in all modes.
+function shell(door=0) {
+  const template=new T.Group(), yard=door ? null : group(template)
   const sill=group(template), deck=group(template), roof=group(template), end=group(template)
   const left=group(template), right=group(template)
-  landing(deck,yard)
-  rearHeader(sill)
-  ceiling(roof)
+  const model={yard,sill,deck,roof,end,left,right}
+  landing(deck,yard,door)
+  rearHeader(sill,!!door)
+  if (door===9) {
+    containerShell(model)
+    return model
+  }
+  if (door) vanRoof(roof,door)
+  else ceiling(roof)
   const map=texture(96,512,liner)
   map.wrapS=T.RepeatWrapping
   map.repeat.x=32
   const linerMaterial=paint(map)
-  sideWall(left,-1,linerMaterial)
-  sideWall(right,1,linerMaterial)
+  sideWall(left,-1,linerMaterial,!!door)
+  sideWall(right,1,linerMaterial,!!door)
   box(end,0xb5c4cd,nose-0.076,roofHeight/2,centre,0.152,roofHeight,2.60)
   box(end,0x647787,nose+0.002,0.201,centre,0.011,0.402,inside)
   for(let i=-2;i<=2;i++) box(end,zinc,nose,1.588,centre+0.491*i,0.009,2.37,0.044)
   batch(end,false)
-  return {yard,sill,deck,roof,end,left,right}
+  return model
 }
 
 class TrailerArt {
@@ -236,18 +248,30 @@ class TrailerArt {
     const root=this.root=group(scene,0,0,spec.centre-centre)
     this.centre=spec.centre
     this.portal=portal
-    const {yard,sill,deck,roof,end,left,right}=model
-    this.yard=yard
+    this.door=spec.door
+    this.standard=model
+    this.yard=model.yard
     this.body=group(root)
-    root.add(yard)
-    this.body.add(sill,deck,roof,end,left,right)
-    this.sill=sill
-    this.roof=roof
-    this.nose=end
-    this.side=[left,right]
-    this.skin=this.side.map(g=>g.getObjectByName('Outer skin'))
-    this.liner=this.side.map(g=>g.getObjectByName('Inner liner'))
+    root.add(this.yard)
+    this.setHD(false)
     root.name='Trailer at dock '+number(spec.door)
+  }
+  setHD(enabled) {
+    if (this.hd===enabled) return
+    const {sill,deck,roof,end,left,right}=enabled ? (this.detailed??=shell(this.door)) : this.standard
+    const side=[left,right]
+    const skin=side.map(g=>g.getObjectByName('Outer skin'))
+    const liner=side.map(g=>g.getObjectByName('Inner liner'))
+    if (this.sill) {
+      // A setting change may occur while paused in a cutaway. Preserve the
+      // active wall visibility even before the camera is next evaluated.
+      const parts=[sill,deck,roof,end,...side,...skin,...liner]
+      const previous=[this.sill,this.deck,this.roof,this.nose,...this.side,...this.skin,...this.liner]
+      parts.forEach((part,i)=>part.visible=previous[i].visible)
+      this.body.remove(this.sill,this.deck,this.roof,this.nose,...this.side)
+    }
+    this.body.add(sill,deck,roof,end,...side)
+    Object.assign(this,{sill,deck,roof,nose:end,side,skin,liner,hd:enabled})
   }
   update(s) {
     // Pitch about this van's rear sill to match its moving floor contact.

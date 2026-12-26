@@ -1,7 +1,10 @@
 import {advanceFixed} from './frameClock.js'
 import { TPS, physicsRates } from './spec.js'
-import { cueAt, circuitSeconds, finishCircuit } from './circuit.js'
+import { cueAt, circuitName, circuitSeconds, finishCircuit } from './circuit.js'
+import { dockReplay } from './dockCircuit.js'
 import { localWorker } from './forecastBridge.js'
+const version='3.1.0'
+const palletReplay={name:circuitName, seconds:circuitSeconds, camera:'Orbit', cueAt}
 const $ = id => document.getElementById(id)
 const fixed=(v,n=1)=>Number.isFinite(v)?v.toFixed(n):'—'
 const clip=x=>Math.min(1,Math.max(0,x))
@@ -13,13 +16,21 @@ function rendererInfo(view) {
   return {
     browser:navigator.userAgent, logicalCores:navigator.hardwareConcurrency,
     renderer:dbg?gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER),
-    pixels:[gl.drawingBufferWidth,gl.drawingBufferHeight],graphics:view.low?'low':'normal',
+    pixels:[gl.drawingBufferWidth,gl.drawingBufferHeight],graphics:view.hd?'hd':view.low?'low':'normal',
+    ...(view.hd ? {hdResolution:view.hdPixels,renderScale:view.resolution.scale,
+      lastHDPreparationMs:view.hdPreparationMs,viewWarmup:view.hdSweep} : {}),
     antialias:gl.getContextAttributes()?.antialias, predictions:false, sound:false
   }
 }
 export function wireComparison(api){
   const dialog=$('compare'), choose=Array.from(dialog.querySelectorAll('[data-tps]'))
-  const data={version:'3.0.9',scenario:'Pallet 01',simSeconds:circuitSeconds,physics:null,graphics:null}
+  // Each route owns its results. A Pallet 01 worker never contributes
+  // CPU numbers to a Dock 07 export, even after a route change.
+  const records=new Map([palletReplay,dockReplay].map(route=>[route,{
+    version,scenario:route.name,simSeconds:route.seconds,physics:null,graphics:null
+  }]))
+  let route=palletReplay, data=records.get(route)
+  const readyMessage=$('testStatus').textContent
   let selected,worker=null,live=null,reference=null
   const sync=()=>{
     for(const b of choose) b.setAttribute('aria-pressed', String(+b.dataset.tps===selected))
@@ -58,7 +69,7 @@ export function wireComparison(api){
     $('exportTest').disabled=!(cpu||gfx?.length)
   }
   const busy=v=>{
-    for(const id of ['runVisual','runCompute']) $(id).disabled=v
+    for(const id of ['runVisual','runCompute','palletRoute','dockRoute']) $(id).disabled=v
     $('stopTest').hidden=!v
     sync()
   }
@@ -83,8 +94,26 @@ export function wireComparison(api){
     api.change(selected)
     sync()
   }
+  const selectRoute=next=>{
+    if(worker||live||route===next)return
+    route=next
+    data=records.get(route)
+    const dock=route===dockReplay
+    dialog.classList.toggle('dockReplay',dock)
+    $('palletRoute').setAttribute('aria-pressed',String(!dock))
+    $('dockRoute').setAttribute('aria-pressed',String(dock))
+    $('palletRouteInfo').hidden=dock
+    $('dockRouteInfo').hidden=!dock
+    $('computeGroup').hidden=dock
+    $('testDuration').textContent=route.seconds*physicsRates.length+' s'
+    progress('testProgress',data.physics||data.graphics?1:0)
+    setReference(null)
+    message(data.graphics?graphicsSummary():readyMessage)
+  }
+  $('palletRoute').onclick=()=>selectRoute(palletReplay)
+  $('dockRoute').onclick=()=>selectRoute(dockReplay)
   $('runCompute').onclick=()=>{
-    if(worker)return
+    if(worker||live||route!==palletReplay)return
     api.disablePrediction()
     try{
       worker=localWorker()
@@ -133,23 +162,27 @@ export function wireComparison(api){
     try{
       if(file.size>3e6)throw Error()
       const ref=JSON.parse(await file.text())
-      if(!['2.4.0','2.4.1','2.4.2','2.4.3','2.5.0','2.5.1','2.5.2','2.6.2','2.6.3','2.6.4','2.6.5','2.7.0','2.7.1','2.7.2','2.7.3','2.7.4','2.8.0-alpha.1','2.8.1','2.8.2','2.9.0','2.9.1','2.9.2','2.9.3','2.9.4','2.9.5','2.9.6','2.9.7','2.9.8','2.9.9','3.0.0','3.0.1','3.0.2','3.0.3','3.0.4','3.0.5','3.0.6','3.0.7','3.0.7b','3.0.8','3.0.9'].includes(ref.version)||ref.scenario!=='Pallet 01'||ref.simSeconds!==12||!(ref.physics||ref.graphics))throw Error()
+      if(!['2.4.0','2.4.1','2.4.2','2.4.3','2.5.0','2.5.1','2.5.2','2.6.2','2.6.3','2.6.4','2.6.5','2.7.0','2.7.1','2.7.2','2.7.3','2.7.4','2.8.0-alpha.1','2.8.1','2.8.2','2.9.0','2.9.1','2.9.2','2.9.3','2.9.4','2.9.5','2.9.6','2.9.7','2.9.8','2.9.9','3.0.0','3.0.1','3.0.2','3.0.3','3.0.4','3.0.5','3.0.6','3.0.7','3.0.7b','3.0.8','3.0.9',version].includes(ref.version))throw Error()
+      if(ref.scenario!==route.name||ref.simSeconds!==route.seconds||!(ref.physics||ref.graphics))throw Error()
+      if(route===dockReplay && (ref.version!==version || ref.physics || !ref.graphics))throw Error()
+      if(ref.physics&&ref.physics.summary.length!==physicsRates.length)throw Error()
+      if(ref.graphics&&ref.graphics.runs.length!==physicsRates.length)throw Error()
       for(const hz of physicsRates){
         if(ref.physics&&!ref.physics.summary.some(r=>r.hz===hz&&r.msPerSecond>0&&Number.isFinite(r.msPerSecond)&&Number.isFinite(r.realtime)))throw Error()
         if(ref.graphics&&!ref.graphics.runs.some(r=>r.hz===hz&&[r.fps,r.tps,r.p95].every(Number.isFinite)))throw Error()
       }
       if(ref.graphics){
         const env=ref.graphics.environment
-        if(!['low','normal'].includes(env.graphics)||env.pixels.length!==2||!env.pixels.every(Number.isFinite))throw Error()
+        if(!['low','normal','hd'].includes(env.graphics)||env.pixels.length!==2||!env.pixels.every(Number.isFinite))throw Error()
       }
       setReference(ref,file.name)
       message('Grey rows show the imported run. Compare the same graphics preset and resolution for FPS.')
-    }catch{message('Choose a compatible ReachLab Pallet 01 results JSON file.')}
+    }catch{message('Choose a compatible ReachLab '+route.name+' results JSON file.')}
   }
   $('exportTest').onclick=()=>{
     const a=document.createElement('a')
     a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}))
-    a.download='ReachLab-3.0.9-'+(data.graphics?'3D':'Physics')+'-'+Date.now()+'.json'
+    a.download='ReachLab-'+version+'-'+route.name.replace(' ','')+'-'+(data.graphics?'3D':'Physics')+'-'+Date.now()+'.json'
     a.click()
     setTimeout(()=>URL.revokeObjectURL(a.href),4000)
   }
@@ -157,12 +190,16 @@ export function wireComparison(api){
   // Warm the GPU and exclude scene preparation from each measured pass.
   function next(){
     const hz=physicsRates[live.runs.length]
-    api.prepare(hz)
+    api.prepare(hz,route)
     sync()
     Object.assign(live,{hz,frames:0,tick:0,bank:0,gaps:[],first:0,last:0,warm:3,stepMs:0})
     $('replayLabel').textContent='PASS 0'+(live.runs.length+1)+' / 03  ·  '+hz+' TPS'
     $('replayCue').textContent='Preparing…'
     progress('replayProgress',0)
+  }
+  function graphicsSummary(){
+    const env=data.graphics.environment
+    return route.name+' · '+env.graphics.toUpperCase()+' · '+env.pixels.join(' × ')+' pixels. Amber means live TPS fell below 95% of target.'
   }
   function end(reason) {
     if(!live)return
@@ -171,14 +208,18 @@ export function wireComparison(api){
     $('replayShade').hidden=true
     api.restore()
     open()
-    message(reason||'3D complete · '+data.graphics.environment.graphics+' graphics at '+data.graphics.environment.pixels.join(' × ')+' pixels. Amber indicates a rate below 95% of target.')
+    message(reason||graphicsSummary())
     progress('testProgress',reason?0:1)
   }
   $('runVisual').onclick=()=>{
     if(worker||live)return
     dialog.close()
     api.save()
-    live={environment:rendererInfo(api.view),runs:[]}
+    const environment={...rendererInfo(api.view),camera:route.camera}
+    if(route===dockReplay)Object.assign(environment,{
+      truck:'4250',dockDoor:7,cabFov:90,forkMonitor:'separate',workLights:!!api.view.hd
+    })
+    live={environment,runs:[]}
     $('replayShade').hidden=false
     next()
   }
@@ -198,21 +239,21 @@ export function wireComparison(api){
     abort(){if(live)end('3D test interrupted.')},
     frame(now){
       const a=live
-      if(a.warm-->0){api.render();return}
+      if(a.warm-->0){api.render(true);return}
       if(!a.first){a.first=a.last=now;return}
       const dt=now-a.last
       a.last=now
       if(dt<=0)return
       a.gaps.push(dt)
       a.bank+=dt/1000
-      const n=circuitSeconds*a.hz
+      const n=route.seconds*a.hz
       const start=performance.now()
       a.bank=advanceFixed(a.bank,()=>{
-        api.step(cueAt(a.tick,a.hz)[2])
+        api.step(route.cueAt(a.tick,a.hz)[2])
         return ++a.tick<n
       })
       a.stepMs+=performance.now()-start
-      $('replayCue').textContent=cueAt(a.tick,a.hz)[1]
+      $('replayCue').textContent=route.cueAt(a.tick,a.hz)[1]
       progress('replayProgress',a.tick/n)
       a.frames+=api.render()
       if(a.tick===n){
@@ -220,7 +261,7 @@ export function wireComparison(api){
         const sorted=a.gaps.slice().sort((a,b)=>a-b)
         a.runs.push({hz:a.hz,ticks:n,seconds,stepMs:a.stepMs,frames:a.frames,fps:a.frames/seconds,
           tps:n/seconds,p95:sorted[Math.ceil(sorted.length*.95)-1],intervals:a.gaps,state:finishCircuit(api.state())})
-        if(a.runs.length<3)next()
+        if(a.runs.length<physicsRates.length)next()
         else end()
       }
     }

@@ -1,6 +1,45 @@
-# ReachLab feature guide
+# ReachLab 3.1.0 · Features
 
 [Start driving](readme.md) · [Technical reference](REFERENCE.md) · [Warehouse and instrument screenshots](screenshots/)
+
+## HD lighting
+
+Choose **HD** during launch or in **Setup**. The 4250 adds a starting dock selector. All five bays are present together, with the same freight and handling as the previous release. Standard and Low keep the previous trailer graphics.
+
+| Dock | Freight | Floor | Interior lights in HD |
+| --- | --- | --- | --- |
+| 02 | Salt | Aluminium | Four cool strips |
+| 05 | Mixed | Timber | Three warm domes |
+| 07 | Empty box trailer | Channelled aluminium | Five cool twin strips |
+| 09 | Empty corrugated container on a chassis | Plywood | None |
+| 11 | CHEP stacks | Timber | Two dim amber ovals |
+
+### Working in the dark
+
+- Press **F7**, click the headlamp button or look up and click the rocker on the 4250 overhead guard. The two fork-facing work lights start off. Touch users can switch them in the Camera menu.
+- The powered, occupied 4250 automatically projects a blue spot behind it. In Overhead view (**3**), watch the spot cross a dock plate or meet a pallet.
+- Open the trailer panel and select a door. **Dock lamp** controls its yellow light. **Aim** changes the vertical angle from −15° to +12° relative to the resting position. With the panel closed, `\` operates the nearest lamp. `[` lowers it and `]` raises it. The lamps start on.
+- In the cab and on foot, exposure rises gradually by up to 21% as you move inside a dark trailer. It returns to normal faster when you come back out. The unlit container stays dark.
+
+### Starting HD
+
+During loading, HD draws six small hidden views around the starting position to prepare the side, rear, overhead and downward views. The simulation waits while the GPU finishes each view. Moving into another area can still require new resources. The truck waits until the first frame has finished on the GPU. The first launch may take longer while the browser compiles graphics programs.
+
+**Native** is the HD default. It keeps the full drawing resolution and the original 640-pixel-wide fork camera feed. The lift and load readouts use finer texture detail. Press F3 to see the current scale.
+
+**Auto** adjusts the resolution during sustained activity, aiming for 60 FPS. The range is 62.5% to 100% on a 2560 × 1440 canvas and the starting scale is 75%. Smaller screens use a higher minimum when needed. **Fixed · 75%** holds each dimension at three quarters of native. Both modes use a smaller preview feed. The selected physics rate stays the same.
+
+The small embedded HD fork camera refreshes up to 24 times per second. The separate small view updates up to 30 times per second. Enlarging the monitor removes this limit. The main cab view runs independently.
+
+### How to compare performance
+
+The replay holds the current render scale steady. With HD active, open **F6 → Dock 07 → Test in 3D**. Keep the tab in front. Each physics rate runs a 17-second route with both work lights, a live fork monitor and an automatic head turn as the truck reverses. The replay disables audio and prediction. **Esc** cancels and restores your run. Compare the 3D FPS and live TPS columns together. P95 shows long frame intervals. **Save results · JSON** records the graphics preset, drawing resolution, renderer when available and results on this computer. HD results include the scale setting and the duration of the last HD preparation in milliseconds. This file stays on your device until you share it.
+
+### Rendering limits
+
+The work lights, rear spot and nearest active dock beam use shadow maps. Distant dock lamps and the overhead fixtures inside each trailer contribute local light without a separate shadow map per bulb. The warehouse integrates its ceiling strips into a 3D lighting field when HD is first enabled. Moving equipment samples this field at its current height. Broad pools of diffuse light stay under the fixtures. Ceiling reflections use the fixture grid, viewing angle and surface roughness. The concrete has a softer sheen than the truck paint. The renderer filters out fixture details that would be smaller than a pixel on a curved surface. These reflections approximate the ceiling lights only.
+
+Light strengths and colours are visual estimates. The container shares the existing trailer’s collision envelope, deck motion and floor friction. The different floor finishes change appearance only.
 
 ## Start a run
 
@@ -288,7 +327,11 @@ Press **O** to open Setup. The scene sets the initial position, load and task. R
 | The steering disc turns three revolutions from centre to either lock. It can keep spinning at the stop. | The crank stops at either limit. Continued input adds no rotation. Reversing moves the steering immediately. |
 | E and Q operate the reach mechanism. | E and Q depress the two red switches on the shared handle. The carriage stays in place. |
 
-**Tap or hold.** On the Reach and Order Picker, use A/D or the mobile steering arrows. The first 100 ms give a small correction. The steering rate then rises linearly to its normal limit. A fresh press takes 300 ms to reach that limit at rest, 425 ms at 6 km/h and 550 ms at 12 km/h. Speeding up or slowing down changes the ramp without restarting it. When you straighten up, the wheel slows over the last 6° and pauses at zero for 40–60 ms. Release there in Hold mode to keep it straight. Keep holding to turn the other way, reaching the normal rate in another 100–160 ms. Both intervals grow slightly with travel speed. Releasing or reversing the key resets the ramp. Shift gives finer control. The Dockstocker keeps its own steering curve. The direct wheel, mouse and USB controls follow their own inputs.
+**Tap or hold.** The 7500 and 5500 use the first 100 ms of an A/D or mobile arrow press for small corrections. A fresh turn reaches its normal limit after 300 ms at rest, 425 ms at 6 km/h and 550 ms at 12 km/h. Shift gives finer control.
+
+**7500 full sweep.** At rest, hold A to reach the left stop, release and hold D through straight. Steering eases down from 119.2°/s at 14° left to 35°/s at centre. It passes through without a pause and eases up to 91.7°/s at 18° right. The opposite sweep mirrors these rates. Travel speed and Shift scale the entire profile. Press F to centre exactly. [Inspect the curves](verification/steering-preview.html).
+
+**5500 and 4250.** The Order Picker still slows over the last 6°, pauses at zero for 40–60 ms and picks up again over 100–160 ms. The Dockstocker keeps its own steering curve. Direct wheel, mouse and USB inputs keep their existing responses.
 
 **Compare speeds.** Press **V** and watch the steering curves. The Reach uses ground speed in km/h. Its steering rate falls more gently with speed than the Dockstocker’s in straight travel. The Dockstocker and Order Picker use the last second of drive-wheel rpm.
 

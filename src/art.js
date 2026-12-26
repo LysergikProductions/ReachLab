@@ -69,11 +69,11 @@ export function rod(o, c, a, b, w = 0.04, round = false, style = '') {
     new V(...b),
   )
 }
-export function texture(w, h, draw) {
+export function texture(w, h, draw, cpuCanvas = false) {
   const cn = document.createElement('canvas')
   cn.width = w
   cn.height = h
-  const ctx = cn.getContext('2d')
+  const ctx = cn.getContext('2d',cpuCanvas ? {willReadFrequently:true} : undefined)
   draw(ctx, w, h)
   const t = new T.CanvasTexture(cn)
   t.colorSpace = T.SRGBColorSpace

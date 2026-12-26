@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Reach Lab 3.0.9 • ReachWorks 5500, 7500 &amp; 4250</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Reach Lab 3.1.0 • ReachWorks 5500, 7500 &amp; 4250</title>
 <style>/*CSS*/</style></head>
 <body>
 <section id="boot" role="status" aria-live="polite">
- <div><b>REACH<span>LAB</span> <small>3.0.9</small></b>
+ <div><b>REACH<span>LAB</span> <small>3.1.0</small></b>
  <h1 id="bootStep">Opening the simulator…</h1>
  <p id="bootHelp">If this screen stays here, download the HTML file and open it in desktop Chrome or Edge.</p>
  <noscript>JavaScript is disabled in this window.</noscript>
@@ -31,6 +31,7 @@
      <button type="button" data-door="9" aria-pressed="false"><span>09 Out</span><b>Empty</b></button>
      <button type="button" data-door="11" aria-pressed="false"><span>11 CHEP</span><b>0/360</b></button>
     </div>
+    <div id="lampPanel" hidden><button type="button" id="dockPower" aria-pressed="true">Dock lamp</button><label for="dockAim">Aim</label><input id="dockAim" type="range" step="1" min="-15" max="12" value="0"><output id="dockAngle" for="dockAim"></output></div>
     <p><b id="dispatchName"></b><em id="dispatchTotal"></em></p>
     <p><small id="dispatchLots"></small><small id="dispatchUnit"></small></p>
     <div id="dispatchKinds" hidden><span data-kind="ibc">Water totes</span><span data-kind="drums">Drums</span><span data-kind="crate">Crates</span><span data-kind="cartons">Cartons</span></div>
@@ -61,6 +62,7 @@
  <button id="clockButton" title="Compare physics rates and benchmark all three (F6)" aria-keyshortcuts="F6" aria-controls="compare">240 TPS</button>
  <div id="performanceMeter" hidden role="group" aria-label="Performance" title="New 3D frames and live physics ticks per real second. The last number is the TPS target at this speed. F3 to hide.">
   <span>FPS <b id="fpsValue">—</b></span>
+  <span id="hdScale" hidden></span>
   <span>TPS <b id="tpsValue">—</b><small>/ <em id="tpsTarget">240</em></small></span>
  </div>
  <button id="mouseDrive" aria-label="Toggle mouse travel" aria-pressed="false" title="Mouse Y · Place pointer over the scene and press J to set neutral" data-ico="mouse"><span>Mouse Y</span></button>
@@ -84,6 +86,7 @@
  <button id="inspectModel" aria-label="Inspect the truck" aria-pressed="false" aria-controls="modelDetail" aria-keyshortcuts="6" title="Inspect the live truck · 6 to cycle · Esc to return" hidden><kbd>6</kbd> Inspect</button>
  <button id="mark" data-ico="target" title="Toggle 3D centre of gravity (G)" class="on" aria-label="CoG marker"></button><button id="cargoCog" data-ico="package" title="Load centre of gravity (Shift + G) · Click a load in Orbit to pin it" class="on" aria-pressed="true" aria-label="Load centre of gravity"></button><button id="massView" data-ico="layers" title="Component masses (Shift + I)" aria-label="Component masses" aria-pressed="false"></button>
  <button id="discToggle" class="on" hidden data-ico="disc" aria-label="Show steering control" aria-pressed="true" title="Toggle steering control (N)"></button><button id="monitor" hidden data-ico="monitor" aria-label="Cycle fork monitor" title="Fork monitor (K)"></button><button id="centreEye" hidden data-ico="eye" aria-label="Centre eyes" title="Lean with right drag or Alt + middle drag in mouse mode · Alt + wheel for height · Centre the view (Home)"></button>
+ <button id="workLamp" title="Dockstocker work lights (F7)" hidden aria-label="Dockstocker work lights" aria-pressed="false" aria-keyshortcuts="F7"><svg viewBox="0 0 26 22" width="22" height="18" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.8"><path d="M14 4Q24 4 24 11Q24 18 14 18Q9 11 14 4ZM9 5L2 8M8 10L1 13M9 15L2 18"/></svg></button>
  <button id="fovButton" title="Cab field of view, automatic sightlines, head turns and fork camera" aria-expanded="false" aria-controls="fovPanel" hidden>FOV</button>
  <div class="panel" id="fovPanel" hidden>
   <div class="head"><label for="fovQuick">Cab field of view</label><div class="space"></div><output for="fovQuick" id="fovQuickValue"></output><button class="resetFov" title="Reset cab field of view" data-ico="reset" aria-label="Reset cab field of view"></button></div>
@@ -208,7 +211,7 @@
    <div id="wheelData">
     <div class="coastRow" id="liveCoastRow"><strong>Coast distance</strong><div id="liveCoast" class="tabs coastModes" role="group" aria-label="Coast distance for this run"></div></div>
     <div id="coastResult"><span id="coastStatus">Release travel to measure a coast.</span><span id="coastReadout"></span></div>
-    <div id="steeringResponse" title="Fresh turns on the Reach and Order Picker take 300–550 ms to reach full rate, depending on ground speed. The Reach takes 450 ms to build speed when returning to centre. On the Reach and Order Picker, Straight shows the brief pause at zero. Keep holding for a faster pickup at low travel speeds. The percentage compares the turning rate to its value at rest without Shift.">
+    <div id="steeringResponse" title="On the 7500 a held key sweeps straight through centre. Limit shows the angle-dependent steering rate during that sweep. The 5500 briefly catches at zero. The percentage compares the turning rate to its value at rest without Shift.">
      <div class="rateValues">
       <div><strong id="rateHeading">A/D · 300 ms</strong><span id="keyRateRatio">100.0%</span></div>
       <div class="rateLine" id="turnRate"><span>Turn further</span><b id="keyMaxRate">91.7°/s</b></div>
@@ -346,6 +349,9 @@
    <span id="dockNote">Tyres carry moisture onto dry concrete.</span>
    <button type="button" id="dockStart" title="Select the Dock starting position"><span id="dockAction">Use Dock start</span><span aria-hidden="true">→</span></button>
  </div>
+ <div id="graphicsRow" class="hdRow"><b>Graphics</b><div class="gfxGroup" role="group" aria-label="Graphics quality"><label><input type="radio" name="Graphics" id="low" value="low" autocomplete="off"><span>Low</span></label><label><input type="radio" name="Graphics" id="standard" value="standard" autocomplete="off"><span>Standard</span></label><label><input type="radio" name="Graphics" id="hd" value="hd" autocomplete="off"><span>HD</span></label></div></div>
+ <label id="hdPixelsRow" class="hdRow" hidden>HD resolution<select id="hdPixels"><option value="native">Native · 100%</option><option value="auto">Auto · target 60 FPS</option><option value="75">Fixed · 75%</option></select></label>
+ <label id="bayRow" class="hdRow" hidden>Dock start<select id="bayDoor"><option value="2">02 · Salt</option><option value="5">05 · Mixed freight</option><option value="7">07 · Empty trailer</option><option value="9">09 · Empty container</option><option value="11">11 · CHEP stacks</option></select></label>
  <div id="inboundDocks"><span>Every run</span><span><b>02</b> Salt</span><span><b>05</b> Mixed freight</span><span><b>07 · 09</b> Empty trailers</span><span><b>11</b> CHEP · 24 stacks of 15</span><span><b>12</b> Trash compactor</span></div>
  <div class="tabs" id="scenes">
  <button data-loc="order" type="button">Order run</button>
@@ -583,7 +589,7 @@
  <div class="checks">
    <label><input id="limits" type="checkbox"> <span id="travelLimitsLabel">Travel limits by height &amp; reach</span></label>
    <label><input id="assist" type="checkbox"> Auto-centre steering</label>
-   <label><input id="low" type="checkbox"> Low graphics</label>
+
  </div>
  <details id="batterySetup">
   <summary>Battery · <span id="packVoltage">36 V</span> lead-acid <span id="batterySummary"></span></summary>
@@ -785,6 +791,7 @@
  </section>
  <section class="tiltHelp">
  <p><b>7500 Reach</b> starts at 98° vertical FOV. The higher travel view shows the mast display, the front edge of a low, retracted bare pallet and part of the wheel. As the forks rise above eye level, the driver leans back and farther right to look through the guard.</p>
+ <p><b>HD lighting · 3.1.0</b> Select HD on the launch screen or in Setup. On the 4250, switch the work lights with <b>F7</b>, the headlamp button or the rocker under the overhead guard. Choose a door in the trailer panel to switch or aim its yellow dock lamp. The backslash key toggles the nearest lamp and the bracket keys lower or raise it. Door 09 has no interior lights. F6 runs the Dock 07 graphics test at three physics rates.</p>
  <p><b>4250 Dockstocker</b> starts at 90° vertical FOV. Press <b>3</b> for Overhead to see the blue spot about 3.4 m behind the bumper on level ground. It stays on while the truck is powered and occupied, even at rest.</p>
  <p><b>Follow pallet edge or fork tips</b> is on by default in Cab. Tracking starts when the undersides of both forks rise above the driver’s normal eye level. The view eases back as the forks rise, keeping the pallet edge or bare tips in the upper part of the view and leaving room for the cab display. It makes finer sightline adjustments as the lift slows. When the forks descend below eye level, the tracking view eases back to the aisle. The checkbox stays on.</p>
  <p>Drag to look or lean at any time. Your view holds until you move the carriage with a lift or lower command. Follow resumes only above eye level. <b>Home</b> centres the view and resumes tracking if the forks are high enough. Switch Follow off in Cab → FOV or Setup to keep full control at any height.</p>
@@ -794,7 +801,7 @@
  </section>
  <p>Click FOV in the Cab toolbar or change Cab field of view in Setup. Each model remembers its own field of view and automatic turn preference. Changes to the active cab apply immediately, including while paused. Wheel zoom is temporary. Outside mouse mode, double-click the scene to return to your chosen field of view.</p>
  <p>In Cab with mouse travel off, left-drag to look up at a beam. Right-drag to shift your viewpoint through the guard gaps. Movement follows your view, so looking straight up lets you move sideways and fore or aft.</p>
- <p>Tap <b>A</b> or <b>D</b> for a small correction. On the Reach and Order Picker, the first 100 ms stay at 8% speed. Holding the key then builds steering speed evenly. A fresh turn reaches full rate in 300 ms at rest, 425 ms at 6 km/h and 550 ms at 12 km/h. When you straighten up, the wheel slows over the last 6° and briefly holds at 0°. Release there to stay straight. Keep holding to turn the other way. The pause lasts 40–60 ms and the new turn builds to full speed in another 100–160 ms. Both are quicker at low travel speeds. The Dockstocker starts at 12% and ramps up in 550 ms. Releasing or changing direction resets the ramp. This works in forward and reverse. You can also drag the disc in circles. A soft beep marks full lock. The 4250 crank stops there. The 7500 and 5500 discs keep turning. Reverse by any amount to steer back immediately. The fixed arc shows the steering angle independently of the knob. Hold Shift for finer keyboard steering. Steering starts in Hold (amber). Press <b>Y</b> or click the steering gauge to toggle Auto-centre (cyan). In Hold, release A or D to leave the steering at its current angle. Tap F to return to straight travel.</p>
+ <p>Tap <b>A</b> or <b>D</b> for a small correction. On the Reach and Order Picker, the first 100 ms stay at 8% speed. A fresh turn reaches full rate in 300 ms at rest, 425 ms at 6 km/h and 550 ms at 12 km/h. On the 7500, hold a key from one lock to the other. The steering slows over the last 14° before straight and picks up over the next 18°, with no pause. At rest it passes through straight at 35°/s. Press <b>F</b> to stop exactly at straight. The 5500 still slows over the last 6°, pauses at centre for 40–60 ms and builds back up over 100–160 ms. The Dockstocker starts at 12% and ramps up in 550 ms. Releasing or changing direction resets the ramp. This works in forward and reverse. You can also drag the disc in circles. A soft beep marks full lock. The 4250 crank stops there. The 7500 and 5500 discs keep turning. Reverse by any amount to steer back immediately. The fixed arc shows the steering angle independently of the knob. Hold Shift for finer keyboard steering. Steering starts in Hold (amber). Press <b>Y</b> or click the steering gauge to toggle Auto-centre (cyan). In Hold, release A or D to leave the steering at its current angle.</p>
  <p>While paused, drag to inspect the truck or hold a control while stepping. A new run replaces the current telemetry. Save it first if you want to compare runs.</p></div>
  <div class="page" id="handling" hidden>
  <h3>Pushback racking over the docks</h3>
@@ -825,6 +832,7 @@
  <div class="page" id="readings" hidden>
  <h3>Performance</h3>
  <div class="checks"><label><input type="checkbox" id="showPerformance" aria-controls="performanceMeter" aria-keyshortcuts="F3"> Show FPS and physics TPS (F3)</label></div>
+ <p>HD starts at <b>Native</b> for full detail. For more FPS, try <b>Auto</b> in Setup. It adjusts the scene resolution to target 60 FPS. <b>Fixed · 75%</b> keeps the scale constant. F3 shows the current scale. The physics rate stays as selected.</p>
  <p>FPS counts new 3D frames per real second. It can fall to zero when the scene stays still. TPS counts completed live physics ticks per real second, excluding predictions. Click the TPS button or press F6 to change the fixed physics rate or benchmark all three. T selects slow motion. At half speed the live TPS target halves and each physics step keeps its duration.</p>
  <p>The display averages about one second. Amber means TPS is more than 5% below target. A lower FPS with TPS still on target means the physics is keeping pace.</p>
  <h3>Carriage forces and movement</h3>
@@ -948,7 +956,7 @@
  <p>The nominal 1,361 kg at 600 mm is a reference. The model has no verified residual-capacity plate for this configuration. Component masses, steering ratio, stiffness, gate logic, clamp retention and rail changeover are estimates. The 24 V lead-acid pack and charger use scaled cell characteristics. A case transfer updates two composite rigid bodies. There is no simulated climber, fall arrest or individual box sliding. Wire sensor positions, capture timing and tone frequencies are estimates.</p>
  <p>All three trucks use a fixed-step rigid-body model at 60, 120 or 240 TPS. The 7500-R45TT uses a 1.578 m wheelbase, 7.645 m maximum lift and a 2,041 kg nominal load at 600 mm. The 4250-C40TT uses a 1.349 m wheelbase, 4.775 m maximum lift and a 1,814 kg nominal load at 610 mm. Usable capacity varies with the actual configuration, height and load position.</p>
  <p>All three trucks share the simulator’s brake controls. Immediate lock models an observed response. Plug then lock follows the sequence in Raymond publication 1112860 (pp. 8-26 and 7-61–62). The default timeouts are estimates based on contactor timing. Actual control availability depends on the truck. Braking forces, the duration of the mast changeover and the resulting shock are estimates.</p>
- <p>Raymond’s 7500 service manual puts the drive unit at about 80 kg. Its standard carriage entry has inconsistent units, so Setup lets you compare the two readings. The 1,067 × 102 × 44 mm section is from the 7500 specification. A comparable Cascade pair supplies the 7500’s 95.25 kg mass estimate. The model tapers to a 10 mm tip. Elastic bending uses a 210 GPa steel model with a fixed heel. The exact profile, pressure distribution and damping are estimates. Tip readings are relative to the unloaded blade. There is no permanent deformation, damage or prediction of fork failure. Tyre compliance uses industrial polyurethane test data scaled to the wheel dimensions. The 4250’s rubber tyre response is an approximation.</p>
+ <p>Raymond’s 7500 service manual puts the drive unit at about 80 kg. Its standard carriage entry has inconsistent units, so Setup lets you compare the two readings. The 1,067 × 102 × 44 mm section is from the 7500 specification. A comparable Cascade pair supplies the 7500’s 95.25 kg mass estimate. The model tapers to a 10 mm tip. Elastic bending uses a 210 GPa steel model with a fixed heel. The exact profile, pressure distribution and damping are estimates. Tip readings are relative to the unloaded blade. The elastic calculation alone does not predict permanent deformation, damage or fork failure. Tyre compliance uses industrial polyurethane test data scaled to the wheel dimensions. The 4250’s rubber tyre response is an approximation.</p>
  <p>Each of the five docked trailers models a restrained 16 m dry van with a rigid bed on two spring and damper supports. Their positions, stiffness, damping and travel limits are estimates. The model allows vertical movement and pitch. It omits side roll, trailer creep, automatic ride height correction, floor flex and bag movement within wrapped loads. The shipment mass is a simulation input and does not establish trailer or road capacity.</p>
  <p>Snow changes tyre grip only. Wetness represents a film on each tread. The model estimates the rates of pickup, shedding and evaporation and the effect on friction. It omits ploughing, build-up, ice formation and snow depletion. Use it to compare simulated runs, never to estimate real stopping distances.</p>
  <p>The 4250’s individual component masses, mast pivot, rail overlap, chain routing, hydraulic strokes, battery response and tyre characteristics are estimates. The 5.994 m raised height includes the backrest. The standard 4250-C40 blade is 38.1 mm thick, with a reconstructed transition to a 44 mm shank at the hooks. Its bending and contact response use the thinner blade. Its steering, brake logic and attachments share simulation assumptions with the 7500.</p>

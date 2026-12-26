@@ -153,6 +153,7 @@ function drawOutbound(model,r) {
   }
 }
 
+export const selectedDoor=()=>docks[selected]?.model.door ?? 2
 function display() {
   const dock=docks[selected], m=loads[selected], r=ledgers[selected]
   const chep=dock.model===chepVan
@@ -162,6 +163,7 @@ function display() {
   const signature=[selected,nearby,panel,counts.join(),panel && (m?r.state.join():run.motion),r.total].join('|')
   if(signature===last) return
   last=signature
+  if(panel)el('lampPanel')?.dispatchEvent(new Event('doorselect'))
 
   const away=nearby<0
   let received=0,total=0

@@ -401,6 +401,7 @@ export class CabMonitor {
       magFilter: T.LinearFilter,
       depthBuffer: true,
     })
+    this.target.addEventListener('dispose', () => this.cancelFeed())
     this.target.texture.colorSpace = T.SRGBColorSpace
     this.screen = decal(g, lit(this.target.texture), 0, -0.0043, 0.019, 0.199, 0.11194)
     this.screenClip = new T.Matrix4()
@@ -529,6 +530,7 @@ export class CabMonitor {
     if (this.sim !== s) {
       this.sim = s
       this.enlarged = false
+      this.cancelFeed()
       this.feedTruck = null
       // This receiver belongs to the two tilting trucks. Keep its size
       // and saved preferences when the operator boards the order picker.
@@ -555,6 +557,7 @@ export class CabMonitor {
     if (next !== 'full') this.enlarged = false
     if (next !== this.mode) {
       this.mode = next
+      this.cancelFeed()
       this.feedTruck = null
       this.state()
     }
@@ -594,25 +597,55 @@ export class CabMonitor {
     this.main.rotation.set(large ? .045 : .14,large ? -.49 : -.40,0,'YXZ')
     connect(this.arm, new V(-0.38, 2.043, -0.611), this.main.position)
   }
+  cancelFeed() {
+    if (this.feedTimer != null) clearTimeout(this.feedTimer)
+    this.feedTimer = null
+  }
+  // Request just one last frame if the operator stops between LCD updates.
+  // The main camera and physics continue at their normal cadence.
+  deferFeed(s, hz, now = performance.now()) {
+    const remaining = 1000 / hz - (now - this.lastHDFeed)
+    if (this.feedTruck !== s.cfg.truck || !(remaining > 0)) return false
+    if (this.feedTimer == null) {
+      this.feedTimer = setTimeout(() => {
+        this.feedTimer = null
+        if (this.view.hd && !this.view.walker && this.sim === s) {
+          this.lastHDFeed = -Infinity
+          this.view.dirty = true
+        }
+      }, Math.ceil(remaining))
+    }
+    return true
+  }
   draw(s, placed = false) {
     if (!placed) this.place(s)
-    const { ren, low, scene } = this.view
+    const { ren, low, hd, scene, lighting } = this.view
     const embedded = this.inset?.visible
-    if (!embedded && !this.rig.visible) return
+    if (!embedded && !this.rig.visible) return this.cancelFeed()
     const glass = embedded ? this.inset : this.screen
     // Test the glass in its own coordinates with this frame's truck and eye.
     // Keep the housing visible and refresh even for a sliver of the feed.
     const eye = this.view.cam
     // Cache the most recent frame for the distant screen in Orbit.
     // Switching trucks must first refresh the glass with the new fork camera.
-    if (this.view.mode === 'Orbit' && this.view.detail < 0 && this.feedTruck === s.cfg.truck) return
+    const lightKey = hd ? [
+      this.view.workLights, lighting?.nearest,
+      ...(lighting?.beams || []).map(b => b.intensity),
+      ...(lighting?.states || []).map(l => l.on ? l.angle : 'off'),
+    ].join('|') : null
+    const changed = lightKey !== this.feedLightKey
+    if (this.view.mode === 'Orbit' && this.view.detail < 0 && this.feedTruck === s.cfg.truck && !changed) return this.cancelFeed()
     glass.updateWorldMatrix(true, false)
     this.screenClip
       .multiplyMatrices(eye.projectionMatrix, eye.matrixWorldInverse)
       .multiply(glass.matrixWorld)
     this.screenFrustum.setFromProjectionMatrix(this.screenClip)
-    if (!this.screenFrustum.intersectsBox(this.screenBounds)) return
+    if (!this.screenFrustum.intersectsBox(this.screenBounds)) return this.cancelFeed()
     const compact = low && this.view.touch
+    const hz = !hd ? 0 : this.mode === 'preview' ? 24 : this.mode === 'separate' && this.size === 1 ? 30 : 0
+    if (hz && !changed && this.deferFeed(s, hz)) return
+    this.cancelFeed()
+    this.lastHDFeed = hz ? performance.now() : -Infinity
     if (compact) {
       // The miniature LCD is a second full warehouse render. Refresh its
       // preview at 20 Hz, without slowing the main camera or the solver.
@@ -628,14 +661,17 @@ export class CabMonitor {
     // reveals more of the aisle horizontally without stretching the blades.
     const wide = embedded && this.mode !== 'preview'
     const aspect = wide ? glass.parent.scale.x / glass.parent.scale.y : 16 / 9
-    const w = compact && this.mode === 'preview' ? 224 : low ? 352 : 640, h = Math.round(w / aspect)
+    // Keep the original 640-pixel feed at Native, including the inset.
+    const w = compact && this.mode === 'preview' ? 224 : low ? 352 :
+      this.view.hdPixels === 'native' ? 640 : hz === 24 ? 352 : hz === 30 ? 480 : 640
+    const h = Math.round(w / aspect)
     if (this.target.width !== w || this.target.height !== h) this.target.setSize(w, h)
     if (this.cam.aspect !== aspect) {
       this.cam.aspect = aspect
       this.cam.updateProjectionMatrix()
     }
     monitorCamera(s, this.cam, this.view.followForkTilt)
-    if (compact) this.view.depot.visibility(this.cam)
+    if (compact || hd) this.view.depot.visibility(this.cam)
     // Reproject for changes of reach, truck or attachment, including
     // switches between trucks with the same installed blade length.
     const y = -0.0043 + 0.05597 * neutralGuideY(this.cam, s.flex.length, s)
@@ -668,6 +704,7 @@ export class CabMonitor {
     try {
       ren.setRenderTarget(this.target)
       ren.render(scene, this.cam)
+      this.feedLightKey = lightKey
       this.feedTruck = s.cfg.truck
     } finally {
       ren.setRenderTarget(prior)

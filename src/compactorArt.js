@@ -4,15 +4,17 @@ import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { box, cyl, group, mesh, rod, texture, batch, pi, rng } from './art.js'
 import { compactor, envelopes } from './compactor.js'
+import { FreightLabel } from './freightLabel.js'
 
 const paint=0x147264, trim=0x239078, deep=0x0c4f49, dark=0x1b2a30,
   black=0x11191b, steel=0x52616b, zinc=0xb3bec3, amber=0xffba14, red=0xdc3229
 const finish={plinth:deep,press:black,sill:paint,hood:paint,tower:paint,
   flashing:dark,post:amber,rail:amber}
 
-// Put the printed panels and wear marks in one opaque atlas and draw call.
+// Keep the printed panels and wear marks in a single atlas and draw call.
 function decals(root){
   const quads=[]
+  const centre=new T.Vector3(.113,2.456,0)
   const map=texture(1024,512,g=>{
     function fill(x,y,w,h,c){
       g.fillStyle=c
@@ -65,19 +67,23 @@ function decals(root){
     const p=new T.PlaneGeometry(w,h), uv=p.attributes.uv
     for(let i=0;i<4;i++)
       uv.setXY(i,(u+1+(du-2)*uv.getX(i))/1024,1-(v+1+(dv-2)*(1-uv.getY(i)))/512)
-    quads.push(p.rotateY(pi/2).translate(x,y,z))
+    quads.push(p.rotateY(pi/2).translate(x-centre.x,y-centre.y,z-centre.z))
   }
-  tag(.113,2.456,0,2.32,.297,0,0,1024,128)
+  tag(centre.x,centre.y,centre.z,2.32,.297,0,0,1024,128)
   tag(.095,.867,0,1.679,.134,0,140,1024,86)
   tag(.01,1.902,1.024,.285,.225,0,240,344,272)
   tag(.035,.386,-.46,.288,.238,364,240,312,272)
   tag(.168,1.438,-1.03,.261,.046,698,240,326,55)
   tag(.096,.685,0,.447,.157,698,309,326,140)
   tag(.168,1.543,-1.03,.234,.04,698,455,326,57)
-  const labels=new T.Mesh(mergeGeometries(quads),new T.MeshStandardMaterial({
+  // The title is only 1.5 mm above its backing. Match the freight labels'
+  // depth bias and camera-specific fade, measured from the title itself.
+  const labels=new T.Mesh(mergeGeometries(quads),new FreightLabel({
     map,roughness:.77,emissiveMap:map,emissive:0x707070,
   }))
+  labels.position.copy(centre)
   root.add(labels)
+  return labels
 }
 
 // Control station with positive stop, pilot lamps and conduit.
@@ -187,6 +193,7 @@ export function createCompactor(scene) {
   }
   cabinet(root)
   ram(root)
-  decals(root)
+  root.labels=decals(root)
+  root.labelCentre=root.labels.getWorldPosition(new T.Vector3())
   return batch(root)
 }

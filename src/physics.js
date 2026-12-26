@@ -223,7 +223,9 @@ export class Sim {
     this.coastMeter = new CoastMeter()
     // The 4250 option lets the operator leave D-01 in line with the
     // reach truck in bay 01 for a rear lift. All spares keep their bays.
-    const loc = cfg.spawn==='order' ? [15.878,-11.286,-Math.PI/2] : this.dock && cfg.spawn === 'endLift'
+    // Optional staging position for comparing the open receiving bays.
+    const atDoor = this.dock && cfg.spawn==='dock' && vans.find(v=>v.door===cfg.dockDoor)
+    const loc = atDoor ? [positions.dock[0],atDoor.centre,positions.dock[2]] : cfg.spawn==='order' ? [15.878,-11.286,-Math.PI/2] : this.dock && cfg.spawn === 'endLift'
       ? bayPose(localBays[0].x,11.5) : positions[cfg.spawn]
     const manifests = vans.map(v=>inboundFreight(cfg,v))
     for (const [i,v] of vans.entries()) this[v.bedKey] = createBed(cfg,v,manifests[i])

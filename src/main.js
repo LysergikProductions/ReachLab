@@ -1,3 +1,4 @@
+import { warmShaders, waitForGPU } from './hdWarmup.js'
 import { beaconOutput } from './pickerBeacon.js'
 import { touchDevice } from './touchInput.js'
 import { mountTouch, wireTouch } from './mobile.js'
@@ -21,7 +22,7 @@ import { wireStrain } from './strain.js'
 import { wireUSB } from './usb.js'
 import { wirePerformance } from './performanceMeter.js'
 import { bedKeys } from './shipment.js'
-import { wireReceipt, showReceipt } from './receiving.js'
+import { wireReceipt, showReceipt, selectedDoor } from './receiving.js'
 import { chepStack } from './loadScale.js'
 import { LoadDisplay } from './loadDisplay.js'
 import { Travel, travelInput } from './travel.js'
@@ -107,7 +108,8 @@ let sim,
   showSetup,
   showCoast,
   manualLevel = false
-const modal = () => (touch && $('touchMenu').open) || $('config').open || $('manual').open || $('supportDialog').open || $('compare').open || $('usbDialog').open
+let preparingHD=false
+const modal = () => preparingHD || (touch && $('touchMenu').open) || $('config').open || $('manual').open || $('supportDialog').open || $('compare').open || $('usbDialog').open
 function steerDirection() {
   return keys.has('KeyA') ? (keys.has('KeyD') ? lastSteer : -1) : +keys.has('KeyD')
 }
@@ -228,6 +230,8 @@ function start(conf, camera = cams[0]) {
   refreshModel()
   gauges.reset(sim)
   applyReadouts()
+  view.setHD(!!conf.hd && !conf.low, conf.hdPixels)
+  view.workLights = false
   if (!!conf.low !== view.low || (touch && wasWalking)) {
     view.low = !!conf.low
     view.resize()
@@ -557,7 +561,8 @@ function draw() {
     $('runNotice').hidden=!paused
     $('runNotice').textContent='Paused · P to resume'
     const key=[walker.x,walker.z,walker.floor,walker.yaw,walker.pitch,walker.gait,walker.phase,fleet.chargeRevision,sim.motion,...bedKeys.flatMap(k=>[sim[k].y,sim[k].frontY])].map(v=>(v||0).toFixed(5)).join('|')
-    if (lastVisual!==key || view.dirty) {
+    if (lastVisual!==key || view.dirty || view.adapting) {
+      view.keepLightMaps=view.adapting && lastVisual===key && !view.dirty
       lastVisual=key
       view.dirty=false
       view.walkFrame(sim)
@@ -650,7 +655,8 @@ function draw() {
   travel.draw(sim)
   inspector.update(sim, gauges)
   if (displayStrain(sim, gauges)) view.dirty = true
-  if (lastVisual !== key || view.current !== sim || view.dirty) {
+  if (lastVisual !== key || view.current !== sim || view.dirty || view.adapting) {
+    view.keepLightMaps=view.adapting && lastVisual===key && view.current===sim && !view.dirty
     lastVisual = key
     view.dirty = false
     view.draw(sim, gauges)
@@ -711,17 +717,20 @@ function error(e) {
     (window.self !== window.top ? 'Download the HTML and open it directly in Chrome or Edge. ' : '') +
     (graphics
       ? 'This simulator needs WebGL 2. Check graphics acceleration and restart the browser.'
-      : 'If this repeats, share this message with the simulator version (3.0.9).')
+      : 'If this repeats, share this message with the simulator version (3.1.0).')
   $('error').hidden = false
 }
 function frame(now) {
   try {
+    if(preparingHD){requestAnimationFrame(frame);return}
+    if(view.scalePending){view.scalePending=false;view.applyScale()}
     if(comparison.active) {
       comparison.frame(now)
       requestAnimationFrame(frame)
       return
     }
     const dialogOpen = modal()
+    const beforeDraw=framesDrawn
     usb.poll(!walker && !paused && !dialogOpen && !document.hidden && !sim.tip)
     if (!dialogOpen) {
       const elapsed = previous ? Math.min(maxElapsed, (now - previous) / 1000) : 0
@@ -742,6 +751,8 @@ function frame(now) {
     // Count only completed live steps and actual 3D draws. A cab monitor,
     // prediction or HUD update is never a second frame.
     samplePerformance(now, framesDrawn, tick, rates[rate], !paused && !dialogOpen && !document.hidden, !previous)
+    if(view.hd && view.resolution.observe(now-previous,previous && !paused && !dialogOpen &&
+      !document.hidden && framesDrawn>beforeDraw)) view.scalePending=true
     previous = now
     if (!$('boot').hidden) $('boot').hidden = true
     requestAnimationFrame(frame)
@@ -760,6 +771,19 @@ function releaseControls(keepLook=false){
 }
 function benchmarkAPI(){
   let saved
+  // Each HD pass starts with the same five dock lamps and a neutral eye.
+  // A disabled lamp would otherwise remove a shadow pass from the replay.
+  function setLighting(snapshot){
+    if(!view.hd)return
+    const light=view.lighting
+    for(const [i,lamp] of light.states.entries()){
+      const {on,angle}=snapshot?.lamps[i] ?? {on:true,angle:0}
+      if(lamp.on!==on)light.adjust(lamp,null)
+      if(lamp.angle!==angle)light.adjust(lamp,angle)
+    }
+    light.uniforms.rlExposure.value=snapshot?.exposure ?? 1
+    light.last=null
+  }
   return {
     view,
     release:releaseControls,
@@ -775,10 +799,16 @@ function benchmarkAPI(){
     },
     save(){
       predictor.disable()
-      const {mode,az,elv,zoom,tilt,look,cabPose,pickerTrack,orbitHome}=view
+      const {mode,az,elv,zoom,tilt,look,cabPose,pickerTrack,orbitHome,stableYaw,
+        workLights,separateForkMonitor,autoLook,cabFov}=view
+      const {separateSize,enlarged}=view.monitor
       saved={sim,cfg,fleet,runConfig,history,windowStats,scripted,paused,rate,manualLevel,summary,tick,gauges,
         predicting,hz:TPS,returnView,trailStart,lastInput,
-        restart:$('restart').hidden,pose:{mode,az,elv,zoom,tilt,look,cabPose,pickerTrack,orbitHome,eye:view.eye.clone()},
+        lighting:view.hd ? {lamps:view.lighting.states.map(({on,angle})=>({on,angle})),
+          exposure:view.lighting.uniforms.rlExposure.value} : null,
+        restart:$('restart').hidden,monitor:{separateSize,enlarged},
+        pose:{mode,az,elv,zoom,tilt,look,cabPose,pickerTrack,orbitHome,stableYaw,eye:view.eye.clone(),
+          workLights,separateForkMonitor,autoLook,cabFov},
         turn:{...view.cabTurn}}
       predicting=false
       gauges=new LoadDisplay()
@@ -786,20 +816,39 @@ function benchmarkAPI(){
       $('rate').textContent='1×'
       $('performanceMeter').hidden=true
     },
-    prepare(hz){
+    prepare(hz,route){
       setPhysicsRate(hz)
-      start({...circuitConfig(),low:view.low}, 'Orbit')
-      view.az=1.98
-      view.elv=.29
-      view.zoom=.96
+      const config=route.config ? route.config() : circuitConfig()
+      start({...config,hd:view.hd,low:view.low},route.camera)
+      setLighting()
+      if(route.camera==='Cab'){
+        // Reproduce the same view across machines without saving preferences.
+        view.workLights=true
+        view.separateForkMonitor=true
+        view.monitor.size=1
+        view.autoLook=true
+        view.cabTurn.configure(1.5,3,.8)
+        view.setCabFov(90)
+        view.reset()
+      }else{
+        view.az=1.98
+        view.elv=.29
+        view.zoom=.96
+      }
       view.dirty=true
     },
-    render(){
+    render(warm=false){
       const before=framesDrawn
+      if(warm)view.dirty=true
       draw()
       return framesDrawn-before
     },
-    step,
+    step(input){
+      step(input)
+      // In a replay the shoulder turn follows simulated time, even if
+      // several fixed steps are completed in one animation frame.
+      if(view.mode==='Cab')view.cabTurn.advance(view,DT)
+    },
     restore(){
       setPhysicsRate(saved.hz)
       ;({sim,cfg,fleet,runConfig,history,windowStats,scripted,rate,manualLevel,summary,tick,gauges,
@@ -815,7 +864,14 @@ function benchmarkAPI(){
       returnView=saved.returnView
       Object.assign(view,saved.pose)
       Object.assign(view.cabTurn,saved.turn)
+      setLighting(saved.lighting)
       view.current=sim
+      // Reattach the original receiver before restoring an enlarged feed.
+      // place() resets the enlargement on a change of truck.
+      view.monitor.size=saved.monitor.separateSize
+      view.monitor.place(sim)
+      view.monitor.enlarged=saved.monitor.enlarged
+      view.monitor.state()
       view.dirty=true
       predictor=new ForecastBridge()
       predictor.setSync($('syncForecast').checked)
@@ -844,6 +900,7 @@ function wire() {
   icons()
   wireWalking()
   wireReceipt()
+  view.installLampControls(toast,selectedDoor,()=>modal()||comparison?.active)
   samplePerformance = wirePerformance($)
   const period = $('loadSamples'), fast = $('loadEveryFrame')
   try {
@@ -912,7 +969,7 @@ function wire() {
   inspector = new Inspector(view)
   displayStrain=wireStrain()
   audio = wireAudio(() => !paused && !modal() && !comparison?.active && !document.hidden, view)
-  showSetup = setup(start, view.cabProfiles.showSetup)
+  showSetup = setup(startFromSetup, view.cabProfiles.showSetup)
   showCoast = coastSelector('liveCoast', (value) => {
     runConfig.coast = cfg.coast = sim.cfg.coast = value
     rememberCoast(value)
@@ -1108,6 +1165,7 @@ function wire() {
       return
     // The numeric keypad also reports Delete with Num Lock off.
     const k = e.key === 'Delete' ? 'Delete' : e.code
+    if(view.hd && view.lighting.key(k,e.repeat)) {e.preventDefault();return}
     if(k==='F4') {
       e.preventDefault()
       if(!e.repeat) pushReadout.toggle()
@@ -1256,16 +1314,77 @@ function wire() {
     if (document.hidden) pause(true)
   })
 }
+const loader = text=>{ $('bootStep').textContent=text }
+const stage = async text=>{
+  loader(text)
+  await new Promise(resolve=>setTimeout(resolve,20))
+}
+let hdStartTime
+function showHDStart(){
+  hdStartTime=performance.now()
+  preparingHD=true
+  $('boot').hidden=false
+  $('bootHelp').textContent='The clock is stopped while the warehouse loads. Six hidden camera views help smooth out your first look around.'
+}
+async function prepareHD(){
+  const depot=view.depot
+  if(depot.sim?.stock!==sim.stock){
+    await stage('Stacking pallets…')
+    let last=performance.now()
+    for(const part of depot.stockBatches(sim)){
+      if(performance.now()-last<32)continue
+      loader(part===1?'Grouping visible freight…':'Stacking pallets · '+Math.round(100*part)+'%')
+      await new Promise(resolve=>setTimeout(resolve,0))
+      last=performance.now()
+    }
+    depot.rev=sim.revision
+    depot.motion=undefined
+  }
+  if(view.fleet?.active){
+    await stage('Filling the parking spots…')
+    view.parked.update(view.fleet.units,view.fleet.active,sim.o)
+  }
+  await stage('Positioning the cameras…')
+  view.draw(sim,gauges,true)
+  await warmShaders(view,loader)
+  await stage('Drawing your first view…')
+  // Draw before starting the clock. A slow initial upload must never
+  // become the first half-second of vehicle motion.
+  view.dirty=true
+  draw()
+  loader('Waiting for the GPU to finish that first view…')
+  await waitForGPU(view.ren)
+  view.hdPreparationMs=Math.round(performance.now()-hdStartTime)
+  clearKeys()
+  bank=previous=0
+  preparingHD=false
+}
+async function startFromSetup(conf) {
+  // New docks, attachments and spawn points can reveal previously culled
+  // surfaces even when Setup keeps the truck and graphics preset.
+  const unchanged=view.hd && view.current?.cfg.truck===conf.truck &&
+    ['spawn','dockDoor','attachment','kind'].every(key=>runConfig?.[key]===conf[key])
+  if(!conf.hd || conf.low || unchanged)return start(conf)
+  showHDStart()
+  try {
+    await stage('Setting up the warehouse…')
+    start(conf)
+    await prepareHD()
+  } catch(e){preparingHD=false;error(e)}
+}
 // A preview can start in a small or hidden frame. Pick graphics quality
 // before constructing any of the large textures or initial drawing buffers.
 const startLow =
   touch || window.self !== window.top || location.hash === '#low' || /-Low\.html$/i.test(location.pathname)
-quickStart(({truck, mass, spawn, snow, autoLook}) => {
-  $('bootStep').textContent = startLow ? 'Loading warehouse · Low graphics' : 'Loading warehouse…'
-  setTimeout(() => {
+quickStart(({truck, mass, spawn, snow, autoLook, graphics, dockDoor, hdPixels}) => {
+  const low=graphics==='low', hd=graphics==='hd'
+  $('bootStep').textContent = low ? 'Heating up the CPU · Building the warehouse in Low…' : 'Heating up the CPU · Building the warehouse…'
+  if(hd)showHDStart()
+  setTimeout(async () => {
     try {
       const scene = $('scene')
-      view = new View(scene, $('marks'), startLow, touch)
+      view = hd ? await View.startHD(scene, $('marks'), touch, stage, hdPixels) : new View(scene, $('marks'), low, touch)
+      if(hd)await stage('Preparing controls and instruments…')
       scene.addEventListener('webglcontextlost', () => {
         pause(true)
         $('error').textContent =
@@ -1294,10 +1413,11 @@ quickStart(({truck, mass, spawn, snow, autoLook}) => {
       document.fonts.ready.then(() => (view.dirty = true))
       const spec = specFor({truck})
       view.cabProfiles.setLaunchLook(truck, autoLook)
+      if(hd)await stage('Starting the truck and setting up the lights…')
       start({
         ...def,
         truck, spawn, mass, snow,
-        low: startLow,
+        low, hd, dockDoor, hdPixels,
         battery: spec.battery,
         carriage: spec.carriage,
         height: mass > def.palletKg ? 0.34 : 0.17,
@@ -1305,11 +1425,12 @@ quickStart(({truck, mass, spawn, snow, autoLook}) => {
         coast: savedCoast(),
         tillerRatio: savedTillerRatio(truck),
       })
-      $('bootStep').textContent = 'Drawing the first frame…'
+      if(hd)await prepareHD()
+      else loader('Drawing the first frame…')
       document.body.dataset.ready = 'yes'
       requestAnimationFrame(frame)
     } catch (e) {
       error(e)
     }
   }, 35)
-})
+}, startLow ? 'low' : 'standard')

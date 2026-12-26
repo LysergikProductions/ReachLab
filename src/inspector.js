@@ -3,6 +3,7 @@ import { reachPhaseAmps } from './tractionMeter.js'
 import { DEG } from './spec.js'
 import { baseRate, steeringCurve } from './steeringRate.js'
 import { unwindFactor, keyRampSeconds, exitRampSeconds, catchSeconds } from './steeringKeys.js'
+import { sweepGain, approachWidth } from './reachSweep.js'
 import { drawRatePlot } from './ratePlot.js'
 import { massGroups } from './inertia.js'
 import { $ } from './hud.js'
@@ -181,11 +182,15 @@ export class Inspector {
       const active = !s.steerHold ? '' : s.steer * s.steerHold < 0 ? 'return' : 'turn'
       const chart = $('steeringResponse')
       if (chart.dataset.active !== active) chart.dataset.active = active
-      const crossing = active === 'turn' && s.steerCross != null
+      const sweep = !s.picker && !s.dock && (s.steerCross != null ||
+        (active === 'return' && Math.abs(s.steer)<=approachWidth))
+      const crossing = s.picker && active === 'turn' && s.steerCross != null
       const catching = crossing && s.steerCross < 0
       const duration = catching ? catchSeconds(s) : crossing ? exitRampSeconds(s) : keyRampSeconds(s, active === 'return')
       const rateLabel = catching ? 'Straight' : fine ? 'Shift A/D' : 'A/D'
-      cell($('rateHeading'), rateLabel + ' · ' + Math.round(1000*duration) + ' ms')
+      cell($('rateHeading'), sweep
+        ? 'Limit · '+str(cap*sweepGain(s.steer*Math.sign(s.steerHold))/DEG,1)+'°/s'
+        : rateLabel + ' · ' + Math.round(1000*duration) + ' ms')
       cell($('keyReturnRate'),str(cap * unwindFactor / DEG,1) + '°/s')
       cell($('keyMaxRate'),str(cap / DEG,1) + '°/s')
       cell($('keyRateRatio'),str(100 * cap / baseRate,1) + '%')

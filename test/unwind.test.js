@@ -117,15 +117,45 @@ test('USB, scripted steering, mouse disc, F and auto-centre retain their inward 
   }
 })
 
-for (const truck of ['7500','5500']) for (const hz of [60,120,240]) {
-  test(truck+' catches straight and resumes a held lock-to-lock sweep at '+hz+' TPS',()=>{
+for (const hz of [60,120,240]) {
+  test('7500 crosses straight in one continuous sweep at '+hz+' TPS',()=>{
     setPhysicsRate(hz)
     for (const sign of [-1,1]) for (const fine of [false,true]) {
-      const s=rig(-sign*1.52,-sign*100,truck)
-      const rate=(fine ? .35 : 1)*(truck==='7500' ? .64+.96/(1+(s.groundSpeed/2.5)**2) : 1)
+      const s=rig(-sign*1.52,-sign*100,'7500')
+      const rate=(fine ? .35 : 1)*(.64+.96/(1+(s.groundSpeed/2.5)**2))
+      const u={keySteer:true,steer:sign,fine}
+      let crossed=0, lowest=Infinity
+      for(let i=1;i<=10*hz;i++){
+        const before=sign*s.steer
+        s.steering(u)
+        const after=sign*s.steer
+        assert.ok(after>before, 'a held key should never pause at centre')
+        near(s.discAngle,s.steer*s.cfg.tillerRatio)
+        if(before<0 && after>=0) crossed++
+        if(after<0) assert.equal(s.steerCross,null)
+        else near(s.steerCross,Math.min(1,after/(18*DEG)))
+        if(after===s.spec.steerLimit) break
+        const speed=(after-before)/DT
+        if(i/hz>=.45+DT && after<=-14*DEG) near(speed,1.3*rate)
+        if(before>=18*DEG) near(speed,rate)
+        if(before>=-14*DEG && after<=18*DEG)
+          lowest=Math.min(lowest,speed*1.6/(rate*DEG))
+      }
+      // Finite ticks sample an average around the point minimum.
+      assert.ok(lowest>=35-1e-5 && lowest<52, String(lowest))
+      assert.equal(crossed,1)
+      near(sign*s.steer,s.spec.steerLimit)
+    }
+  })
+
+  test('5500 catches straight and resumes a held lock-to-lock sweep at '+hz+' TPS',()=>{
+    setPhysicsRate(hz)
+    for (const sign of [-1,1]) for (const fine of [false,true]) {
+      const s=rig(-sign*1.52,-sign*100,'5500')
+      const rate=fine ? .35 : 1
       const u={keySteer:true,steer:sign,fine}
       // Both ramps have mean gain (.08 + 1.3) / 2 after the tap interval.
-      const peakTime=truck==='7500' ? .45 : .55
+      const peakTime=.55
       const toBand=peakTime+(1.52-6*DEG-rate*(.008+(peakTime-.1)*.69))/(rate*1.30)
       // Constant angular deceleration from 130% to 8% across the last 6°.
       const braking=6*DEG/(.69*rate)
@@ -189,12 +219,25 @@ test('7500 return reaches full rate in 450 ms, with a fresh ramp on a key revers
   }
 })
 
-test('A return reaching straight exactly at a tick boundary catches there',()=>{
-  for (const hz of [60,120,240]) for (const truck of ['7500','5500']) for(const sign of [-1,1]) {
+test('7500 continues immediately when a held sweep starts a tick exactly at straight',()=>{
+  for (const hz of [60,120,240]) for(const sign of [-1,1]) {
+    setPhysicsRate(hz)
+    const s=rig(0,0,'7500')
+    s.steerHold=sign*.45
+    s.steerCross=0
+    s.steering({keySteer:true,steer:sign})
+    assert.ok(sign*s.steer>35*DEG*DT && sign*s.steer<1.6*DT)
+    near(s.steerCross,sign*s.steer/(18*DEG))
+    near(s.discAngle,s.steer*s.cfg.tillerRatio)
+  }
+})
+
+test('5500 reaching straight exactly at a tick boundary catches there',()=>{
+  for (const hz of [60,120,240]) for(const sign of [-1,1]) {
     setPhysicsRate(hz)
     // Reverse the constant-deceleration trajectory for exactly one tick.
     const decel=1.6**2 * (1.3**2-.08**2)/(12*DEG)
-    const s=rig(-sign*(1.6*.08*DT+.5*decel*DT**2),0,truck)
+    const s=rig(-sign*(1.6*.08*DT+.5*decel*DT**2),0,'5500')
     const u={keySteer:true,steer:sign}
     s.steerHold=sign
     s.steering(u)
@@ -221,13 +264,13 @@ test('A short inward tap stops at straight and a new key press starts at tap rat
   }
 })
 
-test('The catch length and recovery use travel speed, regardless of wheel rpm',()=>{
-  for (const truck of ['7500','5500']) for(const direction of [1,-1]) for(const sign of [1,-1]){
+test('5500 catch length and recovery use travel speed, regardless of wheel rpm',()=>{
+  for(const direction of [1,-1]) for(const sign of [1,-1]){
     for(const [kmh,pause,ramp] of [[0,.04,.10],[6,.05,.13],[12,.06,.16],[15,.06,.16]]){
-      const s=rig(-sign*10*DEG,0,truck)
+      const s=rig(-sign*10*DEG,0,'5500')
       s.speed=direction*kmh/3.6
       s.groundSpeed=Math.abs(s.speed)
-      const rate=truck==='7500' ? .64+.96/(1+(kmh/9)**2) : 1.6
+      const rate=1.6
       // Use the same held input across all boundaries, with fractional steps.
       for(let i=0;i<250 && s.steer!==0;i++) s.steerFor(sign,.005,true,false)
       assert.equal(s.steer,0)
@@ -245,43 +288,73 @@ test('The catch length and recovery use travel speed, regardless of wheel rpm',(
   }
 })
 
-test('Releasing or reversing during the catch or the pickup clears the held command',()=>{
+test('Releasing or reversing around centre clears the held command',()=>{
   for (const truck of ['7500','5500']) for(const sign of [-1,1]) for (const age of [0,.08]){
     for(const next of [sign,-sign]){
       setPhysicsRate(120)
       const s=rig(-sign*10*DEG,0,truck)
       const key={keySteer:true,steer:sign}
-      for(let i=0;i<TPS && s.steer!==0;i++) s.steering(key)
-      assert.equal(s.steer,0)
+      for(let i=0;i<TPS && sign*s.steer<0;i++) s.steering(key)
+      if(truck==='5500') assert.equal(s.steer,0)
+      else assert.ok(sign*s.steer>=0 && sign*s.steer<DEG)
       if(age) s.steerFor(sign,age,true,false)
-      assert.ok(age ? s.steerCross>0 : s.steerCross<0)
+      if (truck==='5500') assert.ok(age ? s.steerCross>0 : s.steerCross<0)
+      else assert.ok(s.steerCross!=null && s.steerCross>=0 && s.steerCross<1)
       const start=s.steer
       if(next===sign) s.steering({keyParts:[{steer:0,dt:0},{steer:next,dt:DT}]})
       else s.steering({keySteer:true,steer:next})
-      assert.equal(s.steerCross,null)
       near(s.steerHold,next*DT)
-      near((s.steer-start)*next,.08*1.6*DT)
+      // A new inward tap can run out of angle before the tick ends.
+      const tap=.08*1.6*DT
+      const straight=next*start<0 && Math.abs(start)<=tap
+      assert.equal(s.steerCross,straight ? 0 : null)
+      near((s.steer-start)*next,straight ? Math.abs(start) : tap)
     }
   }
 })
 
-test('Changing speed during a catch or recovery preserves progress',()=>{
-  for (const truck of ['7500','5500']) {
-    const s=rig(-.01*DEG,0,truck)
-    s.steerHold=.3
-    s.steerFor(1,.005,true,false)
-    assert.equal(s.steer,0)
-    const phase=s.steerCross
-    s.groundSpeed=12/3.6
-    s.steerFor(1,.015,true,false)
-    near(s.steerCross,phase+.25)
-    const left=-s.steerCross*.06
-    s.steerFor(1,left+.08,true,false)
-    near(s.steerCross,.5)
-    s.groundSpeed=0
-    const before=s.steer
-    s.steerFor(1,.05,true,false)
+test('7500 changes speed and Shift without losing position on a continuous sweep',()=>{
+  for(const sign of [-1,1]) for(const direction of [-1,1]){
+    const s=rig(-sign*1.52,0,'7500')
+    const ref=rig(-sign*1.52,0,'7500')
+    for(let n=0;n<300 && sign*s.steer<-9*DEG;n++){
+      s.steerFor(sign,.005,true,false)
+      ref.steerFor(sign,.005,true,false)
+    }
+    assert.ok(sign*s.steer<0 && sign*s.steer>=-9*DEG)
+    // Elapsed time scales with the current ground-speed governor. The
+    // same integrated input must reach the same point at standstill.
+    for(let i=0;i<300 && sign*s.steer<20*DEG;i++){
+      const kmh=[0,6,9,12,15][i%5], fine=i%2===0
+      s.speed=direction*kmh/3.6
+      s.groundSpeed=Math.abs(s.speed)
+      const scale=(.40+.60/(1+(kmh/9)**2))*(fine ? .35 : 1)
+      s.steerFor(sign,.005,true,fine)
+      ref.steerFor(sign,.005*scale,true,false)
+      near(s.steer,ref.steer)
+      assert.equal(s.steerCross===null,ref.steerCross===null)
+      if(s.steerCross!==null) near(s.steerCross,ref.steerCross)
+    }
+    assert.ok(sign*s.steer>=20*DEG)
     near(s.steerCross,1)
-    near(s.steer-before,1.6*.10*(.5-.09375))
   }
+})
+
+test('5500 changing speed during a catch or recovery preserves progress',()=>{
+  const s=rig(-.01*DEG,0,'5500')
+  s.steerHold=.3
+  s.steerFor(1,.005,true,false)
+  assert.equal(s.steer,0)
+  const phase=s.steerCross
+  s.groundSpeed=12/3.6
+  s.steerFor(1,.015,true,false)
+  near(s.steerCross,phase+.25)
+  const left=-s.steerCross*.06
+  s.steerFor(1,left+.08,true,false)
+  near(s.steerCross,.5)
+  s.groundSpeed=0
+  const before=s.steer
+  s.steerFor(1,.05,true,false)
+  near(s.steerCross,1)
+  near(s.steer-before,1.6*.10*(.5-.09375))
 })

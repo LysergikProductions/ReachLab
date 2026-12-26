@@ -1,3 +1,5 @@
+import { HDResolution } from './hdResolution.js'
+import { HDLighting } from './hdLighting.js'
 import { wireCabProfiles } from './cabProfiles.js'
 import { aisleOrbit } from './aisleOrbit.js'
 import { bayLocal, bayWorld, bayYaw, cabinetCentre, bankLength, bankDepth } from './bayLayout.js'
@@ -30,7 +32,15 @@ const endLiftView = s => s?.cfg?.spawn === 'endLift' && !s.dock &&
 const rearLiftView = s => s?.cfg?.spawn === 'endLift' && !s.dock &&
   Math.hypot(s.o.x-rear.x, s.o.z-rear.z) < 1.55 && Math.cos(s.yaw()-bayYaw) > .92
 export class View {
-  constructor(canvas, overlay, low = false, touch = false) {
+  static async startHD(canvas, overlay, touch, stage, hdPixels) {
+    const scene=new T.Scene()
+    const depot=new Depot(scene,false,touch,true)
+    await stage('Bolting the truck together…')
+    const truck=new Vehicle(scene)
+    await stage('Connecting the cameras…')
+    return new View(canvas,overlay,false,touch,{scene,depot,truck,hdPixels})
+  }
+  constructor(canvas, overlay, low = false, touch = false, prepared = null) {
     this.touch = touch
     this.el = canvas
     this.over = overlay
@@ -43,7 +53,7 @@ export class View {
     }))
     ren.shadowMap.enabled = !low
     ren.shadowMap.type = T.PCFSoftShadowMap
-    const scene = (this.scene = new T.Scene())
+    const scene = (this.scene = prepared?.scene ?? new T.Scene())
     scene.background = new T.Color(0xd3dfe9)
     scene.fog = new T.FogExp2(0xd4dfeb, 0.0095)
     const hemi = new T.HemisphereLight(0xe6eeff, 0xbfc3bc, 1.95)
@@ -59,9 +69,15 @@ export class View {
     const fill = new T.DirectionalLight(0xe1edff, 0.86)
     fill.position.set(-5, 4, 6)
     scene.add(fill)
+    this.hemi=hemi
+    this.fill=fill
+    this.hd=!!prepared
+    this.hdPixels=prepared?.hdPixels || 'native'
+    this.resolution=new HDResolution()
+    this.workLights=false
     this.cam = new T.PerspectiveCamera(42, 1, 0.026, 185)
-    this.depot = new Depot(scene, low, touch)
-    this.truck = new Vehicle(scene)
+    this.depot = prepared?.depot ?? new Depot(scene, low, touch)
+    this.truck = prepared?.truck ?? new Vehicle(scene)
     this.parked = new ParkedArt(scene,this.truck)
     this.chargers = chargerArt(scene, touch)
     this.detail = -1
@@ -103,7 +119,7 @@ export class View {
     canvas.addEventListener('pointermove', (e) => {
       if (this.walker || this.mouseTravel || document.pointerLockElement === canvas) return
       if (!this.drag) {
-        canvas.style.cursor = this.monitor.hit(e.clientX, e.clientY) ? 'pointer' : ''
+        canvas.style.cursor = this.monitor.hit(e.clientX, e.clientY) || (this.hd&&this.lighting.hit(e.clientX,e.clientY)) ? 'pointer' : ''
         return
       }
       const x = e.clientX - this.px,
@@ -168,6 +184,59 @@ export class View {
       },
       { passive: false },
     )
+  }
+  setHD(enabled,mode=this.hdPixels){
+    const changed=mode!==this.hdPixels
+    this.hdPixels=mode
+    if(this.hd===enabled && (!enabled || this.lighting)){
+      if(enabled && changed)this.configureHD()
+      return
+    }
+    if(enabled&&this.low){
+      this.low=false
+      this.resize()
+    }
+    this.hd=enabled
+    this.lighting??=new HDLighting(this)
+    this.lighting.enable(enabled)
+    this.configureHD()
+  }
+  configureHD(){
+    this.scalePending=false
+    this.resolution.configure(this.w*this.dpr,this.h*this.dpr,this.hd ? this.hdPixels : 'native')
+    this.applyScale()
+  }
+  applyScale(){
+    const factor=this.resolution.scale
+    const ratio=this.dpr*factor
+    if(this.ren.getPixelRatio()!==ratio || this.el.width!==Math.floor(this.w*ratio) || this.el.height!==Math.floor(this.h*ratio))
+      this.ren.setDrawingBufferSize(this.w,this.h,ratio)
+    const label=document.getElementById('hdScale')
+    label.hidden=!this.hd
+    label.textContent='HD '+Math.round(factor*100)+'%'
+    label.title=this.el.width+' × '+this.el.height+' pixels'
+    this.dirty=true
+  }
+  toggleWork(){
+    if(!this.hd||!this.current?.dock||this.walker||this.lampUI.blocked())return
+    this.workLights=!this.workLights
+    this.lampUI.toast('Work lights · '+(this.workLights?'On':'Off'))
+    this.dirty=true
+  }
+  installLampControls(toast,selectedDoor,blocked){
+    this.lampUI={toast,selectedDoor,blocked}
+    const el=id=>document.getElementById(id)
+    el('workLamp').onclick=()=>this.toggleWork()
+    el('lampPanel').addEventListener('doorselect',()=>{if(this.hd)this.lighting.sync()})
+    el('dockPower').onclick=()=>this.lighting.adjust(this.lighting.activeDoor(),null)
+    el('dockAim').oninput=e=>this.lighting.adjust(this.lighting.activeDoor(),e.target.valueAsNumber)
+    this.el.addEventListener('pointerdown',e=>{
+      if(!this.hd||e.button!==0||this.mouseTravel||document.pointerLockElement||blocked())return
+      if(!this.lighting.hit(e.clientX,e.clientY))return
+      e.stopImmediatePropagation()
+      e.preventDefault()
+      this.toggleWork()
+    },true)
   }
   wireCabOption(name, changed, initial = false) {
     const key = 'reachlab.' + name
@@ -459,8 +528,11 @@ export class View {
     this.dpr = Math.min(devicePixelRatio || 1, this.low ? 1 : 1.5)
     const scale = this.dpr * (this.low ? .79 : 1)
     const pixels = this.touch && this.low ? Math.min(scale, Math.sqrt(900000 / (this.w * this.h))) : scale
-    this.ren.setPixelRatio(pixels)
-    this.ren.setSize(this.w, this.h, false)
+    if(this.hd)this.configureHD()
+    else {
+      this.ren.setPixelRatio(pixels)
+      this.ren.setSize(this.w, this.h, false)
+    }
     this.over.width = this.w * this.dpr
     this.over.height = this.h * this.dpr
     this.g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0)
@@ -755,6 +827,7 @@ export class View {
     const pos=this.sun.target.position
     pos.set(Math.round(cam.position.x*20)/20,1.8,Math.round(cam.position.z*20)/20)
     this.sun.position.copy(pos).add(new V(8.2,15,-4.7))
+    if(this.hd)this.lighting.update(s)
     this.depot.visibility(cam)
     this.ren.render(this.scene,cam)
     this.g.clearRect(0,0,this.w,this.h)
@@ -782,7 +855,7 @@ export class View {
       m.quaternion.copy(f.q)
     }
   }
-  draw(s, gauges = s) {
+  draw(s, gauges = s, prepareOnly = false) {
     this.looseSteel(s)
     const inspect = this.mode === 'Blades'
     const partial = inspect && !s.load ? s.focusBox : null
@@ -797,8 +870,9 @@ export class View {
     // Choose the active glass before painting this frame's instrument layout.
     this.monitor.place(s)
     this.truck.update(s, gauges)
-    if (s.dock && !this.dockSpot) this.dockSpot = new DockSpot(this.scene, this.truck.dock.cab.blueSpot)
-    this.dockSpot?.update(s)
+    if (!this.hd && s.dock && !this.dockSpot) this.dockSpot = new DockSpot(this.scene, this.truck.dock.cab.blueSpot)
+    if(!this.hd)this.dockSpot?.update(s)
+    else if(this.dockSpot)this.dockSpot.spot.visible=false
     if (this.touch) {
       const deck = this.truck.deck
       const grip = s.picker ? this.truck.pickerCab.control : s.dock ? deck.dockControls.control : deck.control
@@ -832,11 +906,19 @@ export class View {
       this.parked.update(this.fleet.units,this.fleet.active,this.cam.position,null,this.touch && this.low)
     }
     if (!s.picker && this.mode === 'Cab' && !document.getElementById('fovPanel').hidden) this.sight.status(this)
-    const pos = this.sun.target.position
-    pos.set(Math.round(s.o.x * 20) / 20, 1.8, Math.round((s.o.z - 1) * 20) / 20)
-    this.sun.position.copy(pos).add(new V(8.2, 15, -4.7))
+    if(this.hd)this.lighting.update(s)
+    else {
+      const pos = this.sun.target.position
+      pos.set(Math.round(s.o.x * 20) / 20, 1.8, Math.round((s.o.z - 1) * 20) / 20)
+      this.sun.position.copy(pos).add(new V(8.2, 15, -4.7))
+    }
+    if(prepareOnly){
+      this.depot.visibility(this.cam)
+      this.scene.updateMatrixWorld()
+      return
+    }
     if (!s.picker) {
-      if (!this.touch || !this.low) this.depot.visibility(null)
+      if (!this.hd && (!this.touch || !this.low)) this.depot.visibility(null)
       this.monitor.draw(s, true)
     }
     if(this.detail>=0 && this.mode==='Orbit') return drawDetail(this,s)

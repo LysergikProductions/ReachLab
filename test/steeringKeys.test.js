@@ -150,13 +150,15 @@ test('A moving lock reversal crosses centre identically in the live, local and w
       if(s.steer>=5*DEG) to??=i
     }
     near(s.steerCross,1)
-    // The taper and catch still leave time to stop near straight.
-    assert.ok((to-from)*DT>.20 && (to-from)*DT<.38)
+    // A held Reach key sweeps through. The picker still catches at zero.
+    const time=(to-from)*DT
+    if(s.picker)assert.ok(time>.20 && time<.38)
+    else assert.ok(time>.12 && time<.20)
     assert.ok(!s.tip)
   }
 })
 
-test('A fresh press ramps linearly with a shorter time to full rate at lower ground speeds',()=>{
+test('A fresh press eases on the 7500 and rises linearly on the 5500, faster at lower ground speeds',()=>{
   for(const truck of ['7500','5500']) for(const hz of [60,120,240]) for(const sign of [-1,1]){
     setPhysicsRate(hz)
     const s=new Sim({truck,assist:false})
@@ -171,7 +173,8 @@ test('A fresh press ramps linearly with a shorter time to full rate at lower gro
         s.steering({keySteer:true,steer:sign})
         const t=i/hz, progress=Math.min(1,Math.max(0,(t-.1)/(peak-.1)))
         const rise=Math.min(peak,Math.max(.1,t))-.1
-        const area=.08*Math.min(.1,t) + rise*(.08+.46*progress) + Math.max(0,t-peak)
+        const mean=truck==='7500' ? progress**2*(1-progress/2) : progress/2
+        const area=.08*Math.min(.1,t) + rise*(.08+.92*mean) + Math.max(0,t-peak)
         near(sign*s.steer,rate*area)
         near(s.steerRise,progress)
         assert.equal(s.steerCross,null)
@@ -190,7 +193,10 @@ test('Changing travel speed and Shift during a fresh turn preserves ramp progres
     const start=s.steer
     s.steerFor(1,.05,true,true)
     near(s.steerRise,.50)
-    near(s.steer-start,1.6*.35*.05*(.08+.92*.375))
+    // Mean of the cubic on [.25, .50] via Simpson quadrature.
+    const f=x=>x*x*(3-2*x)
+    const mean=truck==='7500' ? (f(.25)+4*f(.375)+f(.5))/6 : .375
+    near(s.steer-start,1.6*.35*.05*(.08+.92*mean))
     s.groundSpeed=6/3.6
     s.steerFor(1,.1625,true,false)
     near(s.steerRise,1)

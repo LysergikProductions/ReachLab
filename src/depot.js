@@ -137,7 +137,7 @@ function stockShade(matrix, b, s) {
   )
 }
 export class Depot {
-  constructor(scene, low = false, touch = false) {
+  constructor(scene, low = false, touch = false, preparingHD = false) {
     this.low = low
     this.touch = touch
     this.scene = scene
@@ -171,7 +171,7 @@ export class Depot {
     ])
     this.floor = new T.Mesh(
       floor,
-      new T.MeshStandardMaterial({ map: floorTexture(low), roughness: 0.88, metalness: 0.04 }),
+      new T.MeshStandardMaterial({ map: floorTexture(low, preparingHD), roughness: 0.88, metalness: 0.04 }),
     )
     this.floor.receiveShadow = true
     this.floor.add(wireInlays(), aisleStops())
@@ -185,15 +185,22 @@ export class Depot {
       box(this.grate, gray, i * 0.045, 0.014, 0, 0.025, 0.009, 2 * Math.sqrt(0.316 ** 2 - (i * 0.045) ** 2))
     batch(this.grate)
     this.updateLighting()
-    if (touch) {
-      // These frames never move. Their visibility still follows the camera.
-      for (const root of [this.wall, this.racks, this.pushFrame]) {
-        root.updateMatrixWorld(true)
-        root.traverse(part => { part.matrixAutoUpdate = part.matrixWorldAutoUpdate = false })
-      }
+    if (touch) this.freezeStatic()
+  }
+  freezeStatic() {
+    if (this.staticFrozen) return
+    // The frames never move. Stock, doors, lights and plates stay dynamic.
+    for (const root of [this.wall, this.racks, this.pushFrame]) {
+      root.updateMatrixWorld(true)
+      root.traverse(part => { part.matrixAutoUpdate = part.matrixWorldAutoUpdate = false })
     }
+    this.staticFrozen = true
   }
   buildStock(s) {
+    // The synchronous path is retained for normal runs and live changes.
+    for (const _ of this.stockBatches(s)) { /* drain without waiting */ }
+  }
+  *stockBatches(s) {
     this.sim = s
     releaseBatch(this.stockRoot)
     // Reserve stock slots for every pallet once, including any on the
@@ -238,10 +245,16 @@ export class Depot {
       section.items.push(item)
       groups.set(node, item)
     }
-    for (const b of s.stock) add(b.p, b)
+    let count=0
+    for (const b of s.stock) {
+      add(b.p,b)
+      if(++count%32===0)yield count/s.stock.length
+    }
     if (s.load) add(s.load, null)
     this.sections=Array.from(sections.values())
-    for(const {root} of this.sections) batch(root, true, (m, batch, i) => {
+    for(const {root} of this.sections) {
+      yield 1
+      batch(root, true, (m, batch, i) => {
       const item = groups.get(m.parent)
       const part = { batch, i, local: m.matrix.clone() }
       item.parts.push(part)
@@ -254,7 +267,8 @@ export class Depot {
       if (tankMesh(m)) item.tank = { batch, i }
       // Each material in this group shares its live, conservatively padded bounds.
       batch.boundingSphere ??= new T.Sphere()
-    })
+      })
+    }
     for (const section of this.sections) {
       section.labels = section.root.children.filter(m => m.isInstancedMesh && m.material instanceof FreightLabel)
       if (!this.touch) continue
@@ -300,6 +314,8 @@ export class Depot {
     // main pass, also retain nearby casters outside the viewing cone for
     // the local directional shadow map centred at the eye or truck.
     const eye=cam?.position || this.sim?.o
+    if(this.compactor) this.compactor.labels.visible =
+      !cam || this.compactor.labelCentre.distanceTo(eye)<maxLabelRange
     const f=cam && this.frustum.setFromProjectionMatrix(
       this.clip.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse))
     const relevant=b=>!f || f.intersectsBox(b) || (!this.low &&

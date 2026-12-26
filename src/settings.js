@@ -658,7 +658,13 @@ export function setup(onApply, showCabSettings) {
             ['height', 'extension', 'tilt', 'shift'].includes(id))
       }
     $('hydro').style.opacity = ['rack', 'pick', 'drum'].includes(draft.spawn) ? 0.55 : 1
-    for (const id of ['limits', 'assist', 'low']) $(id).checked = !!draft[id]
+    for (const id of ['limits', 'assist']) $(id).checked = !!draft[id]
+    $(draft.low?'low':draft.hd?'hd':'standard').checked=true
+    $('hdPixelsRow').hidden=!draft.hd
+    $('hdPixels').value=draft.hdPixels || 'native'
+    $('bayRow').hidden = draft.truck!=='4250' || !draft.hd || draft.spawn!=='dock'
+    $('bayDoor').value=String(draft.dockDoor || 2)
+    if(!$('bayRow').hidden) $('brief').textContent='Face Dock '+$('bayDoor').value.padStart(2,'0')+'. F7 switches the work lights. Open the trailer panel to aim the dock lamp.'
     note()
   }
   function exitTrailer(loc) {
@@ -791,7 +797,14 @@ export function setup(onApply, showCabSettings) {
       draft.mass = +b.dataset.kg
       paint()
     }
-  for (const id of ['limits', 'assist', 'low', 'liquidMotion', 'snow', 'dockJoints', 'suspension'])
+  for(const radio of document.querySelectorAll('[name=Graphics]')) radio.onchange=()=>{
+    draft.low=$('low').checked
+    draft.hd=$('hd').checked
+    paint()
+  }
+  $('hdPixels').onchange=()=>{draft.hdPixels=$('hdPixels').value}
+  $('bayDoor').onchange=()=>{draft.dockDoor=+$('bayDoor').value;paint()}
+  for (const id of ['limits', 'assist', 'liquidMotion', 'snow', 'dockJoints', 'suspension'])
     $(id).onchange = () => {
       draft[id] = $(id).checked
       if (id === 'limits') showTurnLimits()
@@ -799,7 +812,7 @@ export function setup(onApply, showCabSettings) {
     }
   $('defaults').onclick = () => {
     modelDrafts.clear()
-    draft = { ...def, spawn: 'order', deadman: 'immediate', low: !!draft.low }
+    draft = { ...def, spawn: 'order', deadman: 'immediate', low: !!draft.low, hd:!!draft.hd }
     configurePicker(draft, {})
     paint()
   }
@@ -834,7 +847,7 @@ export function setup(onApply, showCabSettings) {
     try {
       localStorage.setItem(ratioKey(draft.truck), String(draft.tillerRatio))
     } catch {}
-    onApply({ ...draft })
+    onApply({ ...draft, dockDoor:draft.hd ? draft.dockDoor : undefined })
   }
   return (cfg) => {
     modelDrafts.clear()

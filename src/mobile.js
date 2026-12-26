@@ -276,6 +276,9 @@ export function wireTouch({view, inspector, gauges, state, blocked, release, ped
     el('touchGrip').hidden=el('gripButton').hidden
     el('touchSeeLoad').hidden=view.mode!=='Blades' || el('seeLoad').disabled
     el('touchMonitor').hidden=view.mode!=='Cab'
+    el('touchLights').hidden=!view.hd || !sim.dock || !!walker
+    text('touchLights','Work lights · '+(view.workLights?'On':'Off'))
+    pressed('touchLights',!!view.workLights)
     el('touchStep').hidden=el('step').hidden
     el('touchTurn').checked=view.autoLook
     el('touchFov').value=view.cabFov

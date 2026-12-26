@@ -4,6 +4,8 @@ import {Box3, Color, Frustum, Group, Matrix4, PerspectiveCamera, Quaternion, Vec
 import {cargo, Depot} from '../src/depot.js'
 import {batch} from '../src/art.js'
 import {FreightLabel} from '../src/freightLabel.js'
+import {createCompactor} from '../src/compactorArt.js'
+import {compactor} from '../src/compactor.js'
 import {PushArt} from '../src/pushArt.js'
 import {palletBox} from '../src/geometry.js'
 import {freight} from '../src/freight.js'
@@ -113,6 +115,31 @@ test('Different pallet weights stay batched and only their labels cull at distan
   assert.equal(paper.length,2)
   assert.ok([...labels,...paper].every(({material:m}) =>
     m.transparent && !m.depthWrite && m.polygonOffset && m.polygonOffsetUnits < 0))
+})
+
+test('Dock 12 hides its printed panels at distance without hiding the compactor', t => {
+  const depot=stockDepot(t)
+  depot.sections=[]
+  const root=depot.compactor=createCompactor(depot.scene)
+  const {labels,labelCentre}=root
+  assert.ok(labelCentre.distanceTo(new Vector3(compactor.face+.113,2.456,compactor.centre))<1e-6)
+  assert.ok(labels.material instanceof FreightLabel)
+  assert.ok(labels.material.polygonOffset && labels.material.polygonOffsetUnits<0 && !labels.material.depthWrite)
+  const camera=new PerspectiveCamera(90,1,.026,185)
+  for(const low of [true,false]){
+    depot.low=low
+    depot.sim={o:labelCentre}
+    for(const distance of [3,40,39.9999,40.0001,16,4]){
+      camera.position.copy(labelCentre)
+      camera.position.x+=distance
+      camera.updateMatrixWorld()
+      depot.visibility(camera)
+      assert.equal(labels.visible,distance<16)
+      assert.ok(root.visible && root.children.some(m=>m!==labels && m.visible))
+      depot.visibility(null) // The fork camera gets its own distance fade.
+      assert.ok(labels.visible)
+    }
+  }
 })
 
 test('A loose cart near the eye restores detailed rolling hardware even far from the docks', () => {

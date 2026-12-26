@@ -261,6 +261,7 @@ function instrument(root, body, model, fullScaleKmh) {
   lcd.minFilter = T.LinearMipmapLinearFilter
   const screen = decal(body, lit(lcd), 0, .0035, .0202, .168, .086625)
   screen.name = 'Live lift, load and travel instruments'
+  screen.material.userData.instrumentLCD = true
   let last
   function update(s, gauges = s, preview = false) {
     const off = displayOff(s)

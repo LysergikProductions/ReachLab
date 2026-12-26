@@ -1,4 +1,4 @@
-# ReachLab 3.0.9 technical reference
+# ReachLab 3.1.0 technical reference
 
 Open **ReachLab.html** in a WebGL 2 browser with JavaScript enabled. The [launch screen](src/launch.js) opens before the 3D renderer. Its previews are embedded WebPs rendered from the simulator by `python qa/launch-art.py`. Choosing a truck opens its load and environment controls. The 5500 with a 29 kg pallet starts in aisle A. The [feature guide](features.md) covers all three models and the loading dock. The older 4250 and 7500 static export notes below apply to those vehicles only.
 
@@ -500,11 +500,17 @@ The scale of 100 rpm and the 25% asymptote are simulator tuning choices. Both cu
 
 ### Short taps and centre crossings
 
-**7500 Reach and 5500 Order Picker.** A/D and the mobile steering arrows start at 8% of the normal rate for 100 ms. At rest, a 50 ms tap from straight moves the axle 0.37° and a 100 ms tap moves it 0.73°. The rate then rises linearly to 100%. The time to reach that limit depends on ground speed, including while the key is held. When unwinding, the request still rises along a smooth curve to 130% at 450 ms on the Reach and 550 ms on the Order Picker.
+**7500 Reach and 5500 Order Picker.** A/D and the mobile steering arrows start at 8% of the normal rate for 100 ms. At rest, a 50 ms tap from straight moves the axle 0.37° and a 100 ms tap moves it 0.73°. On a fresh turn the rate then rises to 100% with a cubic smoothstep on the Reach and a linear ramp on the Order Picker. The time to reach that limit depends on ground speed, including while the key is held. When unwinding, the request still rises along a smooth curve to 130% at 450 ms on the Reach and 550 ms on the Order Picker.
 
-**Approaching straight.** Let A be the absolute angle remaining. Over the last 6°, the return rate is limited to a fraction √(0.08² + (1.30² − 0.08²) × A / 6°) of the normal rate. At constant travel speed, this gives constant angular deceleration once the limit takes effect. The 8% minimum lets small taps reach exactly zero. The simulator splits a tick at the point where the rising request meets the limit and again at straight.
+**7500 lock-to-lock sweep.** With a key held, the steering passes straight without a pause. At rest the return shoulder begins 14° from centre at 119.2°/s. The two sides meet at a point at 35°/s. The outward curve levels off at 91.7°/s by 18°. The angle follows the axle, even after turning the handwheel past its stop. Ground speed and Shift scale the whole curve. A brief correction that reaches zero within the first 100 ms stops there for the remainder of that tap window.
 
-**Holding through centre.** The wheel pauses exactly at zero. A key release in Hold mode leaves it there. Keeping the key down starts the opposite turn with a smooth rise from zero to the normal rate. A short tap that reaches centre waits out the rest of its first 100 ms before it can enter the opposite turn.
+In src/reachSweep.js, let u = max(0, 1 − |angle| / width). The fraction of the drop from the maximum rate to the centre rate is 0.75u^3.25 + 0.25u^20 on return and 0.81u^3.75 + 0.19u^40 on departure. Both slope and curvature reach zero at each outer shoulder. The simulator integrates the inverse rate at 0.005° intervals, then advances through that table without rounding to an angle grid. The 35°/s minimum is instantaneous. A single tick may span both sides and report a higher average.
+
+Regenerate the [interactive comparison](verification/steering-preview.html) with `node qa/steering-preview.mjs`. Run `node --test test/reachSweep.test.js` for the shoulder, timestep and symmetry checks, or `node qa/steering-sweep.mjs` for moving reversals.
+
+**5500 approaching straight.** Let A be the absolute angle remaining. Over the last 6°, the return rate is limited to a fraction √(0.08² + (1.30² − 0.08²) × A / 6°) of the normal rate. At constant travel speed, this gives constant angular deceleration once the limit takes effect. The 8% minimum lets small taps reach exactly zero. The simulator splits a tick at the point where the rising request meets the limit and again at straight.
+
+**5500 holding through centre.** The wheel pauses exactly at zero. A key release in Hold mode leaves it there. Keeping the key down starts the opposite turn with a smooth rise from zero to the normal rate. A short tap that reaches centre waits out the rest of its first 100 ms before it can enter the opposite turn.
 
 | Absolute ground speed | Fresh press to full rate | Pause at 0° | Rise to full rate | From straight to half rate |
 | --- | ---: | ---: | ---: | ---: |
@@ -512,7 +518,7 @@ The scale of 100 rpm and the 25% asymptote are simulator tuning choices. Both cu
 | 6 km/h | 425 ms | 50 ms | 130 ms | 115 ms |
 | 12 km/h and above | 550 ms | 60 ms | 160 ms | 140 ms |
 
-The fresh turn, pause and recovery use the same blend. For ground speed v, set x = clamp(|v| / (12 km/h), 0, 1) and b = x²(3 − 2x). A fresh turn takes (300 + 250b) ms including the 100 ms tap interval. A reversal pauses for (40 + 20b) ms and ramps up over (100 + 60b) ms. Only the reversal uses the cubic shape to build speed after the pause. The simulator stores progress through each interval so changes in speed take effect without restarting the curve. This timing uses ground speed even if the drive wheel spins. Each truck keeps its own rate ceiling.
+On the 5500 the fresh turn, pause and recovery use the same blend. For ground speed v, set x = clamp(|v| / (12 km/h), 0, 1) and b = x²(3 − 2x). A fresh turn takes (300 + 250b) ms including the 100 ms tap interval. A reversal pauses for (40 + 20b) ms and ramps up over (100 + 60b) ms. Only the reversal uses the cubic shape to build speed after the pause. The simulator stores progress through each interval so changes in speed take effect without restarting the curve. This timing uses ground speed even if the drive wheel spins. Each truck keeps its own rate ceiling.
 
 Shift scales the rate by 0.35. Releasing or reversing the key clears the catch and the rise. Direct handwheel input, wire guidance and auto-centring have their own responses.
 

@@ -15,7 +15,14 @@
 .rateLine{margin:10px 0 17px}
 #useRate{border-color:#44525d;font-size:12px}
 #compare button:disabled{opacity:.5;cursor:default}
-.routeHeader{border-top:1px solid var(--line);padding-top:17px}
+.routeHeader{border-top:1px solid var(--line);padding-top:14px;flex-wrap:wrap}
+.routeChoices{display:flex;gap:6px}
+.routeChoices button{font-size:12px;gap:8px;background:#0f151c;padding-inline:11px}
+.routeChoices button[aria-pressed=true]{background:#182f31;color:var(--teal);border-color:#4dcbbb}
+#compare .routeChoices button:hover{border-color:#6fa19d}
+#compare.dockReplay #compareRuns{grid-template-columns:1fr}
+#compare.dockReplay #runVisual{color:#0f1a1d;background:var(--teal);border-color:var(--teal)}
+#compare.dockReplay #testResults tr>:is(:nth-child(2),:nth-child(3)){display:none}
 .routeHeader h2{font-size:17px}
 .routeHeader span,#replayLabel{color:var(--gold);font:500 11px var(--mono);letter-spacing:.08em}
 #compare .routeText{margin:8px 0 15px}
@@ -46,3 +53,13 @@
 #testResults .referenceRow td {padding-block:3px;font-size:11px;color:#aeb9c7;background:none}
 #compare #referenceNote{font-size:11px;color:#b2cec9;margin:8px 0;overflow-wrap:anywhere}
 @media(max-width:590px){#compare .buttons{flex-wrap:wrap}#compare .dtitle,#compare .buttons{padding:10px 15px}}
+@media(min-width:801px) and (max-height:800px){
+  #compare .dtitle,#compare .buttons{padding-block:10px}
+  #compare .body{padding-block:12px}
+  .rateLine{margin:7px 0 10px}
+  .routeHeader{padding-top:10px}
+  #compare .routeText{margin:6px 0 10px}
+  #compare .rateProgress{margin:10px 0 8px}
+  #testStatus{min-height:20px}
+  #testResults th,#testResults td{padding-block:6px}
+}

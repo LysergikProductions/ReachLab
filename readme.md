@@ -1,10 +1,30 @@
-# ReachLab 3.0.9
+# ReachLab 3.1.0
 
 Pick a mixed order from a warehouse rack with the ReachWorks 5500. Unload trailers with the 4250 Dockstocker or put freight away with the 7500 single reach. All three trucks share one warehouse, and the physics, instruments, audio and 3D models run offline.
 
 [Play ReachLab](https://lysergikproductions.com/reachlab/) · [Play on mobile](https://lysergikproductions.com/reachlab/#touch) · [English](https://lysergikproductions.com/) · [Français](https://lysergikproductions.com/fr/) · [Standalone simulator](ReachLab.html)
 
-[![A 7500 working the pushback lane over the open trailer at Dock 09](screenshots/dock-09.jpg)](https://lysergikproductions.com/reachlab/)
+## Try the new 7500 steering
+
+At rest, hold **A** until full left lock. Release it and hold **D** all the way to the right. The return rate reaches 119.2°/s, falls to 35°/s at straight, then climbs to 91.7°/s on the other side. Press **F** to centre exactly. The same response applies in the opposite direction.
+
+[Compare full sweeps with 3.0.9 and the sketch](verification/steering-preview.html) · [Steering model and checks](REFERENCE.md#short-taps-and-centre-crossings)
+
+## Try the lights
+
+Open **ReachLab.html** locally in Chrome. Choose **Dockstocker → HD → 09 · Empty container**. The corrugated box has no interior fixtures. The yellow lamp at the door starts on. Press `\` to turn it off, drive in forks first and press **F7**. Look up to operate the rocker under the overhead guard. The truck’s rear blue beam also follows the model and casts shadows.
+
+Compare that view with **07 · Empty trailer**, which has a channelled metal floor and five twin-strip lights. The [HD guide](features.md#hd-lighting) describes all five bays, lamp controls, performance checks and rendering limits.
+
+The HD loader renders six overlapping views behind the loading screen. Your first look around the cab should need fewer new uploads. The simulation clock stays stopped until the first normal frame finishes. [First-look checks](verification/hd-first-look.md)
+
+HD starts at **Native** to keep the instrument display and warehouse sharp. On a 2560 × 1440 canvas this uses all 2560 × 1440 pixels. For more headroom, select **Auto** or **Fixed · 75%**. Press **F3** to see the active scale.
+
+This release restores the original soft shadow filter. The shadow camera travels with the truck, so a straight run no longer moves the overhead guard through the shadow grid. Small ceiling reflections on curved grips are filtered, while broad reflections on the painted hood and the diffuse light around the drain remain visible.
+
+Desktop still starts in Standard at 240 TPS. Touch still starts in Low at 120 TPS. HD is optional and keeps the selected tick rate. **F6 → Dock 07 → Test in 3D** compares 60, 120 and 240 TPS at the current graphics quality. It can save a local JSON report.
+
+## Earlier releases
 
 ## New in 3.0.9
 

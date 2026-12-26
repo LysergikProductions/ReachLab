@@ -1,5 +1,5 @@
 <dialog id="compare" aria-labelledby="compareTitle">
- <div class="dtitle"><div><small>REACHLAB &nbsp; / &nbsp; 3.0.9</small><h1 id="compareTitle">Physics &amp; performance</h1></div>
+ <div class="dtitle"><div><small>REACHLAB &nbsp; / &nbsp; 3.1.0</small><h1 id="compareTitle">Physics &amp; performance</h1></div>
  <button class="exit" aria-label="Close" data-ico="close"></button></div>
  <div class="body">
   <div class="rateChoices" aria-label="Fixed physics rate" role="group">
@@ -8,15 +8,22 @@
    <button data-tps="240"><strong>240 <small>TPS</small></strong><span>4.17 ms per tick</span></button>
   </div>
   <div class="rateLine"><span id="rateExplain"></span><button id="useRate">Restart at 240 TPS</button></div>
-  <div class="routeHeader"><h2>Compare all three rates</h2><span>PALLET 01 &nbsp; / &nbsp; 12 s</span></div>
-  <p class="routeText">Start with the forks at 92 mm. Pick up 1,100 kg, extend, shift, lift through the mast changeover, retract and brake in reverse. Every run uses the same timed inputs.</p>
+  <div class="routeHeader">
+    <h2>Compare all three rates</h2>
+    <div class="routeChoices" role="group" aria-label="Benchmark route">
+      <button id="palletRoute" aria-pressed="true">Pallet 01 <span>12 s</span></button>
+      <button id="dockRoute" aria-pressed="false">Dock 07 <span>17 s</span></button>
+    </div>
+  </div>
+  <p class="routeText" id="palletRouteInfo">Pick up 1,100 kg with the 7500, extend, shift, lift through the mast changeover, retract and brake in reverse. The 3D replay uses Orbit view.</p>
+  <p class="routeText" id="dockRouteInfo" hidden>Drive the 4250 into the empty trailer at Dock 07, then look back and reverse out. The 90° cab view includes a live fork monitor. HD switches on both work lights for the test.</p>
   <div id="compareRuns">
-    <div><button id="runCompute" class="primary">Test physics</button><span>Six timed runs per rate after warm-up. Lower ms per simulated second is better.</span></div>
-    <div><button id="runVisual">Test in 3D</button><span>One replay per rate with your graphics settings. Allow at least 36 s. Keep this tab active.</span></div>
+    <div id="computeGroup"><button id="runCompute" class="primary">Test physics</button><span>Six timed runs per rate after warm-up. Lower ms per simulated second is better.</span></div>
+    <div><button id="runVisual">Test in 3D</button><span>One replay per rate with your graphics settings. Allow at least <b id="testDuration">36 s</b>. Keep this tab active.</span></div>
   </div>
   <div class="rateProgress"><i id="testProgress"></i></div>
-  <div id="testStatus" role="status">Both tests leave your truck in place. Audio and prediction are off during testing.</div>
-  <table id="testResults"><thead><tr><th>Rate</th><th title="Median wall time for one simulated second, physics only">ms / sim s</th><th title="Physics throughput relative to real time">Speed</th><th title="Draws per real second">3D FPS</th><th title="95th percentile animation frame interval">P95 ms</th><th title="Live solver steps per real second during 3D replay">Live TPS</th><th title="Chassis position difference from 240 TPS at 12 seconds">Δ vs 240</th></tr></thead>
+  <div id="testStatus" role="status">Your run resumes after testing. Audio and prediction are off during the replay.</div>
+  <table id="testResults"><thead><tr><th>Rate</th><th title="Median wall time for one simulated second, physics only">ms / sim s</th><th title="Physics throughput relative to real time">Speed</th><th title="Draws per real second">3D FPS</th><th title="95th percentile animation frame interval">P95 ms</th><th title="Live solver steps per real second during 3D replay">Live TPS</th><th title="Chassis position difference from 240 TPS at the end of the test">Δ vs 240</th></tr></thead>
   <tbody id="testBody"></tbody></table>
   <p id="referenceNote" hidden></p><p class="rateNote">P95 shows the frame interval that 95% of frames meet. Δ compares final truck positions. Differences measure agreement between simulations. The 240 TPS run is a simulation reference. Real truck accuracy remains unverified.</p>
  </div>

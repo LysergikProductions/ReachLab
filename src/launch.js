@@ -5,13 +5,21 @@ const kg = n => n.toLocaleString('en-CA') + ' kg'
 
 // Run before any physics, input listeners or WebGL allocations. Preferences
 // edited in Setup are independent of this fresh-launch choice.
-export function quickStart(begin) {
+export function quickStart(begin, initial = 'standard') {
   const dialog = el('quickStart'), choices = el('startChoose'), options = el('startOptions')
   const look = el('startLook'), snow = el('startSnow'), mass = el('startMass')
   const buttons = [...dialog.querySelectorAll('[data-start-truck]')]
   el('startBrand').append(document.querySelector('header .brand').cloneNode(true))
   let truck, trigger
   let previousMass
+  const quality=()=>dialog.querySelector('[name=startGraphics]:checked').value
+  el('start'+initial).checked=true
+  function showBays(){
+    el('startPixelsRow').hidden=quality()!=='hd'
+    const visible=truck==='4250' && quality()==='hd'
+    el('startBayRow').hidden=el('startLightHint').hidden=!visible
+  }
+  for (const input of dialog.querySelectorAll('[name=startGraphics]')) input.onchange=showBays
   const order = () => truck === '5500' && mass.valueAsNumber === def.palletKg
   function readout() {
     // Zero is empty forks. The first physical load is the pallet itself.
@@ -47,6 +55,7 @@ export function quickStart(begin) {
     el('startPallet').textContent = truck === '5500' ? 'Order run' : 'Bare pallet'
     el('startMax').textContent = 'Max ' + kg(cap)
     readout()
+    showBays()
     step(true)
   }
   mass.oninput = readout
@@ -66,6 +75,12 @@ export function quickStart(begin) {
     if (!dialog.open || options.hidden) return
     const run = {truck, mass:mass.valueAsNumber, spawn:order() ? 'order' : 'open',
       snow:snow.checked, autoLook:look.checked}
+    run.graphics=quality()
+    run.hdPixels=el("startPixels").value
+    if(!el('startBayRow').hidden && +el('startBay').value){
+      run.dockDoor=+el('startBay').value
+      run.spawn='dock'
+    }
     dialog.close()
     dialog.remove()
     begin(run)

@@ -1,4 +1,6 @@
 import { clamp, DEG } from './spec.js'
+import { unwindFactor, sweepGain, advanceSweep, departureWidth } from './reachSweep.js'
+export { unwindFactor }
 
 // The 4250 retains its original 12% start and 550 ms ramp.
 // Integrate over the exact active interval of each key press.
@@ -15,7 +17,6 @@ function steeringTime(held, dt) {
 
 // The original tap response is symmetric through 100 ms. Ease the extra
 // return rate in with a second smoothstep that finishes at the same 550 ms.
-export const unwindFactor = 1.3
 const tapTime = 0.10
 const fadeTime = dockRampSeconds - tapTime
 function bonusIntegral(t) {
@@ -54,7 +55,7 @@ function dockStep(angle, command, held, dt, rate) {
   return -angle + command * steeringTime(held+cross, dt-cross) * rate
 }
 
-// Preserve short taps, then raise the rate linearly on a fresh turn.
+// Keep the initial tap interval on both the Reach and Order Picker.
 const pickerReturnSeconds = .55
 const reachReturnSeconds = .45
 const tapRate = .08
@@ -73,7 +74,11 @@ function turnStep(s, held, dt, duration) {
   const rise = Math.min(active, (1-start)*span)
   const end = Math.min(1, start + rise/span)
   s.steerRise = end
-  return tapRate*dt + (1-tapRate)*(rise*(start+end)/2 + (active-rise))
+  // Soften both ends of a fresh Reach press. The full duration and total
+  // travel are unchanged. The picker retains its original linear rise.
+  const integral = x => x*x*x*(1-x/2)
+  const area = s.picker ? rise*(start+end)/2 : span*(integral(end)-integral(start))
+  return tapRate*dt + (1-tapRate)*(area + (active-rise))
 }
 
 // A return keeps building speed until the wheel needs to brake for centre.
@@ -101,7 +106,7 @@ function speedBlend(s) {
 export function catchSeconds(s) { return .040 + .020*speedBlend(s) }
 export function exitRampSeconds(s) { return .100 + .060*speedBlend(s) }
 
-// A held key pauses at straight (-1 to 0), then accelerates into the
+// On the picker a held key pauses at straight (-1 to 0), then accelerates into the
 // opposite turn (0 to 1). Store progress so changing speed mid-turn
 // cannot skip or repeat a part of the ramp. A release clears both stages.
 function exitStep(s, dt, heldEnd, rate) {
@@ -125,15 +130,50 @@ function exitStep(s, dt, heldEnd, rate) {
   return rate*(span*(area(end)-area(start)) + (dt-rise))
 }
 
-// Constant deceleration over the last six degrees. Squared rate is linear
+// The requested return speed rises with key duration while the angular
+// limit falls toward straight. Solve their meeting time once. After that
+// both sides of the sweep use the same integrated angle coordinate.
+function reachReturn(s, command, held, dt, rate) {
+  const x = command*s.steer
+  const finish = next => {
+    if (next >= 0) s.steerCross = Math.min(1, next/departureWidth)
+    return command*(next-x)
+  }
+  if (s.steerCross != null || held >= reachReturnSeconds) {
+    const time = s.steerCross===0 ? Math.min(dt,held+dt-tapTime) : dt
+    return time>1e-12 ? finish(advanceSweep(x,rate*time)) : 0
+  }
+  const start = returnArea(held,reachReturnSeconds)
+  const free = t => x + rate*(returnArea(held+t,reachReturnSeconds)-start)
+  const limited = t => returnGain(held+t,reachReturnSeconds) >= sweepGain(Math.min(0, free(t)))
+  if (free(dt)<0 && !limited(dt)) return command*(free(dt)-x)
+  let lo=0, hi=dt
+  if (!limited(0)) {
+    for (let i=0;i<42;i++) {
+      const mid=(lo+hi)/2
+      if (free(mid)>=0 || limited(mid)) hi=mid
+      else lo=mid
+    }
+  } else hi=0
+  // Preserve a deliberate short correction that gets to straight before
+  // the tap window ends. A held lock-to-lock sweep never waits here.
+  const entry = Math.min(0,free(hi))
+  const left = entry > -1e-12 ? Math.min(dt-hi,held+dt-tapTime) : dt-hi
+  if (left<=1e-12 && entry > -1e-12) return finish(0)
+  return finish(advanceSweep(entry,rate*left))
+}
+
+// Picker only. Constant deceleration over the last six degrees. Squared rate is linear
 // in angle, ending at the tap rate so even tiny adjustments reach zero.
 const brakeSlope = (unwindFactor**2 - tapRate**2)/centreBand
 export function keyboardStep(s, command, dt, rate) {
   const held = Math.abs(s.steerHold)
   const remaining = -command * s.steer
-  const duration = keyRampSeconds(s, remaining > 0)
+  const sweeping = !s.dock && !s.picker && (remaining>0 || s.steerCross!=null)
+  const duration = keyRampSeconds(s, sweeping || remaining > 0)
   s.steerHold = command * Math.min(duration, held + dt)
   if (s.dock) return dockStep(s.steer, command, held, dt, rate)
+  if (sweeping) return reachReturn(s, command, held, dt, rate)
   if (remaining <= 0) {
     if (s.steerCross != null) return command * exitStep(s, dt, held+dt, rate)
     return command * rate * turnStep(s, held, dt, duration)
