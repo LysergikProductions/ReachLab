@@ -7,9 +7,9 @@ import { forkGeometry } from './forkmesh.js'
 import { showFracture } from './fractureSurface.js'
 
 export function fragmentMesh({blade,centre}) {
-  const geo=forkGeometry(!!blade.extended,!!blade.dock,true,!!blade.picker)
+  const geo=forkGeometry(!!blade.extended,!!blade.dock,true,!!blade.picker,blade.forkSide)
   geo.userData.bend(blade)
-  const piece=new T.Mesh(geo,new ForkSteel())
+  const piece=new T.Mesh(geo,new ForkSteel().setFinish(blade))
   piece.name='Detached fork blade'
   piece.castShadow=piece.receiveShadow=true
   showFracture(piece,blade,true)

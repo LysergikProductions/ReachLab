@@ -18,7 +18,7 @@ const common = (id, spec) => {
     reach:mm(spec.reach), blade:spec.blade*1000, length:mm(spec.forkLength),
     wheelbase:mm(spec.wheelbase), halfTrack:mm(spec.front), face:mm(spec.head),
     rear:mm(spec.rearEdge), cap:spec.cap, ah:spec.capacityAh,
-    turn:dock ? [def.turnAngle1,def.turnSpeed1,def.turnAngle2,def.turnSpeed2,spec.travelMax*3.6] : null,
+    turn:dock ? [def.turnAngle1,def.turnSpeed1,def.turnAngle2,def.turnSpeed2,def.turnAngle3,def.turnSpeed3,spec.travelMax*3.6] : null,
     // Capture the brief rail take-up from the actual mast code, to the nearest mm.
     takeup:Array.from({length:241}, (_,i) => mm(mastExtension({spec,h:(handoff+i)/1000}))),
     speeds:levels.map(m => [m,...[false,true].map(lower=>+hoistRate({spec,dock},m,lower).toFixed(5))])
@@ -107,7 +107,9 @@ export function guideHTML(id,lang='en') {
     ...l, ...d, model:t.name, flavour:t.dock?l.steering:l.reach, min:t.min, max:t.max, cap:t.cap,
     locale, otherLocale:fr?'en-CA':'fr-CA', otherLabel:fr?'English':'Français',
     switchURL:(fr?'':'/fr')+'/reachlab/guides/'+id+'.html',
-    diagramTitle:t.dock?l.steerTitle:l.reachTitle, presetAngle:n(37.5)+'°',
+    diagramTitle:t.dock?l.steerTitle:l.reachTitle,
+    turnPresets:[def.turnAngle1,def.turnAngle2,def.turnAngle3]
+      .map(angle=>`<button data-turn="${angle}">${n(angle)}°</button>`).join(''),
     caption:t.dock?l.steerCaption:l.reachCaption,
     dynamic:JSON.stringify(dynamic),
     css:file('guide.css'), js:file('guide.js'), config:JSON.stringify(t),

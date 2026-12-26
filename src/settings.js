@@ -6,7 +6,7 @@ import { packPreview } from './battery.js'
 import { types, configure, receiving, drumSizes, bareTestPallet } from './freight.js'
 import { forkLength, sleeve } from './sleeves.js'
 import { thumbnails } from './thumbnails.js'
-import { def, truck, specFor, clamp, blockSize, validTillerRatio, ratioForTurns, turnsForRatio } from './spec.js'
+import { def, truck, truckDefaults, specFor, clamp, blockSize, validTillerRatio, ratioForTurns, turnsForRatio } from './spec.js'
 import { requiredLift } from './flex.js'
 import { $ } from './hud.js'
 import { coastForces, validCoast } from './coast.js'
@@ -20,7 +20,7 @@ export function savedTillerRatio(model) {
     const value = Number(localStorage.getItem(ratioKey(model)))
     if (validTillerRatio(value, spec)) return value
   } catch {}
-  return model === '4250' ? 3.25 : spec.tillerRatio
+  return truckDefaults(model).tillerRatio
 }
 const coastKey = 'reachlab.coast'
 export function savedCoast() {
@@ -157,26 +157,34 @@ export function setup(onApply, showCabSettings) {
   const showCoast = coastSelector('coast', (value) => (draft.coast = value))
   const accelerationModes = $('acceleration').children
   function showAcceleration(mode) {
-    draft.acceleration = mode
-    for (const b of accelerationModes)
-      b.setAttribute('aria-pressed', String(b.dataset.acceleration === mode))
+    // The 5500 has a fixed motor response. Keep the adjustable trucks'
+    // choice intact if the operator switches back before applying.
+    const fixed = draft.truck === '5500'
+    if (!fixed) draft.acceleration = mode
+    for (const b of accelerationModes) {
+      b.disabled = fixed
+      b.setAttribute('aria-pressed', String(b.dataset.acceleration === (fixed ? def.acceleration : mode)))
+    }
   }
   for (const b of accelerationModes) b.onclick = () => showAcceleration(b.dataset.acceleration)
-  const turnFields = ['turnAngle1', 'turnSpeed1', 'turnAngle2', 'turnSpeed2']
+  const turnFields = ['turnAngle1', 'turnSpeed1', 'turnAngle2', 'turnSpeed2', 'turnAngle3', 'turnSpeed3']
   function showTurnLimits(editing) {
     const dock = draft.truck === '4250'
     $('turnLimits').hidden = !dock
     if (!dock) return
-    const { turnAngle1, turnSpeed1, turnAngle2, turnSpeed2 } = draft
+    const { turnAngle1, turnSpeed1, turnAngle2, turnSpeed2, turnAngle3, turnSpeed3 } = draft
     $('turnFullSpeed').textContent = (specFor(draft).travelMax * 3.6).toFixed(1)
     $('turnSummary').textContent = draft.limits
-      ? turnAngle1 + '° → ' + turnSpeed1 + ' km/h  ·  ' + turnAngle2 + '° → ' + turnSpeed2 + ' km/h'
+      ? turnAngle1 + '° → ' + turnSpeed1 + ' km/h  ·  ' + turnAngle2 + '° → ' + turnSpeed2 + ' km/h  ·  ' + turnAngle3 + '° → ' + turnSpeed3 + ' km/h'
       : 'Off · Enable travel limits below'
     $('turnSummary').classList.toggle('inactive', !draft.limits)
-    // Keep a full input step between thresholds, including fractional
-    // wheel angles such as the 37.5° tight turn setting.
+    // Keep a full input step between thresholds for fractional settings too.
     $('num-turnAngle1').max = (turnAngle2 - 0.1).toFixed(1)
     $('num-turnAngle2').min = (turnAngle1 + 0.1).toFixed(1)
+    $('num-turnAngle2').max = (turnAngle3 - 0.1).toFixed(1)
+    $('num-turnAngle3').min = (turnAngle2 + 0.1).toFixed(1)
+    $('num-turnSpeed2').min = (turnSpeed3 + 0.1).toFixed(1)
+    $('num-turnSpeed3').max = (turnSpeed2 - 0.1).toFixed(1)
     $('num-turnSpeed1').min = (turnSpeed2 + 0.1).toFixed(1)
     $('num-turnSpeed2').max = (turnSpeed1 - 0.1).toFixed(1)
     for (const id of turnFields) {
@@ -616,8 +624,9 @@ export function setup(onApply, showCabSettings) {
       ? 'The 68 kg gripper holds one drum at a time. A drum resting on top is free to move. Palletised pairs travel together on forks.'
       : 'The sleeves add 50 kg and project 433 mm past the original tips. Watch for contact beyond the far side of the pallet.'
     $('liquidMotion').checked = draft.liquidMotion
-    $('setupAccelerationRow').hidden = picker
-    if (!picker) showAcceleration(draft.acceleration)
+    $('setupAccelerationRow').querySelector('small').textContent = picker
+      ? 'Fixed profile on the 5500' : 'How quickly the truck picks up speed'
+    showAcceleration(draft.acceleration)
     showCoast(draft.coast)
     showDeadman(draft.deadman)
     for (const id of choices) $(id).value = draft[id]
@@ -660,6 +669,8 @@ export function setup(onApply, showCabSettings) {
     $('hydro').style.opacity = ['rack', 'pick', 'drum'].includes(draft.spawn) ? 0.55 : 1
     for (const id of ['limits', 'assist']) $(id).checked = !!draft[id]
     $(draft.low?'low':draft.hd?'hd':'standard').checked=true
+    $('finishRow').hidden = draft.attachment !== 'forks'
+    $('forkFinish').value = draft.forkFinish
     $('hdPixelsRow').hidden=!draft.hd
     $('hdPixels').value=draft.hdPixels || 'native'
     $('bayRow').hidden = draft.truck!=='4250' || !draft.hd || draft.spawn!=='dock'
@@ -802,6 +813,7 @@ export function setup(onApply, showCabSettings) {
     draft.hd=$('hd').checked
     paint()
   }
+  $('forkFinish').onchange = () => { draft.forkFinish = $('forkFinish').value }
   $('hdPixels').onchange=()=>{draft.hdPixels=$('hdPixels').value}
   $('bayDoor').onchange=()=>{draft.dockDoor=+$('bayDoor').value;paint()}
   for (const id of ['limits', 'assist', 'liquidMotion', 'snow', 'dockJoints', 'suspension'])
@@ -812,8 +824,11 @@ export function setup(onApply, showCabSettings) {
     }
   $('defaults').onclick = () => {
     modelDrafts.clear()
-    draft = { ...def, spawn: 'order', deadman: 'immediate', low: !!draft.low, hd:!!draft.hd }
-    configurePicker(draft, {})
+    draft = { ...truckDefaults(draft.truck), low: !!draft.low, hd: !!draft.hd }
+    if (draft.truck === '5500') {
+      draft.spawn = 'order'
+      configurePicker(draft, {})
+    }
     paint()
   }
   $('apply').onclick = () => {

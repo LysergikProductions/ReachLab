@@ -293,6 +293,7 @@ export class Predictor {
       this.future.cfg.forkMu === s.cfg.forkMu &&
       this.future.cfg.turnAngle1 === s.cfg.turnAngle1 && this.future.cfg.turnSpeed1 === s.cfg.turnSpeed1 &&
       this.future.cfg.turnAngle2 === s.cfg.turnAngle2 && this.future.cfg.turnSpeed2 === s.cfg.turnSpeed2 &&
+      this.future.cfg.turnAngle3 === s.cfg.turnAngle3 && this.future.cfg.turnSpeed3 === s.cfg.turnSpeed3 &&
       this.future.cfg.limits === s.cfg.limits
     const expected = this.queue[delta - 1]
     if (same && !delta && this.last === input) return this.result

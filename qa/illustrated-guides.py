@@ -50,7 +50,7 @@ def exercise(guide, model):
         guide.locator('[data-height="1395"]').click()
         expect(guide.locator('#rail')).to_have_text('2.108 m')
         expect(guide.locator('#overall')).to_have_text('2.614 m')
-        for angle, target in [(0,'6.44'), (11,'6.44'), (37.5,'5.00')]:
+        for angle, target in [(0,'6.44'), (8,'6.44'), (25,'5.00'), (40,'4.00')]:
             guide.locator(f'[data-turn="{angle}"]').click()
             expect(guide.locator('#pathOut')).to_have_text(target)
         guide.locator('[data-turn="70"]').click()
@@ -100,16 +100,19 @@ with sync_playwright() as pw:
         expect(link).to_be_visible()
         with page.expect_popup() as popup:
             link.click()
-        guide = popup.value
-        guide.wait_for_load_state()
-        assert guide.url.startswith(('blob:', 'data:')), (model, guide.url[:100])
+        tab = popup.value
+        tab.wait_for_load_state()
+        assert tab.url.startswith(('blob:', 'data:')), (model, tab.url[:100])
+        frame = tab.wait_for_selector('iframe')
+        guide = frame.content_frame()
+        guide.wait_for_selector('h1')
         guide.evaluate('document.fonts.ready')
         for width in (1280, 375):
-            guide.set_viewport_size(dict(width=width, height=812))
+            tab.set_viewport_size(dict(width=width, height=812))
             check_layout(guide, model, width)
             exercise(guide, model)
             check_layout(guide, model, width)
-        guide.close()
+        tab.close()
         assert not errors and not external, (model, errors, external)
         print(model, 'offline guide passed at 1280 and 375 px', flush=True)
     browser.close()

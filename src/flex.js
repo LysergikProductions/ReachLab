@@ -211,7 +211,9 @@ function follow(b, target, [a, c, d, e]) {
   }
 }
 export class ForkFlex {
-  constructor(load, tilt = 0, attachment = load?.attachment, dock = load?.truck === "4250", picker = load?.truck === "5500") {
+  constructor(load, tilt = 0, attachment = load?.attachment, dock = load?.truck === "4250", picker = load?.truck === "5500", finish = {}) {
+    this.forkFinish = finish.forkFinish || 'working'
+    this.forkSerial = finish.forkSerial || 0
     this.picker = picker
     this.offset=picker?.279:B
     dock ||= picker
@@ -246,6 +248,11 @@ export class ForkFlex {
     for(const key of ['left','right']){
       const history=this[key]?.plastic
       this[key]=blade()
+      // Fragments are snapshots of one blade. Keep the cosmetic identity
+      // through a load change, a recovery and a fracture.
+      this[key].forkFinish=this.forkFinish
+      this[key].forkSerial=this.forkSerial
+      this[key].forkSide=key==='left'?-1:1
       if(history)this[key].plastic=history
     }
     if (this.dock) this.left.dock = this.right.dock = true

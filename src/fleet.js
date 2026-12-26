@@ -30,7 +30,7 @@ function spare(first, i, ratio) {
   const [model, charge, health] = roster[i], truck=i===1&&!first.picker?'5500':model, t=specFor({truck}), {x,z}=stalls[i]
   const cfg = first.cfg
   const s = new Sim({
-    ...cfg, truck, spawn:'open', kind:'cartons', attachment:'forks', mass:0,
+    ...cfg, truck, forkFinish:['light','working','heavy','light'][i], forkSerial:i+1, spawn:'open', kind:'cartons', attachment:'forks', mass:0,
     // Request full forward tilt with the hoist down. The normal spawn
     // contact solve raises the heel on chain slack to seat the blades.
     battery:t.battery, carriage:t.carriage, height:t.minLift, tilt:t.tiltDown, shift:0, extension:0,

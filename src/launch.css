@@ -15,7 +15,7 @@
 #quickStart .startTop, #quickStart .startTruck, #quickStart .startEnds,
 #quickStart label, #startSteps {display:flex; align-items:center; justify-content:space-between}
 #startBrand {display:flex;align-items:center;gap:12px}
-#startBrand::after {content:"3.1.1";font:600 10px Inter,sans-serif;letter-spacing:.09em;color:#66d4c0}
+#startBrand::after {content:"3.1.2";font:600 10px Inter,sans-serif;letter-spacing:.09em;color:#66d4c0}
 #startBrand .brand {display:flex; gap:9px}
 #startBrand .brand strong {display:block; font:700 23px Barlow,sans-serif}
 #startBrand .brand svg {width:27px; height:27px}
@@ -138,7 +138,7 @@
 .hdRow {display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:14px;font-weight:550}
 #quickStart .hdRow {border-top:1px solid #ffffff26;min-height:60px;font-size:15px}
 .hdRow>b {font-weight:550}
-#graphicsRow,#bayRow {padding:8px 0}
+#graphicsRow,#bayRow,#finishRow {padding:8px 0}
 .gfxGroup {display:flex;align-items:stretch;padding:3px;gap:2px;background:#02090d77;border:1px solid #ffffff24;border-radius:10px}
 .gfxGroup label {position:relative;cursor:pointer;flex:1 1 auto}
 .gfxGroup input {position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
@@ -146,7 +146,7 @@
 .gfxGroup input:checked+span {background:var(--teal);color:#0b2425;font-weight:680}
 .gfxGroup input:focus-visible+span {outline:2px solid white}
 .gfxGroup label:hover span {background-color:#ffffff18}
-#hdPixels,#startPixels,#bayDoor,#startBay {max-width:62%;font:540 13px Inter,sans-serif;color:#effaff;padding:8px;background:#18232b;border-radius:8px;border:1px solid #ffffff2a}
+#forkFinish,#hdPixels,#startPixels,#bayDoor,#startBay {max-width:62%;font:540 13px Inter,sans-serif;color:#effaff;padding:8px;background:#18232b;border-radius:8px;border:1px solid #ffffff2a}
 #startLightHint {font-size:12px;line-height:1.5;color:#a9e8e1;display:block;margin:-1px 0 12px}
 #lampPanel {display:flex;align-items:center;gap:9px;padding-top:10px;font-size:12px}
 #lampPanel button {white-space:nowrap;font-size:12px;padding:6px 10px}
@@ -172,7 +172,7 @@
 }
 
 #hdPixelsRow {padding:8px 0}
-#hdPixelsRow[hidden], #quickStart #startPixelsRow[hidden] {display:none}
+#finishRow[hidden],#hdPixelsRow[hidden], #quickStart #startPixelsRow[hidden] {display:none}
 @media(max-height:392px) and (min-width:500px){
  #quickStart #startBayRow {grid-column:2;grid-row:3}
  #quickStart .startLoad {grid-area:1/2/3}

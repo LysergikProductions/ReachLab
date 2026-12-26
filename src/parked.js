@@ -6,7 +6,8 @@ import { BatteryLeads } from './batteryLeads.js'
 // flex, sleeves, attachment and head transforms. The nearest machine on
 // foot borrows the high-detail live Vehicle, including the real controls.
 import * as T from 'three'
-import { batch, box, cyl, decal, group, pi, radial, releaseBatch, rod, roundBox, sign, texture } from './art.js'
+import { batch, box, cyl, decal, group, mesh, pi, radial, releaseBatch, rod, roundBox, sign, texture } from './art.js'
+import { parkedTyres } from './dockTyres.js'
 import { bakeTrim } from './trim.js'
 import { logo } from './coachwork.js'
 import { dockPivot, face, forkRot, tiltPivot, up } from './inertia.js'
@@ -21,15 +22,17 @@ import { cargo, updateTankArt } from './depot.js'
 const red=0xcb1528, burgundy=0x911223, ink=0x171c21, steel=0x333a42,
   dark=0x22282e, trim=0x49515a, wear=0x909da7, amber=0xffb425, both=[-1,1]
 
-// Slim raised hub surrounded by a polyurethane band and retaining bolts.
-function tyre(g,x,y,z,r,w,colour) {
-  cyl(g,colour,x,y,z,r,w,'x')
+// Compact dished hub and eight bolts. The four rubber bands share a draw.
+const pressRim=new T.LatheGeometry([[0,-.086],[.143,-.086],[.143,.086],
+  [.128,.086],[.115,.054],[0,.054]].map(p=>new T.Vector2(...p)),32).rotateZ(-pi/2)
+const lug=new T.CylinderGeometry(.0126,.0126,.017,6).rotateZ(-pi/2)
+function driveHub(g,{axleX:x,radius:y,z,spin}) {
   const side=Math.sign(x)
-  cyl(g,ink,x,y,z,r*.74,w+.002,'x')
-  cyl(g,trim,x,y,z,r*.41,w+.005,'x')
+  mesh(g,pressRim,ink,x,y,z).scale.x=side
+  cyl(g,dark,x+side*.057,y,z,.058,.009,'x')
   for(let j=0;j<8;j++){
-    const a=pi*j/4
-    box(g,wear,x+side*(w*.5+.003),y+Math.cos(a)*r*.56,z+Math.sin(a)*r*.56,.006,.019,.019)
+    const a=pi*(j+.5)/4-spin
+    mesh(g,lug,wear,x+side*.062,y+Math.cos(a)*.087,z+Math.sin(a)*.087).rotation.x=a
   }
 }
 
@@ -121,12 +124,13 @@ function dockBody(g,s) {
     box(g,amber,k*.53,.34,-.645,.006,.019,.287)
     for(let i=0;i<4;i++)box(g,burgundy,k*.527,.215+i*.032,-1.04,.008,.013,.117)
     box(g,amber,k*.527,.436,-.949,.01,.13,.026)
-    tyre(g,k*s.spec.front,.206,-s.spec.wheelbase,.206,.177,0xa29e99)
   }
+  parkedTyres(g,s)
+  for(const w of s.wheels)if(w.powered)driveHub(g,w)
   for(let j=0;j<8;j++)box(g,ink,0,.5+.029*j,-1.275,.52,.012,.008)
   const rear=group(g)
   rear.rotation.y=s.steer
-  for(const k of both)cyl(rear,0x776c64,k*.07,.137,0,.137,.089,'x')
+  for(const w of s.wheels)if(!w.powered)cyl(rear,ink,w.axleX,w.radius,0,.083,w.width,'x')
   // The 4250 guard is cantilevered from the left posts only.
   rod(g,dark,[-.449,1.127,-.80],[-.449,2.164,-.392],.076)
   box(g,dark,-.449,1.62,.099,.072,1.09,.068)

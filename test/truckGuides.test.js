@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync as read } from 'node:fs'
 import { guideHTML } from '../tools/truck-guides.mjs'
-import { truck, dockTruck, hoistRate } from '../src/spec.js'
+import { truck, dockTruck, hoistRate, def } from '../src/spec.js'
 import { mastExtension } from '../src/mast.js'
 
 const build = read('ReachLab.html','utf8')
@@ -20,6 +20,19 @@ for(const id of ['7500','4250','5500']) {
     if(id !== '5500') assert.ok(guideHTML(id) === standalone, 'Rebuild the generated pages')
   })
 }
+
+test('4250 · both guide languages use the actual speed bands and matching angle presets',()=>{
+  for(const language of ['en','fr']) {
+    const guide=guideHTML('4250',language)
+    const cfg=JSON.parse(guide.match(/const model = (\{.+\})\n/)[1])
+    assert.deepEqual(cfg.turn,[def.turnAngle1,def.turnSpeed1,def.turnAngle2,def.turnSpeed2,def.turnAngle3,def.turnSpeed3,dockTruck.travelMax*3.6])
+    const presets=[...guide.matchAll(/<button data-turn="([0-9.]+)">([^<]+)<\/button>/g)]
+    for (const angle of [def.turnAngle1,def.turnAngle2,def.turnAngle3]) {
+      const button=presets.find(([,value])=>Number(value)===angle)
+      assert.equal(button?.[2],angle.toLocaleString(language+'-CA')+'°')
+    }
+  }
+})
 
 for(const spec of [truck,dockTruck]) {
   const dock = spec === dockTruck

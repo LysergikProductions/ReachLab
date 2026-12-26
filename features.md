@@ -1,4 +1,10 @@
-# ReachLab 3.1.1 · Features
+# ReachLab 3.1.2 · Features
+
+## Fork paint and tyres
+
+The 7500, 4250 and 5500 start with **Working** wear on the selected truck. In **Setup**, select standard forks to see **Fork paint wear**. **Light** leaves a narrow contact track at the toe. **Heavy** uncovers a wider path around the heel and leaves colour in protected areas. The four parked trucks have a mix of finishes. The textures stay in place as the forks deflect and as the wheels turn. The 4250 uses staggered shoulder grooves on its press-on tyres. Changing the finish leaves fork strength, traction and telemetry unchanged.
+
+In HD, the 5500 strobe lights the exposed side of the tractor. The mast blocks direct amber light from the cab across the travel controls.
 
 [Start driving](readme.md) · [Technical reference](REFERENCE.md) · [Warehouse and instrument screenshots](screenshots/)
 
@@ -55,6 +61,8 @@ Each fresh launch opens the truck chooser. Enter picks the Reach when using a ke
 
 Automatic head turns start enabled for the chosen truck. Snow on dock plates starts disabled. The quick-start choices leave your saved per-truck camera preferences intact.
 
+All three trucks start with water slosh enabled, **Medium** acceleration, **Medium** coast and **Plug then lock** on Space. The timeout is **25 seconds** for tilt and lowering on the 7500 and 4250, and for lowering on the 5500. A saved coast preference carries over between launches. Choose **Setup → Defaults → Start run** to restore the defaults for the selected truck.
+
 **Travel acceleration** in Setup changes how quickly the 7500 and 4250 build speed. Medium is the default. Soft gives a gentler start and Hard reproduces the previous launch. The choice applies to both models for the run. Their maximum speeds, coast settings and plugging controls stay independent. The 5500 uses its own fixed profile.
 
 ## Illustrated references
@@ -77,7 +85,7 @@ Change ranges while holding a control and the lever eases into its new position.
 
 Reversing the travel command calls for motor braking. On dry concrete a straight full plug should bring the ground speed and tread speed through zero together. A rapid turn or wet tread can still send them apart. **V** shows the wheel speeds. **Shift + V** shows the estimated motor current, separate pack current and how much of the motor command the traction controller permits. The display cycles through **Wheelspin**, **Reducing** and **Restoring** when it intervenes. **Monitoring** means the traction controller permits full requested torque. Actual current still depends on demand and available battery power.
 
-**Plug then lock** is the separate deadman option. The lever’s traction recovery does not replace the spring brake. See [how the estimate works](REFERENCE.md#7500-traction-control).
+**Plug then lock** is the default deadman setting. The lever’s traction recovery does not replace the spring brake. See [how the estimate works](REFERENCE.md#7500-traction-control).
 
 ## Touch controls
 
@@ -337,7 +345,7 @@ Press **O** to open Setup. The scene sets the initial position, load and task. R
 
 **Count the turns.** In Cab, hold **Shift + A** past **LOCK**. On the 5500 and 7500 the disc keeps spinning while the yellow axle marker stays put. Reverse to **Shift + D** and the marker moves immediately. Count the spinner passes to the opposite lock. The defaults are three turns for the 5500 and six for the 7500. The 4250 crank stops at both limits. Each truck saves its own steering ratio.
 
-**4250 turn limits.** On low forks, 50% throttle requests 6.44 km/h. In the 8 km/h band it still requests 6.44 km/h. In the 5 km/h band the truck targets 5.00 km/h. Pull back to 25% for about 3.22 km/h in either band.
+**4250 turn limits.** On low forks, 50% throttle requests 6.44 km/h. In the 8 km/h band it still requests 6.44 km/h. In the tighter turns the truck targets 5 or 4 km/h. Pull back to 25% for about 3.22 km/h in all three bands.
 
 **Ease off the throttle.** In any truck on the open floor, hold **W** until Ground reaches 6 km/h. Keep holding W and add **Shift**. Watch **Coasting** change to **Driving** as the truck settles near 2 km/h. You can do the same with **Fine** on touchscreens or by easing back a mouse or USB lever.
 
@@ -345,7 +353,7 @@ Press **O** to open Setup. The scene sets the initial position, load and task. R
 
 **Compare coasting.** Choose **7500 → Open floor → Start empty** in Setup. Press **V** and select **Medium**. On a clear stretch of floor, release **W** or **S** at 6 km/h. Leave the controls alone until **Last coast** shows the time and distance. Expect about 5.9 seconds and 4.9 metres. Try **Short** and **Long** from the same speed. Allow at least 11 metres of clear floor after release for Long. **Space** or another travel input interrupts the measurement.
 
-**Try a tight turn.** Watch **Ground** at the far left of the driving panel. With travel limits enabled, the 4250 changes the cap to 8 km/h from 11° and 5 km/h from 37.5°, in either direction. Each change takes 1.5 simulated seconds. These are adjustable estimates in **Setup → Steering speed limits**. The height limit can reduce speed further.
+**Try a tight turn.** Watch **Ground** at the far left of the driving panel. With travel limits enabled, the 4250 changes the cap to 8 km/h from 8°, 5 km/h from 25° and 4 km/h from 40°, in either direction. Each change takes 1.5 simulated seconds. These are adjustable estimates in **Setup → Steering speed limits**. The height limit can reduce speed further.
 
 ![7500 steering assembly in motion in inspection mode](screenshots/tech-steering.jpg)
 

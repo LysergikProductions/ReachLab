@@ -6,6 +6,7 @@
 // gearing, chain pitch, bearings and fasteners are reconstructed estimates.
 import * as T from 'three'
 import { box, cyl, group, mesh, pi, roundBox } from './art.js'
+import { dockTyre } from './dockTyres.js'
 import { bakeTrim } from './trim.js'
 
 const both = [-1, 1], tau = 2 * pi
@@ -121,19 +122,9 @@ function wheel(parent, w, i) {
   box(g, orange, a - 1, band - 4, 0, drive ? 2.1 : 1.1, 6, 3)
   box(g, 0xeee2c8, a - .31, band + 6.9, 0, .6, 2.1, 3)
   finish(roll)
-  const dry = new T.Color(drive ? 0x777979 : 0x33363a)
-  const wet = dry.clone().multiplyScalar(.29)
-  const rubber = new T.MeshStandardMaterial({color: dry, roughness: .89})
-  const d = drive ? 13 : 8
-  const edge = [[band,-a+2],[band+2,-a],[band+5,-a],[band+6,-a+.6],[band+8,-a+.6],
-    [band+9,-a],[r-d-5,-a],[r-d-4,-a+.7],[r-d-3,-a+.7],[r-d-2,-a],
-    [r-d,-a],[r-.54*d,-a+.09*d],[r-.22*d,-a+.33*d],[r-1,-a+.65*d],
-    [r,-a+d]]
-  // Smooth industrial cushion tread with two mould rings on each *sidewall*.
-  const profile = [...edge, ...edge.slice().reverse().map(([r, x]) => [r, -x]), edge[0]]
-  const tyre = turn(roll, rubber, profile, 'x', drive ? 72 : 56)
-  tyre.name = label + ' • press-on tyre'
-  return {roll, rubber, tyre, dry, wet}
+  const wheel = dockTyre(roll, w)
+  wheel.tyre.name = label + ' • press-on tyre'
+  return wheel
 }
 
 function driveHousing(g) {

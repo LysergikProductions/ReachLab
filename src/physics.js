@@ -215,7 +215,7 @@ export class Sim {
     this.stackBox = null
     this.stackKg = 0
     if (!validTillerRatio(cfg.tillerRatio, this.spec)) cfg.tillerRatio = this.spec.tillerRatio
-    if (!['soft', 'medium', 'hard'].includes(cfg.acceleration)) cfg.acceleration = def.acceleration
+    if (this.picker || !['soft', 'medium', 'hard'].includes(cfg.acceleration)) cfg.acceleration = def.acceleration
     if (!validCoast(cfg.coast)) cfg.coast = def.coast
     if (!['standard', 'immediate'].includes(cfg.deadman)) cfg.deadman = def.deadman
     if (!Number.isFinite(cfg.deadmanDelay) || cfg.deadmanDelay < 0 || cfg.deadmanDelay > 60)
@@ -365,7 +365,7 @@ export class Sim {
     }
     resetMast(this)
     this.bearingShare = 0
-    this.flex = new ForkFlex(this.load, this.tilt, cfg.attachment, this.dock, this.picker)
+    this.flex = new ForkFlex(this.load, this.tilt, cfg.attachment, this.dock, this.picker, cfg)
     if(this.picker)updateGrippers(this,true)
     if (crackPreset(cfg)) seedCrack(this.flex.right,cfg.crackMM)
     // A low custom start with full extension and negative tilt can

@@ -103,6 +103,7 @@ export const def = {
   palletKg: 29, bagG: 62, wrapKg: 0.28, lane: 'left',
   kind: 'cartons',
   attachment: 'forks',
+  forkFinish: 'working',
   fill: 50,
   liquidMotion: true,
   drumDiameter: 0.58,
@@ -120,7 +121,7 @@ export const def = {
   tilt: 0,
   limits: true,
   // Estimated 4250 steering bands. Angles in degrees, Ground speeds in km/h.
-  turnAngle1: 11, turnSpeed1: 8, turnAngle2: 37.5, turnSpeed2: 5,
+  turnAngle1: 8, turnSpeed1: 8, turnAngle2: 25, turnSpeed2: 5, turnAngle3: 40, turnSpeed3: 4,
   mu: 0.68,
   palletMu: 0.4,
   forkMu: 0.3,
@@ -140,6 +141,15 @@ export const def = {
   coast: 'medium',
   deadman: 'standard',
   deadmanDelay: 25,
+}
+// Quick start and Setup → Defaults share the operator settings. The
+// interactive 4250 uses a different steering ratio from the solver fallback.
+export function truckDefaults(truck) {
+  const spec = specFor({truck})
+  return {
+    ...def, truck, battery: spec.battery, carriage: spec.carriage,
+    tillerRatio: truck === '4250' ? 3.25 : spec.tillerRatio,
+  }
 }
 export const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x))
 export const move = (a, b, d) => a + clamp(b - a, -d, d)

@@ -12,13 +12,13 @@ const near = (x,y,tol=1e-8) => assert.ok(Math.abs(x-y)<tol, x+' vs '+y)
 const max = dockTruck.travelMax*3.6
 const rampSeconds = 1.5
 
-test('4250 • two symmetric thresholds, 1.5 seconds per cap transition at all tick rates',()=>{
+test('4250 • three symmetric thresholds, 1.5 seconds per cap transition at all tick rates',()=>{
   const initial=TPS
   try {
     for(const hz of [60,120,240]) for (const side of [-1,1]) {
       setPhysicsRate(hz)
       const s=dock()
-      for(const [a,target] of [[10.99,max],[11,8],[11.01,8],[37.49,8],[37.5,5],[37.51,5],[87,5],[37.49,8],[11,8],[10.99,max]]) {
+      for(const [a,target] of [[7.99,max],[8,8],[8.01,8],[24.99,8],[25,5],[25.01,5],[39.99,5],[40,4],[40.01,4],[87,4],[39.99,5],[24.99,8],[8,8],[7.99,max]]) {
         const from = s.turnCap*3.6
         s.steer=side*a*DEG
         for(let i=1;i<=hz*rampSeconds;++i) {
@@ -34,9 +34,9 @@ test('4250 • two symmetric thresholds, 1.5 seconds per cap transition at all t
   } finally {setPhysicsRate(initial)}
 })
 
-test('4250 • forward and reverse travel cross both 11° and 37.5° thresholds on either side',()=>{
+test('4250 • forward and reverse travel cross the 8°, 25° and 40° thresholds on either side',()=>{
   for(const drive of [-1,1]) for(const side of [-1,1]){
-    for(const [angle,before,after] of [[11,max,8],[37.5,8,5]]){
+    for(const [angle,before,after] of [[8,max,8],[25,8,5],[40,5,4]]){
       const s=dock()
       s.steer=side*(angle-.01)*DEG
       run(s,TPS*rampSeconds)
@@ -55,9 +55,9 @@ test('4250 • forward and reverse travel cross both 11° and 37.5° thresholds 
   }
 })
 
-test('4250 • crossing a second threshold or unwinding mid-ramp retargets from the current limit',()=>{
+test('4250 • crossing another threshold or unwinding mid-ramp retargets from the current limit',()=>{
   const s=dock()
-  for(const [deg,next] of [[24,8],[58,5],[35,8],[0,max]]) {
+  for(const [deg,next] of [[24,8],[35,5],[58,4],[39,5],[23,8],[0,max]]) {
     const before=s.turnCap*3.6
     s.steer=deg*DEG
     for(let i=0;i<TPS*rampSeconds/2;i++)stepTurnLimit(s)
@@ -86,9 +86,9 @@ test('4250 • the 1.5-second ramp is measured in physics time, including while 
   near(s.limit*3.6,8)
   s.steer=-65*DEG
   run(s,TPS*rampSeconds/2)
-  near(s.limit*3.6,6.5)
+  near(s.limit*3.6,6)
   run(s,TPS*rampSeconds/2)
-  near(s.limit*3.6,5)
+  near(s.limit*3.6,4)
   assert.ok(s.recover())
   near(s.steer,0)
   near(s.turnCap*3.6,max)
@@ -114,28 +114,28 @@ test('4250 • Ground feedback is independent of tread slip, RPM and signed fore
 })
 
 test('4250 • full throttle follows the ground-speed cap even when the inside front drive reverses',()=>{
-  for(const drive of [-1,1]) for(const angle of [-87,-35,35,87]) {
+  for(const drive of [-1,1]) for(const angle of [-87,-35,-20,20,35,87]) {
     const s=dock()
     s.steer=angle*DEG
     run(s,TPS*rampSeconds+30)
     run(s,TPS*4.5,{drive})
-    const expected=Math.abs(angle)>=37.5?5:8
+    const expected=Math.abs(angle)>=40?4:Math.abs(angle)>=25?5:8
     near(s.limit*3.6,expected)
     near(s.groundSpeed*3.6,expected,.13)
     assert.equal(Math.sign(s.speed),drive)
-    if(expected===5){
+    if(Math.abs(angle)===87){
       assert.ok(s.wheels[0].tread*s.wheels[1].tread<0)
       assert.ok(Math.abs(s.speed)*3.6<.4)
     }
   }
 })
 
-test('4250 • partial travel uses the straight-line range throughout both cap ramps and unwind',()=>{
+test('4250 • partial travel uses the straight-line range throughout all three cap ramps and unwind',()=>{
   for (const sign of [-1,1]) {
     // Check instantaneous lever scaling independently of the launch ramp.
     const s=dock({acceleration:'hard'})
     s.handle=sign*.5
-    for (const angle of [11,37.5,18,0]) {
+    for (const angle of [8,25,40,18,0]) {
       s.steer=sign*angle*DEG
       for(let i=0;i<TPS*rampSeconds;++i) {
         s.limit=stepTurnLimit(s)
@@ -147,7 +147,7 @@ test('4250 • partial travel uses the straight-line range throughout both cap r
   }
 })
 
-test('4250 • half throttle holds 5 km/h at lock, lower demand coasts and half plug stays proportional',()=>{
+test('4250 • half throttle holds 4 km/h at lock, lower demand coasts and half plug stays proportional',()=>{
   for(const sign of [-1,1]) {
     const s=dock({coast:'medium'})
     s.steer=sign*87*DEG
@@ -156,7 +156,7 @@ test('4250 • half throttle holds 5 km/h at lock, lower demand coasts and half 
     const full=branch(s)
     run(full,TPS,{drive:sign})
     run(s,TPS,{drive:sign*.5})
-    near(s.groundSpeed*3.6,5,.13)
+    near(s.groundSpeed*3.6,4,.13)
     near(s.groundSpeed,full.groundSpeed)
     const plug=branch(s)
     plug.step({drive:-sign*.5})
@@ -175,7 +175,7 @@ test('4250 • half throttle holds 5 km/h at lock, lower demand coasts and half 
 })
 
 test('4250 • height and steering cap the same half-throttle request',()=>{
-  for (const [height,angle,kmh] of [[.17,11,max*.5],[1,11,5.6],[1,38,5],[3,38,2.9]]) {
+  for (const [height,angle,kmh] of [[.17,8,max*.5],[1,8,5.6],[1,25,5],[1,40,4],[3,40,2.9]]) {
     const s=dock({height})
     s.steer=angle*DEG
     run(s,TPS*rampSeconds+30)
@@ -185,8 +185,8 @@ test('4250 • height and steering cap the same half-throttle request',()=>{
 })
 
 test('4250 • configured caps combine with lift limits, fine control and the ungoverned test mode',()=>{
-  for (const [height,angle,target] of [[.2,15,max],[.2,20,6.3],[.2,45,6.3],[.2,55,3.4],[1,20,5.6],[1,56,3.4],[3,56,2.9]]) {
-    const s=dock({height,turnAngle1:20,turnSpeed1:6.3,turnAngle2:55,turnSpeed2:3.4})
+  for (const [height,angle,target] of [[.2,15,max],[.2,20,6.3],[.2,45,6.3],[.2,55,3.4],[1,20,5.6],[1,56,3.4],[1,70,2.2],[3,56,2.9]]) {
+    const s=dock({height,turnAngle1:20,turnSpeed1:6.3,turnAngle2:55,turnSpeed2:3.4,turnAngle3:70,turnSpeed3:2.2})
     s.steer=angle*DEG
     run(s,TPS*rampSeconds+12)
     near(s.limit*3.6,target)
@@ -196,11 +196,18 @@ test('4250 • configured caps combine with lift limits, fine control and the un
     near(s.limit*3.6,max)
   }
   const invalid=dock({turnAngle1:81,turnAngle2:45,turnSpeed1:2,turnSpeed2:4})
-  for(const k of ['turnAngle1','turnAngle2','turnSpeed1','turnSpeed2']) assert.equal(invalid.cfg[k],def[k])
-  const reach=new Sim({truck:'7500',mass:0,height:.17})
-  reach.steer=78*DEG
-  run(reach,TPS+12)
-  near(reach.limit*3.6,12.9)
+  for(const k of ['turnAngle1','turnAngle2','turnAngle3','turnSpeed1','turnSpeed2','turnSpeed3']) assert.equal(invalid.cfg[k],def[k])
+})
+
+test('7500 and 5500 • the Dockstocker turn caps leave other models alone',()=>{
+  for(const [truck,top] of [['7500',12.9],['5500',10.4]]) {
+    const s=new Sim({truck,mass:0,height:.17,assist:false,spawn:'open'})
+    for(const angle of [-78,-40,-25,-8,8,25,40,78]) {
+      s.steer=angle*DEG
+      run(s,TPS*rampSeconds)
+      near(s.limit*3.6,top)
+    }
+  }
 })
 
 test('4250 • local and worker forecasts preserve a partially completed ramp during a turn',()=>{

@@ -29,7 +29,7 @@ test('Blade colours track both loads, including across truck changes and a pause
     bend(f)
     const steel=parent.children.map(m=>m.geometry.attributes.color.array.slice())
     const shank=colour(parent.children[0],0)
-    if(!s.picker)assert.equal(shank,s.dock?0x596570:0xb62535)
+    if(!s.picker)assert.equal(shank,s.dock?0xb51e2b:0x383a40)
     bend(f,field,stressColour)
     for(const [i,values] of [field.upper,field.lower].entries()){
       const mesh=parent.children[i]

@@ -41,13 +41,20 @@ with sync_playwright() as pw:
         click('#apply')
         tick(.15)
         assert truck in text('modelTitle')
+    def drive_to_six():
+        # Start each test at the same speed on each acceleration curve.
+        for _ in range(24):
+            remaining=6-float(text('speed'))
+            if remaining<=0: break
+            tick(min(.45,remaining/4.5))
+        assert float(text('speed'))==6
     def turn_defaults():
-        inputs=page.locator('#num-turnAngle1,#num-turnSpeed1,#num-turnAngle2,#num-turnSpeed2')
+        inputs=page.locator('#num-turnAngle1,#num-turnSpeed1,#num-turnAngle2,#num-turnSpeed2,#num-turnAngle3,#num-turnSpeed3')
         assert inputs.evaluate_all('items=>items.every(e=>e.validity.valid)')
-        assert inputs.evaluate_all('items=>items.map(e=>e.valueAsNumber)')==[11,8,37.5,5]
-        assert '37.5°' in text('turnSummary')
+        assert inputs.evaluate_all('items=>items.map(e=>e.valueAsNumber)')==[8,8,25,5,40,4]
+        assert '8° → 8 km/h' in text('turnSummary') and '25° → 5 km/h' in text('turnSummary') and '40° → 4 km/h' in text('turnSummary')
     def edit(value):
-        page.locator('#num-turnAngle2').evaluate("""(e,v)=>{
+        page.locator('#num-turnAngle3').evaluate("""(e,v)=>{
           e.value=v;e.dispatchEvent(new Event('input'));e.dispatchEvent(new Event('change'))
         }""",value)
     tick(0)
@@ -58,7 +65,6 @@ with sync_playwright() as pw:
     assert '40.5°' in text('turnSummary')
     click('#turnReset')
     turn_defaults()
-    edit(37.5)
     apply('4250')
     page.keyboard.press('o')
     turn_defaults()
@@ -69,16 +75,16 @@ with sync_playwright() as pw:
     tick(.40)
     page.keyboard.up('d')
     for _ in range(6):tick(.42)
-    print('4250 tight turn cap',text('limit'),flush=True)
-    assert float(text('limit'))==5
+    print('4250 sharp turn cap',text('limit'),flush=True)
+    assert float(text('limit'))==4
     # 68% of mouse travel is 50% throttle after the progressive curve.
-    # With the 4250 at lock, that still requests the whole 5 km/h cap.
+    # With the 4250 at lock, that still requests the whole 4 km/h cap.
     page.mouse.move(640,400)
     page.keyboard.press('j')
     for direction,sign in [('F',1),('R',-1)]:
         page.mouse.move(640,400-sign*136)
         tick(.08)
-        assert text('request')==direction+' 50%' and text('setSpeed')=='5.00'
+        assert text('request')==direction+' 50%' and text('setSpeed')=='4.00'
         page.mouse.move(640,400-sign*91)
         tick(.08)
         assert text('request')==direction+' 25%' and 3.1<float(text('setSpeed'))<3.3
@@ -91,9 +97,7 @@ with sync_playwright() as pw:
             page.keyboard.press('v')
         tick(.15)
         page.keyboard.down(key)
-        tick(.42)
-        tick(.42)
-        tick(.204)
+        drive_to_six()
         page.keyboard.up(key)
         tick(.10)
         print('7500',key,'release',text('coastReadout'),flush=True)
@@ -109,10 +113,11 @@ with sync_playwright() as pw:
         click('#coast [data-coast="medium"]')
         apply(truck)
         page.keyboard.down('w')
-        for _ in range(3): tick(.4)
+        drive_to_six()
         initial=float(text('speed'))
         page.keyboard.down('Shift')
-        tick(.15)
+        # Allow the filtered travel handle to enter Fine before reading coast.
+        tick(.47)
         coast=float(text('speed'))
         assert text('dirtext')=='Coasting' and 2<coast<initial,(truck,initial,coast)
         page.keyboard.up('w')

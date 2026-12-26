@@ -30,6 +30,19 @@ function place(light,node,cd){
   light.shadow.needsUpdate=true
 }
 
+// The amber tube is 51 mm above the guarded strobe's mounting plane.
+// The mesh is in mm. Strip its scale for the world-to-tractor basis so
+// the baffles and falloff stay in metres on ramps and during a tip.
+const beaconAxes=new T.Matrix4()
+export function placeBeacon(u,strobe,power){
+  const source=u.rlBeacon.value
+  source.w=power
+  if(!power)return
+  strobe.localToWorld(origin.set(0,51,0))
+  source.set(origin.x,origin.y,origin.z,power)
+  u.rlBeaconLocal.value.setFromMatrix4(beaconAxes.extractRotation(strobe.matrixWorld)).transpose()
+}
+
 // Closed, depth-only silhouettes stay in the shadow pass when cutaway
 // cameras hide the visible wall. No separate physics or camera geometry.
 function blockers(v){
@@ -100,7 +113,8 @@ export class HDLighting {
       rlBed:{value:vans.map(()=>new T.Vector2())},
       rlDockDir:{value:vans.map(()=>new T.Vector3())},
       rlDockSrc:{value:vans.map(()=>new T.Vector4())},
-      rlBeacon:{value:new T.Vector4()},rlPanel:{value:new T.Vector3()},
+      rlBeacon:{value:new T.Vector4()},rlBeaconLocal:{value:new T.Matrix3()},
+      rlPanel:{value:new T.Vector3()},
       rlCharger:{value:vans.map(()=>new T.Color())}
     }
     this.nearest=0
@@ -231,8 +245,7 @@ export class HDLighting {
     const unit=v.truck.pickerBody?.root
     if(s.picker && !v.walker){
       this.strobe??=unit.getObjectByName('5500 • guarded amber tractor strobe')
-      this.strobe.getWorldPosition(origin)
-      u.rlBeacon.value.set(origin.x,origin.y+.055,origin.z,beaconOutput(s))
+      placeBeacon(u,this.strobe,beaconOutput(s))
     }else u.rlBeacon.value.w=0
     const deck=v.truck.deck
     const glass=s.dock?deck.dockDisplay.screen:deck.display.screen

@@ -1,8 +1,22 @@
-# ReachLab 3.1.1
+# ReachLab 3.1.2
+
+## Fork paint, tyres and lighting
+
+Choose **Setup → Fork paint wear** with standard forks. Select **Light**, **Working** or **Heavy**, start the run and press **5** to inspect the blades. Press **R** to switch between the finish and the stress field. Each truck in the charging area keeps its own pair of forks.
+
+The 4250 now has tread on both the drive and steer wheels. In HD, the 5500 mast and tractor cover shield the operator's console from the amber flash. [Fork photographs and render checks](verification/fork-references-3.1.2.md) · [Tread references and estimates](verification/4250-tread-3.1.2.md)
 
 Pick a mixed order from a warehouse rack with the ReachWorks 5500. Unload trailers with the 4250 Dockstocker or put freight away with the 7500 single reach. All three trucks share one warehouse, and the physics, instruments, audio and 3D models run offline.
 
 [Play ReachLab](https://lysergikproductions.com/reachlab/) · [Play on mobile](https://lysergikproductions.com/reachlab/#touch) · [English](https://lysergikproductions.com/) · [Français](https://lysergikproductions.com/fr/) · [Standalone simulator](ReachLab.html)
+
+## Operator defaults
+
+All three trucks start with water slosh on, Medium acceleration, Medium coast and **Plug then lock**. The 25-second timeout covers tilt and lowering on the 7500 and 4250. The 5500 has a fixed Medium acceleration profile and the timeout applies to lowering. To reset a saved coast preference, choose **Setup → Defaults → Start run**. The selected truck stays the same.
+
+## 4250 Dockstocker turn limits
+
+With the forks low, the ground speed cap eases to **8 km/h at 8°** of rear steering, **5 km/h at 25°** and **4 km/h at 40°**. Each transition takes 1.5 simulated seconds. All three limits apply to left and right turns in forward and reverse. You can change the angles and speeds in **Setup → Steering speed limits**.
 
 ## Try the new 7500 steering
 
@@ -22,7 +36,7 @@ Press **H** and choose **Français** to switch the field guide and its links. Bo
 | 3.0.3 tests | [Traction](reports/traction/index.html) | [Adhérence](fr/reachlab/traction/index.html) |
 | 3.0.9 tests | [Acceleration](reports/acceleration/index.html) | [Accélération](fr/reachlab/acceleration/index.html) |
 
-The report titles identify the simulation version used to collect the results. The documentation revision is 3.1.1. The numerical data in both languages comes from the archived reports.
+The report titles identify the simulation version used to collect the results. The documentation revision is 3.1.2. The numerical data in both languages comes from the archived reports.
 
 ## Try the lights
 
@@ -161,7 +175,7 @@ Reset in the FOV panel returns the active cab to its own default. At low lift, t
 
 Try the **7500** on **Open floor** with empty forks. Press **V**, select a coast setting and release travel at 6 km/h. On level concrete, **Short** stops in about 2 seconds and feels like Medium in 2.9.6. The new **Medium** takes about 5.9 seconds, in line with a timed empty run. **Long** rolls for about 13 seconds with a little motor braking. Load and floor conditions affect the result.
 
-The **4250 Dockstocker** now eases towards 8 km/h at 11° of steering and 5 km/h at 37.5° in either direction. Each transition takes 1.5 seconds. Both angles are adjustable to 0.1° in Setup.
+The **4250 Dockstocker** gained eased transitions between steering speed limits and adjustable thresholds in 0.1° increments. See the [current defaults](REFERENCE.md#4250-steering-speed-limits).
 
 See the [coast measurements and steering checks](verification/release-2.9.7.md).
 

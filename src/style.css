@@ -2040,6 +2040,8 @@ body.paused #disc {
   padding: 12px 0;
   border-top: 1px solid var(--line);
 }
+#acceleration button:disabled { cursor: default }
+#acceleration button:disabled[aria-pressed='false'] { opacity: .45 }
 #setupCoastRow {
   padding: 12px 0;
   border-block: 1px solid var(--line);

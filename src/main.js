@@ -35,7 +35,7 @@ import { View } from './view.js'
 import { Sim, levelTilt } from './physics.js'
 import { ForecastBridge } from './forecastBridge.js'
 import { assess } from './forecast.js'
-import { def, specFor, dockTruck, DT, TPS, setPhysicsRate } from './spec.js'
+import { def, truckDefaults, dockTruck, DT, TPS, setPhysicsRate } from './spec.js'
 import { inputsAt, phase, scriptLength } from './testdrive.js'
 import { icons, $, hud, ico, toast } from './hud.js'
 import { setup, savedTillerRatio, savedCoast, rememberCoast, coastSelector } from './settings.js'
@@ -713,7 +713,7 @@ function error(e) {
     (window.self !== window.top ? 'Download the HTML and open it directly in Chrome or Edge. ' : '') +
     (graphics
       ? 'This simulator needs WebGL 2. Check graphics acceleration and restart the browser.'
-      : 'If this repeats, share this message with the simulator version (3.1.1).')
+      : 'If this repeats, share this message with the simulator version (3.1.2).')
   $('error').hidden = false
 }
 function frame(now) {
@@ -1408,17 +1408,12 @@ quickStart(({truck, mass, spawn, snow, autoLook, graphics, dockDoor, hdPixels}) 
         state:()=>({sim, walker, paused})
       })
       document.fonts.ready.then(() => (view.dirty = true))
-      const spec = specFor({truck})
       view.cabProfiles.setLaunchLook(truck, autoLook)
       if(hd)await stage('Starting the truck and setting up the lights…')
       start({
-        ...def,
-        truck, spawn, mass, snow,
-        low, hd, dockDoor, hdPixels,
-        battery: spec.battery,
-        carriage: spec.carriage,
+        ...truckDefaults(truck),
+        spawn, mass, snow, low, hd, dockDoor, hdPixels,
         height: mass > def.palletKg ? 0.34 : 0.17,
-        deadman: 'immediate',
         coast: savedCoast(),
         tillerRatio: savedTillerRatio(truck),
       })

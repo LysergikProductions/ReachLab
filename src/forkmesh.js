@@ -167,7 +167,7 @@ function finish(u, side, steel) {
   if (side === 4) return 0x7b5923
   return side % 2 ? 0xf4d185 : 0xe19420
 }
-export function forkGeometry(extended = false, dock = false, detached = false,picker=false) {
+export function forkGeometry(extended = false, dock = false, detached = false,picker=false,hand=1) {
   const rows = rowsFor(extended,dock,picker)
   const geo = new T.BufferGeometry(),
     coords = [],
@@ -180,19 +180,18 @@ export function forkGeometry(extended = false, dock = false, detached = false,pi
   // direction keep the radius readable in the fork camera.
   // Bake the production finish once, from the undeformed geometry. A
   // later truck swap must never capture a stress map as the base paint.
-  const red = !dock && !picker && !detached ? new T.Color(0xbb192d) : null
   const vertex = (i, j, hex, bare, face) => {
     const row = rows[i], [x, y, z] = row.points[j % 8]
     coords.push(x, y, z)
     const c = new T.Color(hex)
-    const paint = red && z >= -0.0211 ? Math.min(1, (z + 0.022) / 0.018) : 0
-    if (paint) c.lerp(red, 0.93 * paint)
-    // Rest coordinates stay on the same steel through bending and fracture.
-    // Use the strip's face for both vertices at a duplicated edge.
+    // Unroll the shoulders and flanks beside the contact face. Measure
+    // from the inside radius so marks follow the forging as it flexes.
+    const [,top,front] = row.points[0]
+    const depth = Math.hypot(y-top,z-front)
     const side = face === 2 || face === 6
-    const across = side ? y + (z - y) * (row.upright ?? 0) : x
+    const across = face===4 ? x+.22 : x+Math.sign(x)*depth
     const polish = face === 0 ? .8 : side ? .28 : face === 4 ? .14 : 1
-    wear.push(across / .145, (row.station - (row.height ?? 0)) / 1.12, bare ? 1 - paint : 0, polish)
+    wear.push(across, -front-top, extended ? Number(bare) : hand, polish)
     colours.push(c.r, c.g, c.b)
     station.push(i)
     corner.push(j % 8)
@@ -201,10 +200,9 @@ export function forkGeometry(extended = false, dock = false, detached = false,pi
     for (let i = 0; i < rows.length; i++) {
       const d = rows[i].station
       const steel = j === 0 ? (d > 0 ? 0x82919c : 0x596570) : j === 4 ? 0x38424c : j % 2 ? 0xaebbc1 : 0x48535d
-      const tone = picker ? (j===0 ? (d>.68?0x958580:0xd9313b) :
-        j===4 ? 0x792026 : j%2 ? 0xda5557 : 0xc3162f) : extended ? finish(d, j, steel) : steel
+      const tone = extended ? finish(d, j, steel) : picker ? 0xce2333 : dock ? 0xb51e2b : 0x383a40
       const a = station.length
-      const bare = picker ? j === 0 && d > .68 : tone === steel
+      const bare = tone === steel
       vertex(i, j, tone, bare, j)
       vertex(i, j + 1, tone, bare, j)
       if (i) indices.push(a - 2, a - 1, a + 1, a - 2, a + 1, a)
@@ -306,18 +304,19 @@ export function forkMeshes(parent) {
   const surface = new ForkSteel()
   const stress = new T.MeshStandardMaterial({ vertexColors: true, metalness: 0.32, roughness: 0.48 })
   const tines = [-1, 1].map((side) => {
-    const m = new T.Mesh(forkGeometry(), surface)
+    const m = new T.Mesh(forkGeometry(false,false,false,false,side), surface)
     m.position.x = side * spec.forkOffset
     m.castShadow = m.receiveShadow = true
     parent.add(m)
     return { mesh: m, original: m.geometry, sleeve: null }
   })
   return (f,field,colour) => {
+    surface.setFinish(f)
     for (let i = 0; i < tines.length; ++i) {
       const t = tines[i]
       t.mesh.position.x=(i===0?-1:1)*(f.offset??spec.forkOffset)
       const key = f.picker?'bar':f.dock ? (f.extended ? 'dockSleeve' : 'dock') : (f.extended ? 'sleeve' : 'original')
-      const active = t[key] ??= forkGeometry(f.extended,f.dock,false,f.picker)
+      const active = t[key] ??= forkGeometry(f.extended,f.dock,false,f.picker,i===0?-1:1)
       t.mesh.geometry = active
       const blade = i === 0 ? f.left : f.right
       active.userData.bend(blade)

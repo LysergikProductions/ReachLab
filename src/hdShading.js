@@ -114,6 +114,7 @@ uniform vec2 rlBed[5];
 uniform vec3 rlDockDir[5];
 uniform vec4 rlDockSrc[5];
 uniform vec4 rlBeacon;
+uniform mat3 rlBeaconLocal;
 uniform vec3 rlPanel;
 uniform vec3 rlCharger[5];
 uniform int rlInspect;
@@ -128,6 +129,29 @@ float rlFixture(vec3 L,vec3 N,vec3 V,float gloss){
 float rlLocal(vec3 delta,float falloff){
   float k=max(0.,1.-dot(delta,delta)*falloff);
   return k*k;
+}
+// Local coordinates relative to the tube in the recessed 5500 hood.
+// Analytic visibility avoids six shadow renders for a short double flash.
+float rlAmber(vec3 P,vec3 N){
+  vec3 ray=P-rlBeacon.xyz;
+  float d2=dot(ray,ray);
+  if(d2>=6.25)return 0.;
+  float invD=inversesqrt(max(.0025,d2));
+  float incidence=max(0.,-dot(ray,N)*invD);
+  vec3 q=rlBeaconLocal*ray;
+  // The mast and opaque carriage shield the cab on the forks side.
+  // Project each ray onto the near face of the frame, leaving both
+  // lateral windows and the open tractor side free to light the aisle.
+  float across=abs(q.x)*.145/max(.145,-q.z);
+  float mast=smoothstep(.11,.145,-q.z)*(1.-smoothstep(.445,.50,across));
+  // Ray height where it leaves the rectangular hood, or at the
+  // receiver for points directly on the cover. Top is 34 mm below
+  // the tube. The rounded edge softens the cut-off over the lip.
+  float reach=max(1.,max(abs(q.x)/.38,max(q.z/.65,-q.z/.114)));
+  float hood=smoothstep(.034,.046,-q.y/reach);
+  float lens=1.-smoothstep(.58,.98,abs(q.y)*invD);
+  float range=1.-.16*d2;
+  return (1.-mast)*(1.-hood)*incidence*lens*range*range/(1.+12.*d2);
 }
 `
 
@@ -160,7 +184,7 @@ function decorate(){
       spill+=rlCharger[idx]*rlLocal(vec3(P.x-7.44,P.y-1.64,dz+.48),8.);
       spill+=vec3(.27,.267,.221)*rlLocal(vec3(P.x-7.6,P.y-4.74,dz*.66),.54);
     }
-    if(rlBeacon.w>0.)spill+=vec3(1.5,.45,.018)*rlLocal(P-rlBeacon.xyz,.16)*rlBeacon.w;
+    if(rlBeacon.w>0.)spill+=vec3(1.5,.45,.018)*rlAmber(P,N)*rlBeacon.w;
     spill+=vec3(.048,.15,.165)*rlLocal(P-rlPanel,10.);
     vec3 reflected=vec3(0.);
     // Intersect the reflection vector with the actual 7 × 6 m ceiling grid.
@@ -240,7 +264,7 @@ export function applyShading(v,uniforms){
     const dispose=()=>restore(mat)
     modified.set(mat,{compile,key,dispose})
     mat.addEventListener('dispose',dispose)
-    mat.customProgramCacheKey=()=>signature+'|reachlab-hd4'
+    mat.customProgramCacheKey=()=>signature+'|reachlab-hd5'
     mat.onBeforeCompile=function(shader,ren){
       compile.call(this,shader,ren)
       Object.assign(shader.uniforms,uniforms,surface)

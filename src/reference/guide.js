@@ -130,8 +130,8 @@ function reach(extension){
 }
 function steer() {
   const angle=+get('turn').value, k=angle*Math.PI/180, pct=+get('lever').value
-  const [a,v,b,w,full]=t.turn
-  const cap=angle>=b?w:angle>=a?v:full
+  const [a,v,b,w,c,x,full]=t.turn
+  const cap=angle>=c?x:angle>=b?w:angle>=a?v:full
   const path=Math.min(full*pct/100,cap)
   const split=t.halfTrack/t.wheelbase*Math.sin(k)
   const inner=path*(Math.cos(k)-split),outer=path*(Math.cos(k)+split)

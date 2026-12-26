@@ -3,7 +3,7 @@ import { TPS, physicsRates } from './spec.js'
 import { cueAt, circuitName, circuitSeconds, finishCircuit } from './circuit.js'
 import { dockReplay } from './dockCircuit.js'
 import { localWorker } from './forecastBridge.js'
-const version='3.1.1'
+const version='3.1.2'
 const palletReplay={name:circuitName, seconds:circuitSeconds, camera:'Orbit', cueAt}
 const $ = id => document.getElementById(id)
 const fixed=(v,n=1)=>Number.isFinite(v)?v.toFixed(n):'—'
@@ -162,9 +162,9 @@ export function wireComparison(api){
     try{
       if(file.size>3e6)throw Error()
       const ref=JSON.parse(await file.text())
-      if(!['2.4.0','2.4.1','2.4.2','2.4.3','2.5.0','2.5.1','2.5.2','2.6.2','2.6.3','2.6.4','2.6.5','2.7.0','2.7.1','2.7.2','2.7.3','2.7.4','2.8.0-alpha.1','2.8.1','2.8.2','2.9.0','2.9.1','2.9.2','2.9.3','2.9.4','2.9.5','2.9.6','2.9.7','2.9.8','2.9.9','3.0.0','3.0.1','3.0.2','3.0.3','3.0.4','3.0.5','3.0.6','3.0.7','3.0.7b','3.0.8','3.0.9','3.1.0',version].includes(ref.version))throw Error()
+      if(!['2.4.0','2.4.1','2.4.2','2.4.3','2.5.0','2.5.1','2.5.2','2.6.2','2.6.3','2.6.4','2.6.5','2.7.0','2.7.1','2.7.2','2.7.3','2.7.4','2.8.0-alpha.1','2.8.1','2.8.2','2.9.0','2.9.1','2.9.2','2.9.3','2.9.4','2.9.5','2.9.6','2.9.7','2.9.8','2.9.9','3.0.0','3.0.1','3.0.2','3.0.3','3.0.4','3.0.5','3.0.6','3.0.7','3.0.7b','3.0.8','3.0.9','3.1.0','3.1.1',version].includes(ref.version))throw Error()
       if(ref.scenario!==route.name||ref.simSeconds!==route.seconds||!(ref.physics||ref.graphics))throw Error()
-      if(route===dockReplay && (!['3.1.0',version].includes(ref.version) || ref.physics || !ref.graphics))throw Error()
+      if(route===dockReplay && (!['3.1.0','3.1.1',version].includes(ref.version) || ref.physics || !ref.graphics))throw Error()
       if(ref.physics&&ref.physics.summary.length!==physicsRates.length)throw Error()
       if(ref.graphics&&ref.graphics.runs.length!==physicsRates.length)throw Error()
       for(const hz of physicsRates){

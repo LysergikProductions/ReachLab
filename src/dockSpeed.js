@@ -1,19 +1,21 @@
 // 4250 turn-speed controller. Settings use degrees and km/h, solver values
-// are radians and m/s. The two breakpoints and reduced limits are estimates.
+// are radians and m/s. The three breakpoints and reduced limits are estimates.
 import { def, DEG, DT } from './spec.js'
 
 // Time in simulated seconds. Keep elapsed time in seconds across tick rates.
 const rampSeconds = 1.5
 
 export function configureTurnBands(c) {
-  const {turnAngle1:a, turnAngle2:b, turnSpeed1:v, turnSpeed2:w} = c
-  if (![a,b].every(Number.isFinite) || !(1 <= a && a < b && b <= 87)) {
+  const {turnAngle1:a, turnAngle2:b, turnAngle3:d, turnSpeed1:v, turnSpeed2:w, turnSpeed3:x} = c
+  if (![a,b,d].every(Number.isFinite) || !(1 <= a && a < b && b < d && d <= 87)) {
     c.turnAngle1 = def.turnAngle1
     c.turnAngle2 = def.turnAngle2
+    c.turnAngle3 = def.turnAngle3
   }
-  if (![v,w].every(Number.isFinite) || !(.5 <= w && w < v && v <= 12.8)) {
+  if (![v,w,x].every(Number.isFinite) || !(.5 <= x && x < w && w < v && v <= 12.8)) {
     c.turnSpeed1 = def.turnSpeed1
     c.turnSpeed2 = def.turnSpeed2
+    c.turnSpeed3 = def.turnSpeed3
   }
 }
 
@@ -32,7 +34,8 @@ export function stepTurnLimit(s) {
   // Use the actual rear swivel position after steering has been integrated.
   // The spinner can continue rotating against the stops.
   const a = Math.abs(s.steer)
-  const next = a >= c.turnAngle2 * DEG ? c.turnSpeed2 / 3.6
+  const next = a >= c.turnAngle3 * DEG ? c.turnSpeed3 / 3.6
+             : a >= c.turnAngle2 * DEG ? c.turnSpeed2 / 3.6
              : a >= c.turnAngle1 * DEG ? c.turnSpeed1 / 3.6 : s.spec.travelMax
   if (next !== s.turnTarget) {
     // A second crossing or reversal starts at the current interpolated cap.

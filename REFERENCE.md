@@ -1,4 +1,10 @@
-# ReachLab 3.1.1 technical reference
+# ReachLab 3.1.2 technical reference
+
+## Surface wear in 3.1.2
+
+The finish uses the unloaded dimensions of each section in metres. The shader samples one filtered data texture at three scales, combining patchy dirt, directional scoring, gouges and local discolouration. The left and right blades take different samples. At the leading lip, steel coverage takes precedence over scattered paint. The signed blade coordinate and the unit number travel with a broken blade. Stress mode uses the existing independent colour buffer. Sleeves retain their hazard bands.
+
+The three presets describe appearance. They do not simulate hours in service, reduce section thickness or alter yield strength. The 4250 wheel grooves use a separate visual surface without changing rolling radius, contact or tyre compound in the solver. See the [comparison notes](verification/fork-references-3.1.2.md) and [tread checks](verification/4250-tread-3.1.2.md).
 
 Open **ReachLab.html** in a WebGL 2 browser with JavaScript enabled. The [launch screen](src/launch.js) opens before the 3D renderer. Its previews are embedded WebPs rendered from the simulator by `python qa/launch-art.py`. Choosing a truck opens its load and environment controls. The 5500 with a 29 kg pallet starts in aisle A. The [feature guide](features.md) covers all three models and the loading dock. The older 4250 and 7500 static export notes below apply to those vehicles only.
 
@@ -392,13 +398,14 @@ The 4250 reads the actual rear wheel angle and the **Ground** value at the far l
 
 | Wheel angle either way | Default ground speed cap |
 | --- | ---: |
-| Below 11° | 12.9 km/h |
-| From 11° to below 37.5° | 8.0 km/h |
-| 37.5° and above | 5.0 km/h |
+| Below 8° | 12.9 km/h |
+| From 8° to below 25° | 8.0 km/h |
+| From 25° to below 40° | 5.0 km/h |
+| 40° and above | 4.0 km/h |
 
-The 4250 first converts the normalised throttle magnitude to a speed using the straight-line maximum of 12.874752 km/h. The target is the lowest of that request, the current steering cap and the height cap. Fine mode uses a 1.98 km/h range. At half throttle the normal request is 6.437376 km/h. The two reduced bands therefore give 6.437376 and 5.0 km/h. The mouse readout reports the throttle percentage after the response curve. Plugging strength follows the opposite input even when the speed request is capped.
+The 4250 first converts the normalised throttle magnitude to a speed using the straight-line maximum of 12.874752 km/h. The target is the lowest of that request, the current steering cap and the height cap. Fine mode uses a 1.98 km/h range. At half throttle the normal request is 6.437376 km/h. The three reduced bands therefore give 6.437376, 5.0 and 4.0 km/h. The mouse readout reports the throttle percentage after the response curve. Plugging strength follows the opposite input even when the speed request is capped.
 
-The two angles and reduced speeds are simulator estimates. Change them in **Setup → Steering speed limits**. Each crossing starts a 1.5-second eased transition from the current limit, including when straightening or reversing a turn before the last transition ends. The lower of the height and steering limits applies in both travel directions. The drive and tyre model still determines actual acceleration and braking, so brief overshoot and small speed differences can occur. Turning off **Travel limits by height and steering** disables both limits for experiments. The 7500 retains its own travel controls.
+The three angles and reduced speeds are simulator estimates. Change them in **Setup → Steering speed limits**. Each crossing starts a 1.5-second eased transition from the current limit, including when straightening or reversing a turn before the last transition ends. The lower of the height and steering limits applies in both travel directions. The drive and tyre model still determines actual acceleration and braking, so brief overshoot and small speed differences can occur. Turning off **Travel limits by height and steering** disables both limits for experiments. The 7500 retains its own travel controls.
 
 ## Cab and joystick
 

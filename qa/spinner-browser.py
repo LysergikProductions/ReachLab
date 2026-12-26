@@ -140,7 +140,7 @@ def audit(engine):
     click('[data-loc="trailer"]')
     ratio(3.47)
     click('#defaults')
-    ratio(6)
+    ratio(3.25)  # Keep the selected 4250 and restore its factory ratio.
     assert not errors, errors
     browser.close()
     print('PASS',flush=True)

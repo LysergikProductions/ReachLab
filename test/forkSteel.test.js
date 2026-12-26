@@ -1,5 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { Sim } from '../src/physics.js'
+import { Fleet } from '../src/fleet.js'
 import { Group, ShaderLib, Vector3 } from 'three'
 import { ForkFlex, spans } from '../src/flex.js'
 import { forkGeometry, forkMeshes } from '../src/forkmesh.js'
@@ -7,7 +9,7 @@ import { ForkSteel } from '../src/forkSteel.js'
 import { fragmentMesh } from '../src/crackArt.js'
 import { seedCrack } from '../src/plastic.js'
 
-test('Only the bare strips, worn picker tops and exposed extension tips take the metal finish', () => {
+test('Both sides of a blade use rest coordinates, while extension stripes retain the masked finish', () => {
   for (const [extended, dock, picker] of [
     [false,false,false], [false,true,false], [false,true,true], [true,false,false], [true,true,false]
   ]) {
@@ -20,10 +22,9 @@ test('Only the bare strips, worn picker tops and exposed extension tips take the
       const d = -position.getZ(i)
       const mask = forkWear.getZ(i)
       assert.ok(mask >= 0 && mask <= 1)
-      if (picker) assert.equal(mask, Number(face === 0 && d > .68))
-      else if (extended && d > .028 && d < 1.46) assert.equal(mask, 0)
-      else if (d >= .022 || dock) assert.equal(mask, 1)
-      else if (d <= .004) assert.equal(mask, 0)
+      if (extended && d > .028 && d < 1.46) assert.equal(mask, 0)
+      else assert.equal(mask,1)
+      if (!extended && face===0 && d>.03) assert.ok(Math.abs(forkWear.getY(i)-d)<1e-6)
     }
     assert.ok(forkWear.getW(strip) > forkWear.getW(0))
     assert.ok(forkWear.getW(0) > forkWear.getW(strip * 2))
@@ -59,7 +60,7 @@ test('A severed picker blade retains its red flanks, worn patch and shared brush
   const blade = flex.left
   Object.assign(seedCrack(blade, 2, 'top', .27), { broken:true, crack:1 })
   const part = fragmentMesh({blade, centre:new Vector3()})
-  const before = forkGeometry(false,true,false,true).attributes.forkWear
+  const before = forkGeometry(false,true,false,true,-1).attributes.forkWear
   // A fragment drops the heel cap, but keeps the original eight nose vertices.
   const after = part.geometry.attributes.forkWear
   const cap = 8 * before.itemSize
@@ -72,4 +73,53 @@ test('A severed picker blade retains its red flanks, worn patch and shared brush
     return shader.uniforms.forkBrush.value
   }
   assert.equal(compile(part.material), compile(new ForkSteel()))
+})
+
+test('Each finish follows its own truck between fleet parking, boarding and load changes',()=>{
+  for(const truck of ['7500','4250','5500']){
+    const root=new Group(),pose=forkMeshes(root)
+    const first=new Sim({truck,forkFinish:'heavy',mass:0,height:.17,spawn:'open'})
+    const fleet=new Fleet(first)
+    const [left,right]=root.children
+    assert.deepEqual(fleet.units.map(u=>u.sim.flex.forkFinish),['heavy','light','working','heavy','light'])
+    for(const [serial,u] of fleet.units.entries()){
+      const s=u.sim
+      const age={light:0,working:1,heavy:2}[s.cfg.forkFinish]
+      const expected=[age,s.picker?2:s.dock?1:0,serial,0]
+      const check=()=>{
+        pose(s.flex)
+        assert.deepEqual(left.material.finish.toArray(),expected)
+        assert.equal(left.geometry.attributes.forkWear.getZ(0),-1)
+        assert.equal(right.geometry.attributes.forkWear.getZ(0),1)
+        for(const blade of [s.flex.left,s.flex.right]){
+          assert.equal(blade.forkFinish,s.cfg.forkFinish)
+          assert.deepEqual(new ForkSteel().setFinish(blade).finish.toArray(),expected)
+        }
+      }
+      check()
+      if (!serial) continue
+      assert.ok(fleet.park())
+      assert.equal(fleet.board(u),s)
+      s.flex.settle(null)
+      check()
+    }
+  }
+})
+
+test('Wear changes no contact geometry and both hands share one filtered data texture',()=>{
+  const g=new Group(),pose=forkMeshes(g)
+  let previous
+  for(const forkFinish of ['light','working','heavy']){
+    const f=new ForkFlex(null,0,'forks',true,false,{forkFinish})
+    pose(f)
+    const [a,b]=g.children
+    assert.deepEqual(a.geometry.attributes.position.array,b.geometry.attributes.position.array)
+    if(previous)assert.deepEqual(previous,a.geometry.attributes.position.array)
+    previous=a.geometry.attributes.position.array.slice()
+    const shader={...ShaderLib.standard,uniforms:{}}
+    a.material.onBeforeCompile(shader)
+    assert.equal(shader.uniforms.forkFinish.value,a.material.finish)
+    assert.ok(shader.uniforms.forkBrush.value.generateMipmaps)
+    assert.equal(a.material,b.material)
+  }
 })

@@ -1,6 +1,6 @@
 <div class="between"><label class="micro" for="turn">{{angleLabel}}</label><output id="turnOut" for="turn"></output></div>
 <input type="range" min="0" max="87.1" value="50" step="0.1" id="turn">
-<div class="presets"><button data-turn="0">{{straight}}</button><button data-turn="11">11°</button><button data-turn="37.5">{{presetAngle}}</button><button data-turn="70">70°</button><button data-turn="87.1">{{lock}}</button></div>
+<div class="presets"><button data-turn="0">{{straight}}</button>{{turnPresets}}<button data-turn="70">70°</button><button data-turn="87.1">{{lock}}</button></div>
 <div class="between"><label for="lever" class="micro">{{leverLabel}}</label><output for="lever" id="leverOut"></output></div>
 <input id="lever" type="range" min="0" max="100" value="50">
 <div class="values"><div><span>{{pathLabel}}</span><strong id="pathOut"></strong></div><div><span>{{innerLabel}}</span><strong id="inside"></strong></div><div><span>{{outerLabel}}</span><strong id="outside"></strong></div></div>
