@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { Group, Vector3 } from 'three'
 import { Sim } from '../src/physics.js'
 import { CabSight, naturalEye } from '../src/cabSight.js'
+import { cabDefaults } from '../src/cabProfiles.js'
 import { travelPose } from '../src/cabTurn.js'
 
 function fixture(truck, height) {
@@ -105,10 +106,11 @@ test('Alternate sightlines, a missed frame and changes of render rate do not sna
 
 test('7500 · tracking the pallet and pulling the forks out keep the driver right of the travel stance', () => {
   const s = new Sim({truck:'7500', spawn:'open', height:3.12, mass:29, tilt:4, shift:-.037})
-  const home = travelPose(s,98)
+  const {cabFov} = cabDefaults('7500')
+  const home = travelPose(s,cabFov)
   const sight = new CabSight(() => null)
   const view = {mode:'Cab', autoSight:true, ...home, eye:home.eye.clone(),
-    cabFov:98, zoom:1, cabTurn:{}, truck:{g:new Group()}}
+    cabFov, zoom:1, cabTurn:{}, truck:{g:new Group()}}
   const advance = () => {
     sight.tick(view,s,1/60,false)
     sight.apply(view,s)

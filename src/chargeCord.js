@@ -10,11 +10,13 @@ export const restX=-.65, restY=1.004, restZ=16.232
 const gap=polePitch/2
 const up=new V(0,1,0), guideAxis=new V(1,0,0)
 const centre=(x,y,z)=>new V(x,y,z)
-const segments=52, sides=10
+const sides=10
+// The longer 36 V return loop needs extra rings around the rear bend.
+const segmentCount=s=>s&&!s.picker ? 80 : 52
 
 // Centre line runs from the truck or holster to the guide on the reel.
 // A lead can turn towards a displaced charger only once clear of the
-// left-rear corner. The reel takes up the remainder of the flexible length.
+// rear corner. The reel takes up the remainder of the flexible length.
 function path(x,s){
   const end=centre(x+guideX,guideY,guideZ)
   if(!s)return [
@@ -25,18 +27,46 @@ function path(x,s){
   ]
   const start=chargeSocket(s)
   const d=new V(0,0,1).applyQuaternion(s.q)
-  const inward=new V(1,0,0).applyQuaternion(s.q)
-  const slide=(z,side=0)=>start.clone().addScaledVector(d,z).addScaledVector(inward,side)
+  const right=new V(1,0,0).applyQuaternion(s.q)
+  const slide=(z,side=0)=>start.clone().addScaledVector(d,z).addScaledVector(right,side)
   const rear=s.dock ? .222 : .372
   const length=rear-start.clone().sub(s.o).dot(d)
   const a=slide(.09)
+  if(!s.picker){
+    // The 36 V disconnect is on +X. Route in the truck frame until clear
+    // of the corner, then hang the longer return run across the rear.
+    const corner=slide(length+.070,-.089)
+    const drop=Math.min(.325,.153+.066*Math.hypot(end.x-corner.x,end.z-corner.z))
+    const sidePoint=(z,side,f)=>{
+      const p=slide(z,side)
+      p.y-=drop*f
+      return p
+    }
+    corner.y-=drop
+    const points=[start,a,sidePoint(.245,.027,.19),sidePoint(length*.77,.035,.67),
+      sidePoint(length-.032,.025,.87),sidePoint(length+.041,-.01,.956),corner]
+    const tail=end.clone()
+    tail.y-=.164
+    for(const t of [.18,.35,.51,.66,.80,.94]){
+      const p=corner.clone().lerp(tail,t)
+      p.y=corner.y+(tail.y-corner.y)*t*t
+      // A skewed truck may put the reel beyond its other rear corner.
+      // Keep the crossover aft of the body and in front of the holster.
+      const offset=p.clone().sub(s.o)
+      if(offset.dot(right)>-.85)p.addScaledVector(d,Math.max(0,rear+.059-offset.dot(d)))
+      if(p.x>end.x+.22)p.z=Math.min(p.z,16.074)
+      points.push(p)
+    }
+    points.push(tail,end)
+    return points
+  }
   // The rack face starts at 16.1 m. In the tightest legal park, pull the
   // bend in towards the corner so the line stays in front of the fairlead.
   const edge=slide(length,-.05)
   const available=Math.max(.02,16.164-edge.z)
   const extra=Math.min(.09,available*.48)
   const bend=slide(length+extra,-.05)
-  const cross=Math.max(0,end.clone().sub(bend).dot(inward))
+  const cross=Math.max(0,end.clone().sub(bend).dot(right))
   const slack=Math.min(.362,.105+Math.max(0,end.z-bend.z)*.305)
   const b=slide(.22,-.028)
   b.y-=slack*.28
@@ -62,7 +92,7 @@ function path(x,s){
 // Parallel-transport the pair through the trough. Simply offsetting in
 // world Y makes the two jackets intersect where the free end hangs steeply.
 export function cordPair(x,s){
-  const pathPoints=path(x,s)
+  const pathPoints=path(x,s), segments=segmentCount(s)
   const smooth=[pathPoints[0]]
   for(let i=0;i<pathPoints.length-1;i++){
     const a=pathPoints[i], b=pathPoints[i+1]
@@ -105,7 +135,7 @@ const black=new Color(0x191d21), red=new Color(0xc42b24)
 export function cordGeometry(x,s){
   const wires=cordPair(x,s).map((points,index)=>{
     const curve=new CatmullRomCurve3(points)
-    const tube=new TubeGeometry(curve,segments,cableRadius,sides,false)
+    const tube=new TubeGeometry(curve,points.length-1,cableRadius,sides,false)
     const colours=new Float32Array(tube.attributes.position.count*3)
     const shade=index?red:black
     for(let i=0;i<tube.attributes.position.count;i++)shade.toArray(colours,i*3)

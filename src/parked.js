@@ -1,6 +1,7 @@
 import { PickerCab } from './pickerCab.js'
 import { PickerChassis } from './pickerChassis.js'
 import { BatteryLeads } from './batteryLeads.js'
+import { bays, parkedBattery } from './batteryBay.js'
 // A parked machine keeps its actual Sim pose and carried load. Bake the
 // frame separately from the floating carriage, retaining the fork profiles,
 // flex, sleeves, attachment and head transforms. The nearest machine on
@@ -36,9 +37,96 @@ function driveHub(g,{axleX:x,radius:y,z,spin}) {
   }
 }
 
+// Stamp each side profile across the truck. Both openings stay clear all
+// the way down to the sill, including behind the grip in each retainer.
+const pressings=new Map()
+function bayFrame(g,model){
+  const dock=model==='4250'
+  if(!pressings.has(model)){
+    const bevel=.003
+    function stamp(path,left,right,b=bevel){
+      const depth=right-left-2*b
+      return new T.ExtrudeGeometry(path,{depth,bevelSize:b,bevelThickness:b,
+        bevelSegments:1,curveSegments:4}).rotateY(-pi/2).translate(right-b,0,0)
+    }
+    // Side elevation in Z, Y. Allow for the rolled edge around the arch.
+    const front=(dock ? -.894 : -.565)-bevel, back=(dock ? -.397 : -.185)+bevel
+    const lintel=(dock ? .945 : .889)+bevel, sill=(dock ? .127 : .165)-bevel
+    const seam=dock ? .401 : .302, nose=dock ? -1.271 : -.669, rear=dock ? -.323 : -.119
+    const hoodFoot=seam+bevel, panTop=seam-bevel
+    const top=dock ? 1.072 : 1.112, radius=dock ? .054 : .018
+    function hood(pocket=false,lip=lintel){
+      const p=new T.Shape()
+      p.moveTo(nose,hoodFoot+.036)
+      p.lineTo(nose,top-.04)
+      p.quadraticCurveTo(nose,top,nose+.04,top)
+      p.lineTo(rear-.03,top)
+      p.quadraticCurveTo(rear,top,rear,top-.03)
+      p.lineTo(rear,hoodFoot)
+      p.lineTo(back,hoodFoot)
+      p.lineTo(back,lip-.055)
+      p.quadraticCurveTo(back,lip,back-.055,lip)
+      if(pocket && !dock){
+        p.lineTo(-.460,lip)
+        p.lineTo(-.460,1.020)
+        p.lineTo(-.550,1.020)
+      }
+      p.lineTo(front+radius,lip)
+      if(pocket && dock){
+        // The 4250 has a side recess that opens into the battery bay.
+        p.quadraticCurveTo(-.885,lip,-.890,.929)
+        p.lineTo(-1.003,.929)
+        p.lineTo(-1.003,.535)
+        p.lineTo(-.991,.513)
+        p.lineTo(front,.507)
+      }else{
+        p.quadraticCurveTo(front,lip,front,lip-radius)
+      }
+      p.lineTo(front,hoodFoot)
+      p.lineTo(nose+.036,hoodFoot)
+      p.quadraticCurveTo(nose,hoodFoot,nose,hoodFoot+.036)
+      return p
+    }
+    // Only the right-hand section has a socket. The reach connector sits
+    // up behind a continuous outer sheet, accessible from underneath.
+    const plain=hood()
+    const skins=dock
+      ? [stamp(plain,-.527,.464),stamp(hood(true),.464,.527)]
+      : [stamp(plain,-.536,.4955),stamp(hood(true),.4955,.534),stamp(hood(false,.888),.534,.536,.00055)]
+    const start=dock ? -1.122 : -.689, end=dock ? .189 : .329
+    const bottom=dock ? .072 : .154, deck=dock ? .273 : .338
+    const pan=new T.Shape()
+    pan.moveTo(start,panTop)
+    pan.lineTo(front,panTop)
+    pan.lineTo(front,sill)
+    pan.lineTo(back,sill)
+    pan.lineTo(back,panTop)
+    pan.lineTo(rear,panTop)
+    pan.lineTo(rear,deck)
+    pan.lineTo(end-.035,deck)
+    pan.quadraticCurveTo(end,deck,end,deck-.035)
+    pan.lineTo(end,bottom+.05)
+    pan.quadraticCurveTo(end,bottom,end-.05,bottom)
+    pan.lineTo(start+.035,bottom)
+    pan.quadraticCurveTo(start,bottom,start,bottom+.035)
+    pan.closePath()
+    const half=dock ? .528 : .54
+    pressings.set(model,[skins,stamp(pan,-half,half)])
+  }
+  const [skins,pan]=pressings.get(model)
+  for(const skin of skins)mesh(g,skin,red,0,0,0)
+  mesh(g,pan,dark,0,0,0)
+  // Recessed guides, roller bed and cover close the gaps around the case
+  // at a direct side view. The returned battery group uses millimetres.
+  const bay=parkedBattery(g,model)
+  const {face,span,width,sill,crown,top,roof}=bays[model], guide=(span-width)/2
+  for(const k of both)box(bay,ink,0,(roof+sill)/2,k*(width+guide)/2,2*face-8,roof-sill+8,guide+6)
+  box(bay,dark,0,(sill+crown)/2,0,2*face-12,crown-sill+6,span+6)
+  box(bay,ink,0,(top+roof)/2,0,2*face-56,roof-top+6,span+6)
+}
+
 function reachBody(g,s) {
-  roundBox(g,dark,0,.246,-.18,1.08,.19,1.025,.075)
-  roundBox(g,red,0,.70,-.394,1.066,.83,.556,.032)
+  bayFrame(g,'7500')
   roundBox(g,trim,0,1.097,-.392,1.01,.174,.498,.06)
   box(g,ink,0,.314,.099,.58,.042,.433)
   for(let i=-5;i<=5;i++)box(g,trim,.042*i,.336,.105,.014,.004,.391)
@@ -49,10 +137,10 @@ function reachBody(g,s) {
   box(g,steel,0,.773,-.119,.64,.54,.071)
   for(const k of both){
     const x=k*.39
+    box(g,dark,x,.371,-.073,.182,.08,.11)
     roundBox(g,red,x,.723,.089,.285,.768,.463,.116)
     roundBox(g,steel,k*.362,1.112,.042,.344,.142,.522,.069)
-    box(g,burgundy,k*.534,.643,-.383,.004,.492,.351)
-    box(g,red,k*.537,.641,-.383,.004,.485,.342)
+    for(let i=0;i<3;i++)box(g,burgundy,k*.537,.318+i*.024,-.617,.005,.01,.075)
     for(let i=0;i<5;i++)box(g,ink,k*.533,.982-i*.029,.012,.004,.013,.107)
     box(g,dark,k*.284,.632,.105,.066,.639,.353)
     box(g,steel,k*.30,.484,.226,.025,.226,.071)
@@ -65,7 +153,7 @@ function reachBody(g,s) {
     cyl(rear,k<0?0xad2829:0x937867,0,.155,0,.155,.116,'x')
     cyl(rear,trim,0,.155,0,.107,.121,'x')
     const a=k*s.spec.front
-    box(g,steel,k*.504,.148,-.69,.168,.197,.26)
+    box(g,steel,k*.504,.148,-.70,.168,.197,.26)
     box(g,steel,a,.084,-1.137,.12,.085,.653)
     rod(g,steel,[k*.503,.15,-.666],[a,.084,-.939],.115)
     for(const side of both){
@@ -100,11 +188,9 @@ function reachBody(g,s) {
 }
 
 function dockBody(g,s) {
-  roundBox(g,dark,0,.173,-.46,1.055,.207,1.305,.07)
+  bayFrame(g,'4250')
   box(g,ink,.173,.277,-.07,.414,.026,.499)
-  roundBox(g,red,0,.706,-.797,1.053,.737,.954,.042)
   roundBox(g,steel,0,1.077,-.579,1.019,.144,.553,.05)
-  box(g,dark,0,.283,-.783,1.051,.23,.685)
   roundBox(g,trim,-.272,.658,-.086,.456,.757,.528,.076)
   box(g,dark,-.048,.649,-.076,.019,.734,.465)
   box(g,ink,.248,.287,-.052,.207,.022,.261)
@@ -117,11 +203,6 @@ function dockBody(g,s) {
     const x=k*.452
     roundBox(g,red,x,.78,-.103,.151,.781,.586,.066)
     box(g,dark,x,.324,-.107,.148,.155,.565)
-    box(g,dark,k*.523,.658,-.645,.01,.527,.47)
-    box(g,trim,k*.528,.841,-.645,.01,.088,.47)
-    box(g,0xf3f0df,k*.531,.676,-.645,.007,.09,.267)
-    box(g,red,k*.535,.653,-.645,.003,.03,.247)
-    box(g,amber,k*.53,.34,-.645,.006,.019,.287)
     for(let i=0;i<4;i++)box(g,burgundy,k*.527,.215+i*.032,-1.04,.008,.013,.117)
     box(g,amber,k*.527,.436,-.949,.01,.13,.026)
   }
@@ -240,18 +321,14 @@ function livery(root,s) {
   for(const k of both){
     const angle=k*pi/2
     if(d){
-      decal(root,type,k*.528,.787,-1.104,.251,.082,angle)
-      decal(root,logo(),k*.531,.831,-.025,.528,.061,angle).rotateZ(pi/2)
+      decal(root,type,k*.528,.787,k>0 ? -1.133 : -1.104,k>0 ? .218 : .251,.082,angle)
+      decal(root,logo(),k*.5285,.831,-.025,.528,.061,angle).rotateZ(pi/2)
       const pivot=group(root,...dockPivot.toArray())
       pivot.quaternion.copy(forkRot(s))
       decal(pivot,logo(),k*.338,1.261,.005,.745,.085,angle).rotateZ(pi/2)
     }else{
-      decal(root,type,k*.541,.907,-.423,.178,.056,angle)
-      if(k>0)decal(root,logo(),k*.54,.665,-.151,.433,.049,angle).rotateZ(pi/2)
-      else{
-        decal(root,logo(),-.54,.688,-.391,.264,.030,angle)
-        decal(root,sign('36 V    /    875 Ah','#24292c','#fff8e5',6,'bold'),-.54,.648,-.391,.188,.031,angle)
-      }
+      decal(root,type,k*.537,.927,-.423,.164,.052,angle)
+      decal(root,logo(),k*.537,.665,-.151,.433,.049,angle).rotateZ(pi/2)
       decal(root,logo(),k*.523,2.304,-.202,.51,.058,angle)
     }
   }
@@ -304,7 +381,7 @@ function identification(root,front) {
     const d=s.dock, y=d ? 2.18 : 2.281
     const mount=group(root)
     for(const k of both) {
-      const x=(d ? .53 : .54)*k, z=d ? -.645 : -.382
+      const x=(d ? .531 : .54)*k, z=d ? -.645 : -.382
       box(mount,ink,x,1.015,z,.01,.102,.404)
       decal(root,surface,x+.006*k,1.015,z,.395,.099,k*pi/2)
     }

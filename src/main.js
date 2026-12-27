@@ -713,7 +713,7 @@ function error(e) {
     (window.self !== window.top ? 'Download the HTML and open it directly in Chrome or Edge. ' : '') +
     (graphics
       ? 'This simulator needs WebGL 2. Check graphics acceleration and restart the browser.'
-      : 'If this repeats, share this message with the simulator version (3.1.2).')
+      : 'If this repeats, share this message with the simulator version (3.1.3).')
   $('error').hidden = false
 }
 function frame(now) {

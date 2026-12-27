@@ -1,4 +1,10 @@
-# ReachLab 3.1.2 · Features
+# ReachLab 3.1.3 · Features
+
+## Battery compartments
+
+Choose **6 → Battery** to examine the black-painted case, retention gates and adjustment screw. Drag to orbit or use the wheel to zoom. Select **Hide pack** for a view down onto the rollers and **Show pack** to return to your previous angle. Each model has its own cable route. Compare the connector on a truck in service with one [at the charging station](#charge-a-battery). The case stays fixed on its rollers throughout the simulation.
+
+In HD, refreshing the live fork camera no longer makes the 7500 flicker in **Steering** or **Display** inspection.
 
 ## Fork paint and tyres
 
@@ -144,7 +150,7 @@ Open **6 → Display** and steer. The five lights below deck height track the dr
 
 In **6 → Beacon**, the amber lens flashes twice per cycle on the fixed cover even while you are stopped. Raise the cab to see the beacon stay with the power unit while the overhead guard rises with the platform. Pausing freezes the flash cycle. Stepping off or losing power turns it off.
 
-The Reach defaults to a 98° vertical field of view. The other two cabs default to 90°. Use **Cab → FOV → Reset** to restore the active model’s lens. The 5500 starts 105 mm to the right and 100 mm higher than the neutral eye position. Look through the guard with the display and steering lights just below it. On the 7500, look over the backrest at the leading edge of a low, retracted bare pallet with the monitor and part of the wheel still visible. Follow leans back and to the right as the forks rise above eye level. The 4250 looks down over the joystick while keeping its left monitor visible. **Home** brings back the travel view. The 5500 defaults to automatic turns at 0.3 km/h towards the tractor and 1.5 km/h towards the forks. Each truck remembers its own settings. **Cab → FOV → Turn with travel direction** follows the quick-start choice for the starting truck. As the truck picks up speed forks first, the view turns and tilts down to include both bare tips near the bottom of the frame. The pallet and cartons can block the sightline. Use **End** for a closer look at the load or **Z** for the controls. Automatic turns use ground travel, so the cab waits for the truck to change direction when you brake by reversing the drive.
+The Reach defaults to a 95° vertical field of view. The other two cabs default to 90°. The walking view stays at 87° regardless of the truck or cab setting. Use **Cab → FOV → Reset** to restore the active model’s lens. The 5500 starts 105 mm to the right and 100 mm higher than the neutral eye position. Look through the guard with the display and steering lights just below it. On the 7500, look over the backrest at the leading edge of a low, retracted bare pallet with the monitor and part of the wheel still visible. Follow leans back and to the right as the forks rise above eye level. The 4250 looks down over the joystick while keeping its left monitor visible. **Home** brings back the travel view. The 5500 defaults to automatic turns at 0.3 km/h towards the tractor and 1.5 km/h towards the forks. Each truck remembers its own settings. **Cab → FOV → Turn with travel direction** follows the quick-start choice for the starting truck. As the truck picks up speed forks first, the view turns and tilts down to include both bare tips near the bottom of the frame. The pallet and cartons can block the sightline. Use **End** for a closer look at the load or **Z** for the controls. Automatic turns use ground travel, so the cab waits for the truck to change direction when you brake by reversing the drive.
 
 With automatic turns on, the 5500 looks progressively down at the controls as the platform rises on the open floor. The view settles at a platform height of about 4.89 m and retraces the same path on descent.
 
@@ -242,7 +248,7 @@ On **F2**, the chargers run parallel to the west dock wall, with Bay 05 at the n
 
 1. Choose **O → Charging → Start run**. This lines your truck up with empty Bay 05. The preset uses 37% if Setup began at 0% or 100%. You can set another starting percentage before applying it.
 2. Inspect the connector with **6 → Battery**, then return to the cab with **1**. Hold **Shift + W** on the 5500 or **Shift + S** on the other trucks to enter with the forks facing out. Follow the alignment cue. Hold **Space** until stopped and press **Tab** to step down.
-3. Walk to the battery side of the truck. The vehicle lead sits in its clip and the two charger cables run to the pack. The cabinet changes from **STANDBY** to **CHARGING**. The cabinet and **F2** show progress while you walk or use a different truck.
+3. Walk to the battery side of the truck. The charger connects to the battery leads. The 7500 socket stays under the top lip near the mast and the 4250 socket faces up in its side pocket. On the 5500, the vehicle plug rests in its clip. The cabinet changes from **STANDBY** to **CHARGING**. The cabinet and **F2** show progress while you walk or use a different truck.
 4. At **FULL**, the current stops. You can reboard at any charge level. The lead returns to the cabinet, the vehicle reconnects to the pack and the station returns to **STANDBY**. Pull out forks first towards the docks with **Shift + S** on the 5500 or **Shift + W** on the 7500 and 4250.
 
 The charger runs on simulation time. From 20% it takes about 4 h 10 min to reach 80% and about 7 h 52 min to reach 100%. Pause freezes charging. Reset starts a new run.
@@ -335,7 +341,7 @@ Press **O** to open Setup. The scene sets the initial position, load and task. R
 | The steering disc turns three revolutions from centre to either lock. It can keep spinning at the stop. | The crank stops at either limit. Continued input adds no rotation. Reversing moves the steering immediately. |
 | E and Q operate the reach mechanism. | E and Q depress the two red switches on the shared handle. The carriage stays in place. |
 
-**Tap or hold.** The 7500 and 5500 use the first 100 ms of an A/D or mobile arrow press for small corrections. A fresh turn reaches its normal limit after 300 ms at rest, 425 ms at 6 km/h and 550 ms at 12 km/h. Shift gives finer control.
+**Tap or hold.** The 7500 and 5500 start a fresh A/D or mobile arrow press at 8% of the available steering rate. Full rate takes 300 ms at rest and 425 ms at 6 km/h. Above 6 km/h the rise gets gentler. From 12 km/h on the Reach or 10 km/h on the Order Picker, the first 125 ms stay at 8%, then the rate rises linearly to 100% at 900 ms. Shift gives finer control.
 
 **7500 full sweep.** At rest, hold A to reach the left stop, release and hold D through straight. Steering eases down from 119.2°/s at 14° left to 35°/s at centre. It passes through without a pause and eases up to 91.7°/s at 18° right. The opposite sweep mirrors these rates. Travel speed and Shift scale the entire profile. Press F to centre exactly. [Inspect the curves](verification/steering-preview.html).
 

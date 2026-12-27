@@ -97,8 +97,8 @@ for(const hz of [60,120,240]) {
     '\n<!--\n' +
     credits.replaceAll('--', '—') +
     '\n-->'
- const content=game.replace('<title>Reach Lab 3.1.2','<title>Reach Lab 3.1.2 · '+hz+' TPS')
- write('ReachLab-3.1.2-'+hz+'TPS.html',content)
+ const content=game.replace('<title>Reach Lab 3.1.3','<title>Reach Lab 3.1.3 · '+hz+' TPS')
+ write('ReachLab-3.1.3-'+hz+'TPS.html',content)
  if(hz===240)write('ReachLab.html',content)
 }
 write('Third-party.txt', credits)

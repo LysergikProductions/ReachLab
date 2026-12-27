@@ -1,3 +1,4 @@
+import { batteryBay } from './batteryBay.js'
 import {activeBladeStress,stressColour} from './strain.js'
 import { PickerCab } from './pickerCab.js'
 import { PickerChassis } from './pickerChassis.js'
@@ -94,6 +95,7 @@ export class Vehicle {
     powerUnit(main)
     bakeTrim(main)
     batch(main)
+    this.batteryPack=batteryBay(g,'7500')
     this.leads = new BatteryLeads(root)
     this.deck = new Deck(root)
     this.mast = group(g, 0, 0, -0.745)

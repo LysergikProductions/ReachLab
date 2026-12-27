@@ -2,6 +2,7 @@
 // dimensional sheet (76 in tractor, tandem front rollers, 56 in legs).
 // Dimensions below in mm. References and estimated geometry are recorded
 // in PICKER-CHASSIS.md. The carriage and the forks use the same head pose.
+import { batteryBay, parkedBattery } from './batteryBay.js'
 import * as T from 'three'
 import { box, cyl, decal, group, mesh, pi, roundBox, sign, texture } from './art.js'
 import { logo } from './coachwork.js'
@@ -82,34 +83,6 @@ function pressing(g,c,stations,open=false) {
   return mesh(g,geo,c,0,0,0)
 }
 
-let plaque
-function packLabel() {
-  if(plaque)return plaque
-  plaque=new T.MeshStandardMaterial({map:texture(680,300,(c,w,h)=>{
-    c.fillStyle='#24282e'
-    c.fillRect(0,0,w,h)
-    c.fillStyle='#f8b621'
-    c.fillRect(0,0,w,70)
-    c.fillStyle='#151719'
-    c.font='900 47px Arial'
-    c.fillText('24 V   /   TRACTION',20,54)
-    c.fillStyle='#f5f2df'
-    c.font='bold 34px Arial'
-    c.fillText('RW  5500     •     SB–350',20,120)
-    c.font='26px monospace'
-    c.fillText('DC   +    /    −          12 CELLS',20,162)
-    c.fillRect(20,190,415,92)
-    c.fillStyle='#222528'
-    for(let x=27;x<423;x+=5+(x%11))c.fillRect(x,198,1+(x%7),76)
-    c.fillStyle='#f5f2df'
-    c.font='900 57px Arial'
-    c.fillText('Pb',492,255)
-    c.strokeStyle='#f5f2df'
-    c.lineWidth=5
-    c.strokeRect(466,198,134,74)
-  }),roughness:.66})
-  return plaque
-}
 // Hood dimensions are in tractor coordinates. The cap has a real opening
 // so low viewing angles show the guard disappearing into the well.
 export const strobeZ=-548
@@ -337,74 +310,24 @@ function power(g,compact) {
   }
 }
 function battery(g,compact) {
-  // Roller deck supports the removable 24 V tray between the tractor
-  // bulkhead and mast. 12 cell lids, links and vent plugs sit under a
-  // protected top, visible in the gap with the lift raised.
+  // Flared sills and a short split lintel above the open 24 V tray.
   box(g,iron,0,105,-519,992,106,412)
   box(g,black,0,155,-515,948,12,384)
-  box(g,panel,0,626,-703,993,1119,27)
-  box(g,ink,0,613,-327,981,1082,22)
-  roundBox(g,ink,0,514,-514,914,672,350,6)
-  box(g,black,0,846,-514,907,12,336)
+  box(g,panel,0,626,-700,993,1119,50)
+  box(g,ink,0,613,-327,981,1082,32)
   roundBox(g,panel,0,1011,-512,989,73,391,14)
   box(g,iron,0,1049,-512,984,9,359)
   for(const s of both) {
     roundBox(g,red,485*s,652,-697,44,1060,41,7)
     box(g,red,497*s,137,-520,18,65,412)
     box(g,ruby,503*s,138,-514,7,21,315)
-    box(g,rim,456*s,506,-512,6,627,331)
-    box(g,panel,460*s,510,-512,4,609,311)
-    roundBox(g,iron,472*s,279,-514,22,208,315,5)
-    box(g,pin,s*482,362,-514,4,23,313)
-    decal(g,packLabel(),s*463,623,-509,204,90,s*pi/2)
+    for(const z of [-616,-404])roundBox(g,red,s*480,995,z,38,101,121,6)
+    box(g,ink,s*470,986,-510,30,65,99)
     if(compact)continue
-    // Captive packing bars and the hinged battery latch.
-    for(const z of [-646,-382]){
-      roundBox(g,ink,490*s,264,z,34,174,44,7)
-      cyl(g,pin,503*s,339,z,13,11,'x',metal)
-      hex(g,508*s,339,z,8,4)
-      bolt(g,502*s,206,z)
-    }
-    roundBox(g,red,497*s,280,-514,20,53,132,5)
-    roundBox(g,ruby,506*s,281,-514,7,25,100,3)
     for(const y of [243,918,1109])bolt(g,506*s,y,-698)
-    for(const z of [-571,-456]){
-      box(g,black,s*478,966,z,39,31,81)
-      box(g,pin,s*478,979,z,39,5,81,metal)
-    }
-    box(g,panel,s*441,985,-512,28,115,313)
-    box(g,ink,s*462,914,-512,10,38,245)
-    box(g,rim,s*469,914,-512,6,11,221)
-    box(g,rim,s*464,868,-514,10,57,342)
-    for(const z of [-646,-382]){
-      cyl(g,pin,s*471,874,z,9,5,'x',metal)
-      hex(g,s*474,874,z,4,2,'x',ink)
-    }
-    for(let n=0;n<6;n++){
-      const x=(n-2.5)*147, z=-514+s*83
-      box(g,iron,x,864,z,143,19,160)
-      cyl(g,ink,x,882,z,23,20)
-      cyl(g,amber,x,895,z,18,7)
-      for(const k of both){
-        cyl(g,edge,x+k*51,882,z,11,20,'y',metal)
-        cyl(g,black,x+k*51,895,z,18,17)
-      }
-      if(n<5)box(g,ink,x+73,896,z,41,15,26)
-    }
+    for(const z of [-638,-361])hex(g,s*459,1055,z,9,5,'y')
   }
-  // Supply-side clip and the resting cap are mounted on a return along
-  // the vertical bulkhead. The flexible leads themselves live in BatteryLeads.
-  box(g,rim,-478,706,-340,42,326,34,metal)
-  box(g,ink,-485,812,-350,27,97,63)
-  box(g,ink,-487,574,-326,31,76,37)
-  if(!compact){
-    for(let i=-5;i<=5;i++)cyl(g,pin,85*i,167,-514,11,337,'z',metal)
-    for(const s of both)pipe(g,s>0?ruby:ink,11,[[-441,810+16*s,-565],[-408,868,-565],
-      [-402,917+12*s,-551],[-419,917+12*s,-514+s*83],[-419,896,-514+s*83]])
-    box(g,ink,426,897,-514,30,16,171)
-    for(let i=0;i<8;i++)box(g,ink,0,1054,-638+i*36,753,3,8)
-    for(const s of both)for(const z of [-638,-361])hex(g,s*459,1055,z,9,5,'y')
-  }
+  if(!compact)for(let i=0;i<8;i++)box(g,ink,0,1054,-638+i*36,753,3,8)
 }
 
 // The wheelbase dimension reaches the leading roller. The rocker beam
@@ -835,6 +758,8 @@ export class PickerChassis {
     battery(fixed,compact)
     this.wheels=runningGear(chassis,fixed,compact)
     bakeTrim(fixed)
+    if(compact)bakeTrim(parkedBattery(root,'5500'),false)
+    else this.batteryPack=batteryBay(root,'5500')
     this.beacon=beacon(chassis,compact)
     this.lift=hoist(chassis,compact)
   }

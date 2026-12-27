@@ -258,8 +258,8 @@ export class HDLighting {
     u.rlExposure.value+=diff*(1-Math.exp(-elapsed/(diff>0?1.65:.74)))
     v.adapting=Math.abs(diff)>.001
     placeOverhead(v.sun,v.walker ? null : s.o)
-    // First view to render refreshes all maps. The fork LCD and main
-    // camera see the very same silhouettes, including on the first frame.
+    // The first warehouse pass refreshes the maps for both cameras.
+    // CabMonitor requests a separate update for Inspect's close-up light.
     // A stationary eye adjusting in a parked truck changes no shadows.
     v.ren.shadowMap.needsUpdate=!v.keepLightMaps
     v.keepLightMaps=false

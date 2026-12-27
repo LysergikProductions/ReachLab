@@ -3,7 +3,7 @@ import { TPS, physicsRates } from './spec.js'
 import { cueAt, circuitName, circuitSeconds, finishCircuit } from './circuit.js'
 import { dockReplay } from './dockCircuit.js'
 import { localWorker } from './forecastBridge.js'
-const version='3.1.2'
+const version='3.1.3'
 const palletReplay={name:circuitName, seconds:circuitSeconds, camera:'Orbit', cueAt}
 const $ = id => document.getElementById(id)
 const fixed=(v,n=1)=>Number.isFinite(v)?v.toFixed(n):'—'

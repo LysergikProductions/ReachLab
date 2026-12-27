@@ -110,7 +110,7 @@ def exercise(browser, mobile=None):
     def check_run(model, kg, changed):
         assert not el('#quickStart').is_visible()
         assert model in el('#modelTitle').text_content()
-        lens = '98' if model == '7500' else '90'
+        lens = '95' if model == '7500' else '90'
         assert el('#fovQuick').input_value() == lens
         assert el('#fovQuickValue').text_content() == lens + '°'
         assert el('#autoLookQuick').is_checked() == (not changed)

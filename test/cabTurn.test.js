@@ -7,6 +7,7 @@ import { homeEye, placeInCab } from '../src/cab.js'
 import { cabDefaults } from '../src/cabProfiles.js'
 import { Sim } from '../src/physics.js'
 import { View } from '../src/view.js'
+import { Walker } from '../src/walking.js'
 import { DT, DEG, aisleCentres, rackRuns, levels } from '../src/spec.js'
 
 function cab() {
@@ -758,6 +759,26 @@ test('5500 gate turn requires a stopped, parallel cab alongside a real rack and 
   close(v.look,-Math.PI/2)
 })
 
+test('Walking stays at 87° across trucks and custom lenses without changing the cab on re-entry', () => {
+  const v = Object.assign(cab(), {
+    walker:new Walker(), monitor:{rig:{}}, fleet:{units:[]},
+    depot:{update(){}, frameTrailers(){}, visibility(){}},
+    chargers:{update(){}}, parked:{update(){}}, sun:{position:new V(), target:{position:new V()}},
+    ren:{render(){}}, g:{clearRect(){}}
+  })
+  for (const truck of ['7500','5500','4250']) {
+    const s = new Sim({truck, spawn:'open'})
+    for (const lens of [cabDefaults(truck).cabFov, 40, 77, 105]) {
+      v.cabFov = lens
+      v.walkFrame(s)
+      v.walkFrame(s)
+      assert.equal(v.cam.fov, 87)
+      v.camera(s)
+      assert.equal(v.cam.fov, lens)
+    }
+  }
+})
+
 test('All three cabs frame the mast and controls at their own default FOV', () => {
   const before = globalThis.document
   try {
@@ -797,18 +818,18 @@ test('All three cabs frame the mast and controls at their own default FOV', () =
         check(new V(.4675,1.6155,.724-.115),432,532)
         check(new V(0,1.333,.724-.163),936,803)
       } else {
-        // At 98° the glass clears the toolbar and the top of the
+        // At 95° the glass clears the toolbar and the top of the
         // steering disc is visible above the strip of key bindings.
-        check(new V(-.398,1.586,-.574),812,536)
-        check(new V(.398,1.586,-.574),1274,574)
-        check(new V(-.397,1.970,-.5787),739,302)
-        check(new V(.397,1.970,-.5787),1375,316)
-        check(new V(.308,1.342,-.426),1200,737)
-        check(new V(.260,1.301,-.270),1180,849)
+        check(new V(-.398,1.586,-.574),801,536)
+        check(new V(.398,1.586,-.574),1288,577)
+        check(new V(-.397,1.970,-.5787),724,290)
+        check(new V(.397,1.970,-.5787),1394,305)
+        check(new V(.308,1.342,-.426),1210,748)
+        check(new V(.260,1.301,-.270),1188,866)
         const glass = (x,y) => new V(x*.084,.0035+y*.0433125,.0202)
           .applyEuler(new Euler(.16,.17,0,'YXZ')).add(new V(-.215,2.08,-.526))
-        check(glass(-1,1),720,144)
-        check(glass(1,-1),911,247)
+        check(glass(-1,1),704,123)
+        check(glass(1,-1),905,232)
         const rim = s.world(new V(-.332,1.225,-.117)).project(v.cam)
         assert.ok(rim.y > -.82 && rim.y < -.65 && rim.x < 0)
       }

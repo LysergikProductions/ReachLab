@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { SteeringKeys } from '../src/steeringKeys.js'
+import { SteeringKeys, keyRampSeconds } from '../src/steeringKeys.js'
 import { Sim } from '../src/physics.js'
 import { setPhysicsRate, DT, DEG, TPS } from '../src/spec.js'
 import { Predictor, matches } from '../src/forecast.js'
@@ -158,23 +158,30 @@ test('A moving lock reversal crosses centre identically in the live, local and w
   }
 })
 
-test('A fresh press eases on the 7500 and rises linearly on the 5500, faster at lower ground speeds',()=>{
+test('Fresh turns keep their slow-speed response and fade into a longer linear rise at speed',()=>{
   for(const truck of ['7500','5500']) for(const hz of [60,120,240]) for(const sign of [-1,1]){
     setPhysicsRate(hz)
     const s=new Sim({truck,assist:false})
-    for(const [kmh,peak] of [[0,.30],[3,.3390625],[6,.425],[9,.5109375],[12,.55],[15,.55]]){
+    // Halfway through the blend the picker is at 8 km/h and the Reach at 9.
+    const mid=s.picker ? [8,.6925925925925926,.1125,1] : [9,.70546875,.1125,.5]
+    const fast=s.picker ? [10,10.4] : [12,12.1,12.9]
+    for(const [kmh,peak,tap=.10,linear=s.picker?1:0] of [
+      [0,.30],[3,.3390625],[6,.425],mid,...[...fast,15].map(v=>[v,.90,.125,1])
+    ]){
       s.steering({})
       s.steer=s.discAngle=0
       s.groundSpeed=kmh/3.6
       s.speed=-sign*s.groundSpeed
+      near(keyRampSeconds(s,false),peak)
+      near(keyRampSeconds(s,true),s.picker ? .55 : .45)
       const rate=truck==='7500' ? .64+.96/(1+(kmh/9)**2) : 1.6
-      // Keep wheel RPM fixed to isolate the influence of ground speed.
-      for(let i=1;i<=hz*.6;i++){
+      // Freeze wheel RPM to isolate the effect of ground speed on timing.
+      for(let i=1;i<=hz;i++){
         s.steering({keySteer:true,steer:sign})
-        const t=i/hz, progress=Math.min(1,Math.max(0,(t-.1)/(peak-.1)))
-        const rise=Math.min(peak,Math.max(.1,t))-.1
-        const mean=truck==='7500' ? progress**2*(1-progress/2) : progress/2
-        const area=.08*Math.min(.1,t) + rise*(.08+.92*mean) + Math.max(0,t-peak)
+        const t=i/hz, progress=Math.min(1,Math.max(0,(t-tap)/(peak-tap)))
+        const rise=Math.min(peak,Math.max(tap,t))-tap
+        const mean=linear*progress/2+(1-linear)*progress**2*(1-progress/2)
+        const area=.08*Math.min(tap,t) + rise*(.08+.92*mean) + Math.max(0,t-peak)
         near(sign*s.steer,rate*area)
         near(s.steerRise,progress)
         assert.equal(s.steerCross,null)
@@ -183,11 +190,31 @@ test('A fresh press eases on the 7500 and rises linearly on the 5500, faster at 
   }
 })
 
+test('At cruise, off-tick presses reach the same rate in either direction with Shift or normal steering',()=>{
+  for(const truck of ['7500','5500']) for(const hz of [60,120,240]) for(const fine of [true,false]){
+    setPhysicsRate(hz)
+    const s=new Sim({truck,assist:false})
+    s.groundSpeed=(s.picker?10.4:12.9)/3.6
+    s.driveRpmSMA=180
+    const cap=s.picker?1.6*(.25+.75/4.24):.64+.96/(1+(12.9/9)**2)
+    for(const sign of [-1,1]){
+      s.steer=s.discAngle=0
+      const keys=new SteeringKeys()
+      keys.change(.00219,sign,fine)
+      keys.change(.00219+.931,0)
+      for(let i=0;i<hz;i++) s.steering(keys.sample({},i/hz,DT))
+      near(s.steer,sign*cap*(fine ? .35 : 1)*(.125*.08+.775*.54+.031))
+      near(s.steerHold,0)
+      near(s.steerRise,0)
+    }
+  }
+})
+
 test('Changing travel speed and Shift during a fresh turn preserves ramp progress',()=>{
   for (const truck of ['7500','5500']) {
     const s=new Sim({truck,assist:false})
     s.groundSpeed=12/3.6
-    s.steerFor(1,.2125,true,false)
+    s.steerFor(1,.125+.775*.25,true,false)
     near(s.steerRise,.25)
     s.groundSpeed=0
     const start=s.steer

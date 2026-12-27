@@ -1,4 +1,10 @@
-# ReachLab 3.1.2 technical reference
+# ReachLab 3.1.3 technical reference
+
+## Battery compartments and inspection shadows
+
+The black steel battery cases sit on roller beds with side gates and screw adjusters. The hardware illustrates how the pack is restrained. The solver keeps the battery fixed to the chassis and uses the existing [charging model](#charging-model). Choose **6 → Battery → Hide pack** to examine the empty compartment. This view hides the tray and its leads. The 7500 and 4250 retain their body-mounted sockets. **Show pack** restores the previous camera angle. The model-specific lead paths and compartment details are [visual estimates](verification/3.1.3-battery-bays.md).
+
+In HD the fork camera and the cab share a warehouse shadow map. Inspect changes the directional light and narrows its shadow camera around the selected part. When the [fork monitor](src/cab.js) renders during inspection, the renderer now refreshes the map for each of these two views. The [pixel comparison](qa/hd-inspect.py) checks a fixed 7500 pose in Steering and Display with and without a 24 Hz monitor refresh.
 
 ## Surface wear in 3.1.2
 
@@ -177,7 +183,7 @@ Run `python qa/parked-picker-view.py` with Playwright and Chromium to capture th
 
 The 12.5 × 0.9 m charger bank runs north–south parallel to the west dock wall, opposite Dock 04. [The shared layout](src/bayLayout.js) places the rear axle targets at x = 6.25 m. The targets are 2.5 m apart, from z = 25 m in Bay 01 to z = 15 m in Bay 05. The cabinets are centred at (7.60, 20.00) m. The lane on the rack side stays clear.
 
-Drive east from the receiving floor, power unit first. Pull out west, forks first. The target yaw is +π/2, with the forks pointing along −X. To connect, the rear axle must sit in the painted space within 0.70 m of its centreline. The power unit must stay within 0.80 m of that line and yaw within 25° of the target. The cab step needs clearance, including a clear side on the 5500. A truck remains connected to its drive controller until the operator steps off. The charger takes the place of the vehicle plug on the battery. The station releases the battery as the operator boards. A simulated breakaway disconnects the cable beyond 1.18 m from the bay centre, 6° of lean or 30° from the target yaw. The charger returns to standby. The simulated cable curves follow the connector positions with estimated slack and have no collision or tensile model.
+Drive east from the receiving floor, power unit first. Pull out west, forks first. The target yaw is +π/2, with the forks pointing along −X. To connect, the rear axle must sit in the painted space within 0.70 m of its centreline. The power unit must stay within 0.80 m of that line and yaw within 25° of the target. The cab step needs clearance, including a clear side on the 5500. A truck remains connected to its drive controller until the operator steps off. The battery plug transfers to the charger. The 7500 inlet faces down from behind the upper lip, and the 4250 inlet faces up in the stepped recess. The 5500 controller lead parks in its clip. The station releases the battery as the operator boards. A simulated breakaway disconnects the cable beyond 1.18 m from the bay centre, 6° of lean or 30° from the target yaw. The charger returns to standby. The simulated cable curves follow the connector positions with estimated slack and have no collision or tensile model.
 
 The 5500 uses a 12-cell, 775 Ah flooded lead-acid model. The two 18-cell packs are 875 Ah on the 7500 and 1,240 Ah on the 4250. Usable capacity is rated capacity multiplied by battery health. The simulator sets initial charger current to 0.16 times usable ampere-hours. This gives 124 A, 140 A and 198.4 A respectively on fresh packs. Current tapers linearly with state of charge between 80% and 90%, holds at 0.045 times usable ampere-hours until 100%, then drops to zero. A constant 90% coulombic efficiency gives 4 h 10 min from 20% to 80% and 7 h 52 min from 20% to full. Cabinet current is positive. The pack records charge current with the opposite sign. The integrator uses the exact time integral of each segment in simulation seconds. Pausing, generating a prediction or closing the HTML adds no charge.
 
@@ -329,7 +335,9 @@ The default camera stays below 10.30 m while aligned. As lift increases, the cam
 
 ## Automatic cab view
 
-[Cab profiles](src/cabProfiles.js) store FOV, automatic turn, forward and reverse trigger speeds and cooldown by truck. The 7500 defaults to 98° vertical FOV and the other two cabs default to 90°. Explicitly saved angles are retained until Reset. The 7500 and 4250 start at 1.5/3.0 km/h forward/reverse. Their previous shared settings carry over. On the 5500 the previous on/off and cooldown choices carry over, with new lens and speed defaults. Home and a return to tractor travel restore the offset. Z centres the closer console view. The forks-first view still frames the bare tips.
+[Cab profiles](src/cabProfiles.js) store FOV, automatic turn, forward and reverse trigger speeds and cooldown by truck. The 7500 defaults to 95° vertical FOV and the other two cabs default to 90°. Explicitly saved angles are retained until Reset. The 7500 and 4250 start at 1.5/3.0 km/h forward/reverse. Their previous shared settings carry over. On the 5500 the previous on/off and cooldown choices carry over, with new lens and speed defaults. Home and a return to tractor travel restore the offset. Z centres the closer console view. The forks-first view still frames the bare tips.
+
+The [walking camera](src/view.js) uses a fixed 87° vertical field of view across the fleet, independent of cab settings and temporary zoom.
 
 [Travel views](src/cabTurn.js) use the following camera positions matched to the operator screenshots. Offsets refer to the centre of the manual lean controls. The downward angles are measured from horizontal at each truck’s default vertical FOV.
 
@@ -507,7 +515,7 @@ The scale of 100 rpm and the 25% asymptote are simulator tuning choices. Both cu
 
 ### Short taps and centre crossings
 
-**7500 Reach and 5500 Order Picker.** A/D and the mobile steering arrows start at 8% of the normal rate for 100 ms. At rest, a 50 ms tap from straight moves the axle 0.37° and a 100 ms tap moves it 0.73°. On a fresh turn the rate then rises to 100% with a cubic smoothstep on the Reach and a linear ramp on the Order Picker. The time to reach that limit depends on ground speed, including while the key is held. When unwinding, the request still rises along a smooth curve to 130% at 450 ms on the Reach and 550 ms on the Order Picker.
+**7500 Reach and 5500 Order Picker.** A/D and the mobile steering arrows start at 8% of the normal rate. At rest, a 50 ms tap from straight moves the axle 0.37° and a 100 ms tap moves it 0.73°. Up to 6 km/h, the first 100 ms stay at 8%. A fresh turn then builds speed with a cubic smoothstep on the Reach and a linear rise on the Order Picker. At cruising speed, both trucks hold 8% for 125 ms and rise linearly to the existing steering limit at 900 ms from the press. Ground speed controls the timing throughout the hold. When unwinding, the request still rises along a smooth curve to 130% at 450 ms on the Reach and 550 ms on the Order Picker.
 
 **7500 lock-to-lock sweep.** With a key held, the steering passes straight without a pause. At rest the return shoulder begins 14° from centre at 119.2°/s. The two sides meet at a point at 35°/s. The outward curve levels off at 91.7°/s by 18°. The angle follows the axle, even after turning the handwheel past its stop. Ground speed and Shift scale the whole curve. A brief correction that reaches zero within the first 100 ms stops there for the remainder of that tap window.
 
@@ -519,13 +527,16 @@ Regenerate the [interactive comparison](verification/steering-preview.html) with
 
 **5500 holding through centre.** The wheel pauses exactly at zero. A key release in Hold mode leaves it there. Keeping the key down starts the opposite turn with a smooth rise from zero to the normal rate. A short tap that reaches centre waits out the rest of its first 100 ms before it can enter the opposite turn.
 
-| Absolute ground speed | Fresh press to full rate | Pause at 0° | Rise to full rate | From straight to half rate |
+| Ground speed | 7500 fresh press to full rate | 5500 fresh press to full rate | 5500 pause at 0° | 5500 rise after pause |
 | --- | ---: | ---: | ---: | ---: |
-| 0 km/h | 300 ms | 40 ms | 100 ms | 90 ms |
-| 6 km/h | 425 ms | 50 ms | 130 ms | 115 ms |
-| 12 km/h and above | 550 ms | 60 ms | 160 ms | 140 ms |
+| 0 km/h | 300 ms | 300 ms | 40 ms | 100 ms |
+| 6 km/h | 425 ms | 425 ms | 50 ms | 130 ms |
+| 10 km/h | 804 ms | 900 ms | 59 ms | 156 ms |
+| 12 km/h and above | 900 ms | 900 ms | 60 ms | 160 ms |
 
-On the 5500 the fresh turn, pause and recovery use the same blend. For ground speed v, set x = clamp(|v| / (12 km/h), 0, 1) and b = x²(3 − 2x). A fresh turn takes (300 + 250b) ms including the 100 ms tap interval. A reversal pauses for (40 + 20b) ms and ramps up over (100 + 60b) ms. Only the reversal uses the cubic shape to build speed after the pause. The simulator stores progress through each interval so changes in speed take effect without restarting the curve. This timing uses ground speed even if the drive wheel spins. Each truck keeps its own rate ceiling.
+For absolute ground speed v in km/h, let S(x) = x²(3 − 2x) with x clamped to [0, 1]. The baseline timing uses b = S(v / 12). The blend for fresh turns is w = S((v − 6) / (V − 6)), with V = 12 on the 7500 and V = 10 on the 5500. The total time in milliseconds is (1 − w)(300 + 250b) + 900w, including the initial 100 + 25w ms at tap speed. The 7500 also blends from smoothstep to linear with weight w. These timings are simulator tuning choices.
+
+The 5500 still pauses for (40 + 20b) ms at straight and accelerates over (100 + 60b) ms with a cubic smoothstep. The simulator stores progress through each interval so changing ground speed or holding Shift never restarts the curve. Drive wheel spin can affect the 5500 rate ceiling independently of this timing.
 
 Shift scales the rate by 0.35. Releasing or reversing the key clears the catch and the rise. Direct handwheel input, wire guidance and auto-centring have their own responses.
 
@@ -535,7 +546,7 @@ The keyboard input queue in src/steeringKeys.js integrates the ramp over the act
 
 ## Explore the 7500
 
-- Press **1** for Cab, **2** for Orbit, **3** for Overhead, **4** for Forks on the 7500 and 4250 and **5** for Blades. The 7500 defaults to 98° vertical FOV and the 4250 to 90°. The 7500 looks down across the controls from just right of the mast centreline. Steering starts with auto-centring off. Press **Y** to change it or **F** to centre.
+- Press **1** for Cab, **2** for Orbit, **3** for Overhead, **4** for Forks on the 7500 and 4250 and **5** for Blades. The 7500 defaults to 95° vertical FOV and the 4250 to 90°. The 7500 looks down across the controls from just right of the mast centreline. Steering starts with auto-centring off. Press **Y** to change it or **F** to centre.
 - Press **6** with the 7500 active to see the underside. Press it again to cycle through the baseleg, joystick, body, complete truck, console, footwell and display. The first three views offer **Isolate**. Use **Esc** to return to the warehouse in Orbit.
 - Drag to turn the inspection camera, right-drag to pan, scroll to zoom and double-click to reset the angle and framing. Press **U** for a clear view.
 - The warehouse and load are hidden during inspection. The simulation keeps running until you press **P** to pause. Use **A** and **D** with the simulation running to watch the drive unit, centre rocker, steering links and caster turn together.

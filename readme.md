@@ -1,4 +1,16 @@
-# ReachLab 3.1.2
+# ReachLab 3.1.3
+
+## Steering at speed
+
+On the Reach and Order Picker, hold **A** or **D** at cruising speed. Steering starts at 8% for 125 ms and rises linearly to full rate by 900 ms. The gentler response blends in above 6 km/h. The same timing applies to the mobile steering arrows. Short taps, return to centre and the Dockstocker retain their familiar behaviour.
+
+## Battery compartments and Inspect lighting
+
+Press **6** and select **Battery** on the 7500, 4250 or 5500. Follow the red and black leads from each black-painted case to its connector. The 7500 lead loops up under the red lip near the mast. The 4250 lead crosses the top of the case and plugs down into the stepped recess. Orbit to the opposite side to see the slotted adjustment screw. Select **Hide pack** to look down onto the rollers between the two gates. **Show pack** restores the previous view. See the [battery compartment references](verification/3.1.3-battery-bays.md).
+
+Press **Tab** to step off a stopped truck. The walking field of view stays at 87° across the fleet. The 7500 cab now defaults to 95°. To use that angle with a saved profile, choose **Cab → FOV → Reset**.
+
+In HD, the 7500’s **Steering** and **Display** views now keep steady lighting as the fork camera refreshes.
 
 ## Fork paint, tyres and lighting
 
@@ -36,7 +48,7 @@ Press **H** and choose **Français** to switch the field guide and its links. Bo
 | 3.0.3 tests | [Traction](reports/traction/index.html) | [Adhérence](fr/reachlab/traction/index.html) |
 | 3.0.9 tests | [Acceleration](reports/acceleration/index.html) | [Accélération](fr/reachlab/acceleration/index.html) |
 
-The report titles identify the simulation version used to collect the results. The documentation revision is 3.1.2. The numerical data in both languages comes from the archived reports.
+The report titles identify the simulation version used to collect the results. The documentation revision is 3.1.3. The numerical data in both languages comes from the archived reports.
 
 ## Try the lights
 
@@ -48,7 +60,7 @@ The HD loader renders six overlapping views behind the loading screen. Your firs
 
 HD starts at **Native** to keep the instrument display and warehouse sharp. On a 2560 × 1440 canvas this uses all 2560 × 1440 pixels. For more headroom, select **Auto** or **Fixed · 75%**. Press **F3** to see the active scale.
 
-This release restores the original soft shadow filter. The shadow camera travels with the truck, so a straight run no longer moves the overhead guard through the shadow grid. Small ceiling reflections on curved grips are filtered, while broad reflections on the painted hood and the diffuse light around the drain remain visible.
+HD uses the original soft shadow filter. The shadow camera travels with the truck, so a straight run no longer moves the overhead guard through the shadow grid. Small ceiling reflections on curved grips are filtered, while broad reflections on the painted hood and the diffuse light around the drain remain visible.
 
 Desktop still starts in Standard at 240 TPS. Touch still starts in Low at 120 TPS. HD is optional and keeps the selected tick rate. **F6 → Dock 07 → Test in 3D** compares 60, 120 and 240 TPS at the current graphics quality. It can save a local JSON report.
 
@@ -64,7 +76,7 @@ Desktop still starts in Standard at 240 TPS. Touch still starts in Low at 120 TP
 
 ## New in 3.0.8
 
-**Steering on the Reach and Order Picker.** Tap **A** or **D** for a small adjustment. After 100 ms, steering speed rises evenly. A fresh turn reaches the normal rate in 300 ms at rest, 425 ms at 6 km/h and 550 ms at 12 km/h. On the way back, the wheel keeps turning quickly until the last 6°, then briefly catches at straight. Release there in Hold mode to keep the wheels straight, or hold through the catch to turn the other way. The opposite turn picks up faster at low travel speeds. The mobile steering arrows work the same way.
+**Steering on the Reach and Order Picker.** Tap **A** or **D** for a small adjustment. In 3.0.8, steering speed rose evenly after 100 ms. A fresh turn reached the normal rate in 300 ms at rest, 425 ms at 6 km/h and 550 ms at 12 km/h. On the way back, the wheel keeps turning quickly until the last 6°, then briefly catches at straight. Release there in Hold mode to keep the wheels straight, or hold through the catch to turn the other way. The opposite turn picks up faster at low travel speeds. The mobile steering arrows work the same way.
 
 **See how the forks bend.** Blades (**5**) shows the pallet by default on all three trucks. Press **R** for a colour map from heel to tip, individual blade readings and the larger root moment. Lower the bare tips onto a pallet and watch the upward reaction bend the steel while the cargo scale stays at zero. On the Reach and Dockstocker, follow the colours up each vertical shank and across the carriage bars. Pin a height on either shank band to compare the left and right forks as the load shifts.
 
@@ -72,7 +84,7 @@ Desktop still starts in Standard at 240 TPS. Touch still starts in Low at 120 TP
 
 ## New in 3.0.6
 
-**7500 cab view.** The driver stands higher and farther forward. At the default 98° field of view, the cab monitor, leading edge of a low, retracted bare pallet and part of the steering wheel fit together. If you saved a narrower view, choose **Cab → FOV → Reset** and press **Home**.
+**7500 cab view.** The driver stands higher and farther forward. At the 98° field of view used in 3.0.6, the cab monitor, leading edge of a low, retracted bare pallet and part of the steering wheel fit together. If you saved a narrower view, choose **Cab → FOV → Reset** and press **Home**.
 
 **7500 lift tracking.** Follow now leans back and slightly farther right as the load rises above eye level. It looks through the guard from the same side when you set down a pallet. Drag to override the view. Mast steel, cargo and the backrest can still block the pallet edge.
 

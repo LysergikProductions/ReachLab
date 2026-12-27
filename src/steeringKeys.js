@@ -60,24 +60,40 @@ const pickerReturnSeconds = .55
 const reachReturnSeconds = .45
 const tapRate = .08
 const centreBand = 6 * DEG
-export function keyRampSeconds(s, towardCentre) {
+// Fade in the longer turn-in above 6 km/h. The picker cruises at about
+// 10.4 km/h and the loaded Reach at 12.1. Use actual motion, not the
+// speed governor or wheel RPM, so a raised truck at its limit stays nimble.
+function fastTurnBlend(s) {
+  const kmh = Math.abs(s.groundSpeed)*3.6
+  const full = s.picker ? 10 : 12
+  const x = clamp((kmh-6)/(full-6), 0, 1)
+  return x*x*(3-2*x)
+}
+export function keyRampSeconds(s, towardCentre, fast = fastTurnBlend(s)) {
   if (s.dock) return dockRampSeconds
   if (towardCentre) return s.picker ? pickerReturnSeconds : reachReturnSeconds
-  return .30 + .25*speedBlend(s)
+  const normal = .30 + .25*speedBlend(s)
+  return normal + fast*(.90-normal)
 }
-// Ramp progress is a fraction, independent of the current speed limit.
-// Split at the tap boundary and the plateau, integrating the rate exactly.
-function turnStep(s, held, dt, duration) {
-  const active = Math.min(dt, Math.max(0, held+dt-tapTime))
-  const span = duration-tapTime
+// Integrate the active part of each press. Store fractional progress so
+// speed changes and Shift never restart the ramp.
+function turnStep(s, held, dt, duration, fast) {
+  // The old cubic started very gently. A further 25 ms at tap speed
+  // keeps short corrections small when the high-speed rise is linear.
+  const tap = tapTime + .025*fast
+  const active = Math.min(dt, Math.max(0, held+dt-tap))
+  const span = duration-tap
   const start = s.steerRise
   const rise = Math.min(active, (1-start)*span)
   const end = Math.min(1, start + rise/span)
   s.steerRise = end
-  // Soften both ends of a fresh Reach press. The full duration and total
-  // travel are unchanged. The picker retains its original linear rise.
-  const integral = x => x*x*x*(1-x/2)
-  const area = s.picker ? rise*(start+end)/2 : span*(integral(end)-integral(start))
+  const linear = rise*(start+end)/2
+  let area = linear
+  if (!s.picker && fast < 1) {
+    const integral = x => x*x*x*(1-x/2)
+    const eased = span*(integral(end)-integral(start))
+    area = eased + fast*(linear-eased)
+  }
   return tapRate*dt + (1-tapRate)*(area + (active-rise))
 }
 
@@ -97,8 +113,7 @@ export function resetSteeringRamp(s) {
   s.steerRise = 0
   s.steerCross = null
 }
-// Fresh turns, the catch and the following pickup all use ground speed,
-// even when the drive tire spins. The blend saturates at 12 km/h.
+// Baseline fresh-turn timing and the picker catch and recovery.
 function speedBlend(s) {
   const x = clamp(Math.abs(s.groundSpeed)*3.6/12, 0, 1)
   return x*x*(3-2*x)
@@ -170,13 +185,15 @@ export function keyboardStep(s, command, dt, rate) {
   const held = Math.abs(s.steerHold)
   const remaining = -command * s.steer
   const sweeping = !s.dock && !s.picker && (remaining>0 || s.steerCross!=null)
-  const duration = keyRampSeconds(s, sweeping || remaining > 0)
+  const returning = sweeping || remaining > 0
+  const fast = s.dock || returning || s.steerCross != null ? 0 : fastTurnBlend(s)
+  const duration = keyRampSeconds(s, returning, fast)
   s.steerHold = command * Math.min(duration, held + dt)
   if (s.dock) return dockStep(s.steer, command, held, dt, rate)
   if (sweeping) return reachReturn(s, command, held, dt, rate)
   if (remaining <= 0) {
     if (s.steerCross != null) return command * exitStep(s, dt, held+dt, rate)
-    return command * rate * turnStep(s, held, dt, duration)
+    return command * rate * turnStep(s, held, dt, duration, fast)
   }
 
   const start = returnArea(held,duration)

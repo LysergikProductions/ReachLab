@@ -699,9 +699,14 @@ export class CabMonitor {
     const receiver = embedded ? this.inset : this.rig
     const refresh = ren.shadowMap.autoUpdate
     const prior = ren.getRenderTarget?.() ?? null
+    // Inspect moves the sun and narrows its shadow camera after the LCD
+    // pass. Its close-up map and the warehouse map cannot be reused across
+    // those two views. Only invalidate on actual feed draws, never on skips.
+    const inspectFeed = hd && this.view.mode === 'Orbit' && this.view.detail >= 0
     receiver.visible = false
     ren.shadowMap.autoUpdate = false
     try {
+      if (inspectFeed) ren.shadowMap.needsUpdate = true
       ren.setRenderTarget(this.target)
       ren.render(scene, this.cam)
       this.feedLightKey = lightKey
@@ -709,6 +714,7 @@ export class CabMonitor {
     } finally {
       ren.setRenderTarget(prior)
       ren.shadowMap.autoUpdate = refresh
+      if (inspectFeed) ren.shadowMap.needsUpdate = true
       receiver.visible = true
     }
   }

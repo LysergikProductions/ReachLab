@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Euler, Group, Vector3 } from 'three'
+import { Box3, CatmullRomCurve3, Euler, Group, Quaternion, Vector3 } from 'three'
 import { chargerArt } from '../src/chargerArt.js'
-import { guideX, guideY, guideZ, restX, restY, restZ } from '../src/chargeCord.js'
-import { chargeSocket, polePitch } from '../src/plugSpec.js'
+import { cordPair, guideX, guideY, guideZ, restX, restY, restZ } from '../src/chargeCord.js'
+import { cableRadius, chargeSocket, polePitch } from '../src/plugSpec.js'
 import { bayWorld, localBays } from '../src/bayLayout.js'
 import { Fleet } from '../src/fleet.js'
 import { Sim } from '../src/physics.js'
@@ -113,5 +113,38 @@ test('Both leads meet the truck sockets, holster and reel on the rotated bank', 
   } finally {
     if(old)globalThis.document=old
     else delete globalThis.document
+  }
+})
+
+for(const dock of [false,true])test((dock?'4250':'7500')+' DC pair clears the rear corner and reel holster',()=>{
+  // Truck envelope in chassis axes, cabinet furniture in bay axes.
+  const rear=dock ? .195 : .34
+  const body=new Box3(new Vector3(-.55,0,-1),new Vector3(.55,2,rear))
+  const rail=new Box3(new Vector3(-2,.1275,16.1485),new Vector3(2,.5525,16.252))
+  const holster=new Box3(new Vector3(-.56,.946,16.175),new Vector3(-.45,1.062,16.33))
+  for(const [shift,z,yaw] of [[0,15.2,0],[.7,15.63-rear,25],[-.7,14.25,-25]]){
+    const o=new Vector3(shift,0,z), q=new Quaternion().setFromAxisAngle(new Vector3(0,1,0),yaw*Math.PI/180)
+    const local=q.clone().invert(), rearward=new Vector3(0,0,1).applyQuaternion(q)
+    const s={dock,picker:false,o,q,world:v=>v.clone().applyQuaternion(q).add(o)}
+    const paths=cordPair(0,s).map((points,i)=>{
+      assert.ok(points[0].distanceTo(chargeSocket(s,i?1:-1))<1e-7)
+      const start=points[0].clone().sub(o).applyQuaternion(local)
+      assert.ok(start.x>.55)
+      assert.ok(points[1].clone().sub(points[0]).normalize().dot(rearward)>.99)
+      const samples=new CatmullRomCurve3(points).getSpacedPoints(160)
+      for(const p of samples){
+        const inTruck=p.clone().sub(o).applyQuaternion(local)
+        assert.ok(body.distanceToPoint(inTruck)>cableRadius)
+        assert.ok(rail.distanceToPoint(p)>cableRadius)
+        assert.ok(holster.distanceToPoint(p)>cableRadius)
+      }
+      // Each swept ring should turn gradually through the bend.
+      for(let j=1;j<points.length-1;j++){
+        const a=points[j].clone().sub(points[j-1]), b=points[j+1].clone().sub(points[j])
+        assert.ok(a.angleTo(b)<Math.PI/6)
+      }
+      return samples
+    })
+    for(const a of paths[0])for(const b of paths[1])assert.ok(a.distanceTo(b)>2*cableRadius)
   }
 })

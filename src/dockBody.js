@@ -3,6 +3,7 @@
 // removable pack, roller bed and entry height. Profile stations estimated
 // from the 4000 Series stand-up brochure, particularly pages 7 and 15.
 // The covers are separable from the equipment underneath for inspection.
+import { batteryBay } from './batteryBay.js'
 import * as T from 'three'
 import { box, roundBox, group, decal, mesh, texture, pi } from './art.js'
 import { logo } from './coachwork.js'
@@ -77,7 +78,7 @@ function loft(g,c,sections) {
   geo.setIndex(ind);geo.computeVertexNormals()
   return mesh(g,geo,c,0,0,0)
 }
-let plate, model, pack
+let plate, model
 function labels(){
   if(plate)return
   function label(w,h,draw){
@@ -102,12 +103,7 @@ function labels(){
     p.fillStyle='#efeeea';p.font='bold 54px Arial';p.fillText('C40',512,93)
     p.fillStyle='#b7c0c4';p.font='bold 40px Arial';p.fillText('36 V',514,161)
   })
-  pack=label(412,134,(p,w,h)=>{
-    p.fillStyle='#efefea';p.fillRect(0,0,w,h)
-    p.fillStyle='#282e30';p.font='900 45px Arial';p.fillText('36 V   /   1240 Ah',15,55,380)
-    p.fillStyle='#ca1428';p.fillRect(16,73,382,46)
-    p.fillStyle='#fffffb';p.font='bold 27px Arial';p.fillText('TRACTION   •   Pb',28,106)
-  })
+
 }
 
 function pan(g) {
@@ -152,77 +148,34 @@ function pan(g) {
     const p=group(g);p.scale.x=side
     block(p,brace,163,192,-249,96,133,166,8)
     block(p,graphite,296,174,-70,207,101,511,5)
-    block(p,graphite,443,143,-647,168,54,546,5)
+    block(p,graphite,443,126,-647,168,20,546,5)
     block(p,rim,522,135,-650,11,21,533,4)
     block(p,brace,510,152,-963,31,160,103,7)
     bolt(p,528,129,17,'x',10)
     bolt(p,528,129,-306,'x',10)
   }
 }
-function battery(g) {
-  // The long rollers permit side withdrawal. Axes run along the truck.
-  // The roller crown is at 190.5 mm. 18 cells in three banks of six.
-  for(let i=-5;i<=5;i++){
-    const x=87*i
-    lathe(g,gun,x,165,-645,25.5,474,'z',24)
-    for(let z of [-890,-400]){
-      lathe(g,alloy,x,165,z,10,24,'z')
-      block(g,graphite,x,154,z,43,56,16,5)
-    }
-  }
-  block(g,graphite,0,208,-645,978,35,533,7)
-  block(g,brace,0,569,-645,951,692,508,4)
-  for(let s of both){
-    block(g,graphite,s*482,601,-645,13,819,533,6)
-    block(g,graphite,0,581,-645+s*260,952,778,13,6)
-    block(g,rim,0,965,-645+s*258,955,21,17,6)
-    decal(g,pack,s*.4894,s<0 ? .692 : .614,-.644,.30,.097,s*pi/2)
-  }
-  for(let i=0;i<3;i++)for(let j=0;j<6;j++){
-    const x=(j-2.5)*156,z=-645+(i-1)*166,dir=i===1?-1:1
-    block(g,pad,x,929,z,153,32,163,7)
-    lathe(g,rubber,x,949,z,31,13)
-    lathe(g,amber,x,960,z,24,13,'y',12)
-    for(let k of both){
-      lathe(g,gun,x+47*k,955,z,17,32)
-      lathe(g,alloy,x+47*k,978,z,11,18,'y',6)
-    }
-    if(j<5)block(g,rubber,x+78,973,z,83,9,32,4)
-    else if(i<2)block(g,rubber,437*dir,974,z+83,32,9,184,4)
-  }
-  // Opposite ends of the serpentine cell bank terminate at the left
-  // battery gate. The external quick-disconnect completes the DC circuit.
-  for(const s of both) {
-    const z=-645+s*166
-    block(g,s>0?crimson:rubber,437*s,984,z,33,29,49,6)
-    const bend=s>0 ? [[448,1000,-543],[448,1000,-843],[412,1001,-890],
-      [283,1001,-895],[-346,1001,-895],[-438,1001,-890],[-458,986,-884],
-      [-462,939,-884],[-462,879,-878],[-470,846,-857]]
-      : [[-447,1000,-813],[-461,990,-822],[-466,933,-826],
-        [-466,860,-826],[-471,814,-848]]
-    const y=821+s*17.45
-    loom(g,s>0?crimson:rubber,9,[[s*437,990,z],...bend,[-493,y,-852],[-522,y,-852]])
-  }
+function carrier(g) {
+  // On the socket side the web stops at the back of the mounting plate.
+  block(g,crimson,-6,563,-904,977,903,21,4)
+  block(g,crimson,0,564,-385,996,901,24,4)
   // Front carrier and fixed plate receiving the two tilt ram clevises.
-  block(g,graphite,0,531,-920,998,704,10,5)
-  for(let s of both)block(g,brace,456*s,542,-937,59,586,24,7)
+  block(g,graphite,-9,531,-920,980,704,10,5)
+  block(g,brace,-456,542,-937,59,586,24,7)
+  block(g,brace,451.5,542,-937,50,586,24,7)
   block(g,graphite,0,505,-929,610,35,9,4)
 }
 // The motor lead bundles end at heat-sink mounted traction controllers.
 // Terminal positions at the motors match the independent drive units.
 // These are visual approximations. The electrical solver remains separate.
 function drives(g) {
-  // Truck side of the quick-disconnect. Its separate pair runs from
-  // the left shoulder to the common controller bus. Keep both of these
-  // below the supply glands so the harnesses stay apart along the pack.
+  // The upright receptacle is fixed in the mast-side recess. Its
+  // short tails turn into the front drive cowl below the pocket.
   for (const s of both) {
-    const y=702+s*17.45
-    const h=274+s*17.45, rear=-330-s*14
-    const path=s>0 ? [[-198,934,-999],[124,934,-999]] : []
-    loom(g,s>0?crimson:rubber,8.6,[[-523,y,-329],[-502,y,-330],[-488,y-18,rear],
-      [-490,h+86,rear],[-499,h+28,rear-8],[-499,h,-411],[-499,h,-493],[-499,h,-784],
-      [-499,h,-872+s*21],[-490,h+28,-912+s*21],[-474,h+100,-963+s*15],[-466-13*s,510,-975+s*6],
-      [-444-16*s,650,-984],[-395-16*s,y+33,-984-s*10],[-329,804,-984-s*14],[-280,904,-984-s*14],
+    const path=s<0 ? [[198,934,-999],[-124,934,-999]] : []
+    loom(g,s>0?crimson:rubber,8.6,[[504,522.7,-951+17.45*s],[504,495,-951+17.45*s],
+      [501,458,-963+17*s],[475,431,-993+14*s],[447,467,-1011+13*s],
+      [430,551,-1014+13*s],[417,682,-1014+13*s],[353,783,-1014+13*s],[286,904,-999+14*s],
       ...path,[s*211,902,-984],[s*212,866,-984]])
     block(g,graphite,s*212,864,-984,59,91,49,6)
     block(g,brace,s*212,845,-945,62,63,40,4)
@@ -508,47 +461,43 @@ function cabWalls(g) {
 function gates(g) {
   for(let side of both){
     const p=group(g);p.scale.x=side
-    // The battery case shows through the arch. The dark lower
-    // retainer captures the sliding pack between keyed end returns.
-    block(p,brace,495,580,-645,10,768,525,4)
-    block(p,graphite,501,810,-646,3,91,458,1)
-    for(const z of [-851,-432]){
-      bolt(p,502,807,z,'x',9)
-      block(p,graphite,503,557,z,4,307,13,2)
-    }
-    // Flat neutral pack finish, small voltage and capacity label.
-    decal(g,pack,side*.503,side<0 ? .695 : .675,-.645,.27,.089,side*pi/2)
     const upper=new T.Shape()
-    upper.moveTo(-926,404);upper.lineTo(-926,1039)
+    upper.moveTo(-926,side>0?940:404);upper.lineTo(-926,1039)
     upper.quadraticCurveTo(-862,1103,-712,1103)
     upper.lineTo(-565,1103);upper.quadraticCurveTo(-460,1103,-410,1113)
     upper.lineTo(-378,1119);upper.lineTo(-378,404)
     upper.lineTo(-397,404);upper.lineTo(-397,884)
     upper.quadraticCurveTo(-397,942,-448,944)
-    upper.quadraticCurveTo(-664,965,-840,944)
-    upper.quadraticCurveTo(-894,942,-894,886)
-    upper.lineTo(-894,404);upper.closePath()
+    if(side>0){
+      // Open the jamb into the adjacent drive cowl. The ledge under
+      // the socket slopes up towards the mast, clear of the lift-out gate.
+      upper.quadraticCurveTo(-664,960,-926,940)
+      const ledge=new T.Shape()
+      ledge.moveTo(-926,404);ledge.lineTo(-926,540)
+      ledge.lineTo(-890,517);ledge.lineTo(-890,404);ledge.closePath()
+      sheet(p,red,ledge,528,5,1.5)
+      const recess=new T.Shape()
+      recess.moveTo(-1002,930);recess.lineTo(-927,938)
+      recess.lineTo(-927,488);recess.lineTo(-1002,535);recess.closePath()
+      sheet(p,crimson,recess,482.5,6,1)
+      block(p,crimson,503,735,-1002,44,415,7,2)
+      block(p,crimson,505,939,-961,41,11,79,3)
+      block(p,crimson,524,549,-940,4,9,125,1.5).rotation.x=.55
+    }else{
+      upper.quadraticCurveTo(-664,965,-840,944)
+      upper.quadraticCurveTo(-894,942,-894,886)
+      upper.lineTo(-894,404)
+    }
+    upper.closePath()
     sheet(p,red,upper,528,21,2)
     for(const z of [-905,-386]){
-      block(p,crimson,514,636,z,13,557,19,4)
+      if(z!==-905||side<0)block(p,crimson,514,636,z,13,557,19,4)
       block(p,graphite,509,287,z,23,214,27,4)
       bolt(p,521,236,z,'x',8)
       bolt(p,521,318,z,'x',8)
     }
-    block(p,brace,513,918,-647,23,42,489,5)
-    const stop=path(-923,92,542,308,6)
-    const slot=new T.Shape()
-    slot.moveTo(-813,329);slot.lineTo(-780,358);slot.lineTo(-506,358)
-    slot.lineTo(-475,329);slot.closePath()
-    stop.holes.push(slot)
-    sheet(p,graphite,stop,529,18,1.8)
-    block(p,rubber,509,340,-646,7,66,396,4)
-    block(p,amber,518,344,-646,6,22,281,2)
-    for(const z of [-804,-488])block(p,crimson,515,344,z,5,24,17,2)
-    // Lower toe is relieved off the floor.
-    block(p,brace,509,102,-651,23,56,540,6)
-    block(p,brace,500,227,-643,19,30,512,3)
-    for(const z of [-873,-421])bolt(p,529,124,z,'x',8)
+    block(p,brace,513,958,-647,23,16,469,5)
+    block(p,brace,509,96,-651,23,56,540,6)
   }
   // Insulating cover above the 18 cells. The separate painted
   // console cap seats on the low pad at 1.103 m.
@@ -573,21 +522,42 @@ function driveCowl(g){
     const flank=new T.Shape()
     flank.moveTo(-1274,437);flank.quadraticCurveTo(-1124,398,-1124,227)
     flank.lineTo(-1124,132);flank.lineTo(-1099,78);flank.lineTo(-930,78)
-    flank.lineTo(-930,1082);flank.lineTo(-1038,1042)
-    flank.lineTo(-1200,1011);flank.quadraticCurveTo(-1274,999,-1274,921)
-    flank.closePath()
-    sheet(p,red,flank,527,16,2.3)
+    const inner=s>0 ? flank.clone() : null
+    if(s>0){
+      flank.lineTo(-930,542);flank.lineTo(-991,580)
+      flank.quadraticCurveTo(-1000,586,-1000,597)
+      flank.lineTo(-1000,913);flank.quadraticCurveTo(-1000,936,-978,938)
+      flank.lineTo(-930,940)
+      // Keep the stepped reveal outside the connector. The inner layer
+      // returns behind the mast, leaving the two cable boots clear.
+      inner.lineTo(-930,442);inner.lineTo(-1006,442)
+      inner.lineTo(-1006,944);inner.lineTo(-930,944)
+    }
+    for(const skin of inner ? [flank,inner] : [flank]){
+      skin.lineTo(-930,1082);skin.lineTo(-1038,1042)
+      skin.lineTo(-1200,1011);skin.quadraticCurveTo(-1274,999,-1274,921)
+      skin.closePath()
+    }
+    if(inner){
+      sheet(p,red,flank,527,5,1.5)
+      sheet(p,red,inner,522,11,2.3)
+    }else sheet(p,red,flank,527,16,2.3)
     const skirt=new T.Shape()
     skirt.moveTo(-1155,367);skirt.lineTo(-1132,305)
     skirt.lineTo(-1111,89);skirt.lineTo(-1100,77)
     skirt.lineTo(-928,77);skirt.lineTo(-928,399)
     skirt.lineTo(-1167,399);skirt.closePath()
     sheet(p,graphite,skirt,528,7,1.6)
-    block(p,crimson,511,630,-925,24,787,16,5)
-    block(p,red,523,631,-932,13,791,16,6)
-    block(p,brace,518,397,-940,13,221,6,2)
-    block(p,amber,525,423,-953,12,145,26,3)
-    for(const y of [189,629,940])bolt(p,527,y,-984,'x',6)
+    if(s<0){
+      block(p,crimson,511,630,-925,24,787,16,5)
+      block(p,red,523,631,-932,13,791,16,6)
+    }else{
+      block(p,red,518,1008,-928,17,132,11,3)
+      block(p,red,523.5,468,-928,4,138,12,1.5)
+    }
+    block(p,brace,s>0?520:518,386,-940,s>0?9:13,195,6,2)
+    block(p,amber,525,409,-953,12,121,26,3)
+    for(const y of [189,629,940])bolt(p,527,y,s>0?-1031:-984,'x',6)
     // Vertical corner return comes up above the wheel arch only.
     loft(p,red,[
       [438,455,522,-1271,-1242,19,5,5,4],[448,442,526,-1278,-1239,26,5,5,7],
@@ -600,7 +570,7 @@ function driveCowl(g){
     block(p,brace,514,129,-1033,22,92,163,4)
     for(let i=0;i<4;i++)block(p,crimson,522,222+i*28,-1041,13,11,141,4)
     // Model ID is on the cowl, above the five pressed cooling louvres.
-    decal(g,model,s*.5275,.791,-1.103,.271,.086,s*pi/2)
+    decal(g,model,s*.5275,.791,s>0?-1.127:-1.103,s>0?.217:.271,.086,s*pi/2)
     decal(g,plate,s*.5275,.687,-1.103,.143,.047,s*pi/2)
   }
   // Domed top spans the two vertical traction units. Front grille and
@@ -632,19 +602,20 @@ export function dockBody(parent) {
   for(const [name,make,removable] of [
     ['Cradle and steering tunnel',pan,false],
     ['Offset entry, suspension mat, steering tower and right hip support',cabWalls,false],
-    ['36 V • 18 cells, traction leads and roller bed',battery,false],
+    ['Mast carrier and battery bulkheads',carrier,false],
     ['Traction controllers and three-phase leads',drives,false],
     ['Hydraulic pump, reservoir and valve bank',hydraulics,false],
-    ['Battery gates, retainer pins and insulating cover',gates,true],
+    ['Battery arch and insulating cover',gates,true],
     ['Vented drive cowl and wheel arches',driveCowl,true],
   ]) {
     const part=group(root)
     part.name=name
     if(removable)part.userData.servicePanel=true
-    if([battery,drives,hydraulics].includes(make))part.userData.serviceUnit=true
+    if([drives,hydraulics].includes(make))part.userData.serviceUnit=true
     make(part)
     bakeTrim(part)
     for(const p of part.children.slice())if(p.isGroup&&!p.children.length)part.remove(p)
   }
+  batteryBay(root,'4250')
   return root
 }

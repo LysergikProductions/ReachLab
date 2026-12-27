@@ -8,10 +8,14 @@ import { beaconPowered } from './pickerBeacon.js'
 import { strobeZ } from './pickerChassis.js'
 import { mastExtension } from './mast.js'
 import { face, forkRot, onDockMast } from './inertia.js'
-import { joint } from './plugSpec.js'
+import { bays } from './batteryBay.js'
 import { ramLength } from './dockTilt.js'
 
 // Cab-attached targets use the fork datum. Other targets use the axle.
+function bayView(model) {
+  const b=bays[model]
+  return [[-b.face*.001,(b.sill+b.roof)*.0005,b.z*.001],model==='5500'?-1.40:1.40,.115,1.54,37]
+}
 const pickerViews=[
   ['Truck', [0,1.831,-1.16],2.325,.222,7.6,36],
   ['Drive',[0,.117,0],.58,-.62,1.27,37],
@@ -23,7 +27,7 @@ const pickerViews=[
   ['Steering',[.224,1.077,.478],-2.873,.475,.465,46],
   ['Console',[0,1.08,.51],Math.PI,.277,.858,57],
   ['Display',[0,1.335,.555],Math.PI,.433,.369,32],
-  ['Battery',[-.598,.765,-.294],-1.82,.312,.812,39],
+  ['Battery',...bayView('5500')],
   ['Beacon',[0,1.229,strobeZ/1000],.53,.44,.56,34],
   ['Pedal',[-.106,.144,.501],2.50,.546,.422,40]
 ]
@@ -71,10 +75,7 @@ const isHandle=(dock,id)=>id===(dock?6:2)
 const isConsole=(dock,id)=>id===(dock?8:5)
 const batteryView=10
 function detailPreset(dock,id,solo){
-  if(id===batteryView){
-    const p=joint(dock)
-    return [[p.x,p.y-.086,p.z],-1.35,.24,.712,34]
-  }
+  if(id===batteryView)return bayView(dock?'4250':'7500')
   if(solo && isHandle(dock,id))return fingerViews[dock?1:0]
   if(solo && isConsole(dock,id))return atControls(dock)
   if(solo && !dock && id===6)return dataPlate
@@ -113,16 +114,22 @@ export function setDetail(v,id,enabled=true) {
   panels.onclick=()=>{v.panelsOff=!v.panelsOff;updatePanels();v.dirty=true}
   updatePanels()
   const service=dock && id===7, operator=!v.inspectPicker && isConsole(dock,id)
+  const battery=id===batteryView
   const clamp=v.inspectPicker && id===5
   const grip=v.inspectPicker ? id===6 : isHandle(dock,id)
   const plate=!v.inspectPicker && !dock && id===6
-  solo.hidden = v.inspectPicker ? !grip && !clamp : id<0 || (dock ? id===0 || id>8 : id>2 && !operator && !plate)
+  solo.hidden = battery ? false : v.inspectPicker ? !grip && !clamp : id<0 || (dock ? id===0 || id>8 : id>2 && !operator && !plate)
   solo.textContent=clamp?'Under covers':operator?'Operator view':service?'Internals':plate?'Data plate':'Isolate'
   document.body.classList.toggle('dockInspection',!!dock && id>=0)
   button('detailMeasure').hidden=v.inspectPicker?id<0:!dock || id<1 || id>5
   document.body.classList.toggle('pickerInspection',!!v.inspectPicker && id>=0)
   const refreshSolo=()=>{
     solo.setAttribute('aria-pressed',String(!!v.soloPart))
+    if(battery){
+      solo.textContent=v.soloPart?'Show pack':'Hide pack'
+      solo.title=v.soloPart?'Show the battery and cables':'Inspect the rollers and retention gates · visual only'
+      return
+    }
     solo.title=clamp?(v.soloPart?'Refit the steel guides':'Watch the jaw pivots, return springs and pull bars · hold L'):
       v.soloPart?(operator?'Return to the console':plate?'Return to the footwell':'Show the rest of the truck'):
       operator?'Look down from the normal cab eye position':plate?'Read the simulator data plate':
@@ -131,7 +138,12 @@ export function setDetail(v,id,enabled=true) {
   refreshSolo()
   solo.onclick=()=>{
     v.soloPart=!v.soloPart
-    if(operator || grip || plate){
+    if(battery){
+      if(v.soloPart){
+        v.fittedView={az:v.az,elv:v.elv,zoom:v.zoom,detailPan:v.detailPan}
+        v.az=v.inspectPicker?-1.64:1.64;v.elv=.405;v.zoom=.955;v.detailPan=new V(0,-.054,0)
+      }else if(v.fittedView)Object.assign(v,v.fittedView)
+    }else if(operator || grip || plate){
       if(v.soloPart){
         v.savedConsole={az:v.az,elv:v.elv,zoom:v.zoom,detailPan:v.detailPan}
         const [,az,elv]=v.inspectPicker ? pickerFingers : detailPreset(dock,id,true)
@@ -186,6 +198,9 @@ export function aimDetail(v,s,bias,left,right){
   const operator=s.dock && v.detail===8 && v.soloPart
   const [point,,,d,fov]=s.picker?(v.soloPart && v.detail===6 ? pickerFingers : pickerViews[v.detail].slice(1)):detailPreset(s.dock,v.detail,v.soloPart)
   const local=new V(...point)
+  // Orbit between the visible ends. A fixed pivot on the wired end
+  // puts the opposite screw almost a metre too close on a half turn.
+  if(v.detail===batteryView)local.x=-local.x*Math.sin(v.az)
   let distance=d
   if(s.picker){
     const gauge=button('detailMeasure'), mm=h=>Math.round(h*1000)+' mm'
@@ -331,7 +346,12 @@ export function drawDetail(v,s) {
   }
   mask(truck.load)
   const runner=s.picker && v.detail===5 && showStringer(truck,s)
-  if(s.picker && v.soloPart && v.detail===5){
+  if(v.soloPart && v.detail===batteryView){
+    const tray=s.picker ? truck.pickerBody.batteryPack :
+      s.dock ? truck.dock.shell.children.find(p=>p.userData.batteryPack) : truck.batteryPack
+    mask(tray)
+    mask(truck.leads.removable)
+  }else if(s.picker && v.soloPart && v.detail===5){
     for(const hand of truck.pickerCab.grippers)mask(hand.cover)
   }else if(s.picker && v.soloPart && v.detail===6){
     const handle=truck.pickerCab.control.root
@@ -375,8 +395,8 @@ export function drawDetail(v,s) {
   const shadow=sun.shadow, sc=shadow.camera, oldBias=shadow.normalBias
   const tall=Math.max(2.5,s.h+1.219)
   const pickerHeight=s.picker?Math.max(3,s.spec.collapsed+mastExtension(s)):0
-  const size=s.picker?[pickerHeight,.95,.7,pickerHeight,2.35,.65,.48,.48,.99,.39,.66,.65,.59][v.detail]:
-    v.detail===batteryView ? .66 : (s.dock?[tall,.74,1.36,tall,.95,1.46,.68,2.2,.86,.42]:
+  const size=s.picker?[pickerHeight,.95,.7,pickerHeight,2.35,.65,.48,.48,.99,.39,1.08,.65,.59][v.detail]:
+    v.detail===batteryView ? 1.08 : (s.dock?[tall,.74,1.36,tall,.95,1.46,.68,2.2,.86,.42]:
     [1.19,1.47,.7,2.33,Math.max(3,s.spec.collapsed+mastExtension(s)),1.25,.68,.42])[v.detail]
   sc.left=sc.bottom=-size;sc.top=sc.right=size;sc.updateProjectionMatrix()
   shadow.normalBias=.0011*size
@@ -423,7 +443,7 @@ export function surfaceFinish(v){
  const mList=new Set()
  for (const root of [v.truck.reachTruck,v.truck.pickerBody?.root,v.truck.pickerCab?.root,v.truck.dock?.body,v.truck.dock?.rest,v.truck.deck.dockControls?.root]) root?.traverse(part=>{
    const m=part.material
-   if(m?.isMeshStandardMaterial&&!m.map&&m.vertexColors&&m.roughness<.7) mList.add(m)
+   if(m?.isMeshStandardMaterial&&(m.userData.bayPaint || (!m.map&&m.vertexColors&&m.roughness<.7))) mList.add(m)
  })
  v.finishMats=mList
 }
@@ -431,7 +451,7 @@ export function updateFinish(v){
  const env=v.low?null:warehouseProbe()
  for(const m of v.finishMats){
    m.envMap=env
-   m.envMapIntensity=m.metalness>.4?.58:.36
+   m.envMapIntensity=m.userData.bayPaint?.22:m.metalness>.4?.58:.36
    m.needsUpdate=true
  }
 }

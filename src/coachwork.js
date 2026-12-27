@@ -99,11 +99,15 @@ function serial(){
  })})
 }
 function battery(g){
- // Pack shell and operator bulkhead, with a break at the footwell.
- block(g,frame,0,694,-435,1015,831,479,19)
- block(g,recessed,0,627,-176,657,657,74,18)
- block(g,dark,0,341,-160,640,24,65,6)
- block(g,slate,0,1082,-401,1016,218,491,71)
+ // A through-opening for transverse battery withdrawal. The two
+ // bulkheads have replaceable wear strips facing the roller bed.
+ block(g,recessed,0,590,-580,1028,740,31,6)
+ block(g,recessed,0,590,-168,1022,740,36,6)
+ // Keep the right side of the crossmember behind the vertical disconnect.
+ // The top pad still ends at 1191 mm, with room below its rolled corner.
+ block(g,frame,-12,995,-388,1015,207,461,11)
+ block(g,dark,0,341,-151,640,24,44,6)
+ block(g,slate,0,1088,-401,1016,206,491,71)
  block(g,pad,0,966,-145,652,199,105,36)
  lowerCab(g)
  for (const side of both){
@@ -111,37 +115,33 @@ function battery(g){
   // Four sections roll around the leading edge. Three stiffening beads
   // return onto the side skin just above the baseleg shoulder.
   casting(p,scarlet,[
-    [296,390,531,-688,-518,69,7,10,20],[304,390,536,-690,-518,71,7,10,20],
-    [350,390,536,-690,-518,71,7,10,20],[940,390,536,-675,-518,66,7,10,20],
-    [1089,390,535,-660,-518,63,7,10,20],[1140,390,533,-637,-518,53,8,11,20],
-    [1155,397,524,-622,-519,48,9,12,19]])
+    [296,390,531,-688,-567,69,7,10,20],[304,390,536,-690,-567,71,7,10,20],
+    [350,390,536,-690,-567,71,7,10,20],[940,390,536,-675,-567,66,7,10,20],
+    [1089,390,535,-660,-567,63,7,10,20],[1140,390,533,-637,-567,53,8,11,20],
+    [1155,397,524,-622,-568,39,9,12,19]])
   for(let y of [314,339,364])casting(p,recessed,[
    [y-6,412,535,-690,-590,70,4,7,10],[y-3,412,540,-695,-590,74,5,7,10],
    [y,412,541,-696,-590,75,5,7,10],[y+5,412,535,-690,-590,70,4,7,10]])
-  block(p,dark,518,713,-345,21,809,455,8)
-  block(p,recessed,525,599,-378,15,555,374,7)
-  // Inset pack cover and its reveal, returning up the rear latch edge.
-  const hatch=new T.Shape()
-  hatch.moveTo(-556,331);hatch.lineTo(-555,869);hatch.quadraticCurveTo(-555,877,-545,877)
-  hatch.lineTo(-239,877);hatch.quadraticCurveTo(-200,877,-200,835);hatch.lineTo(-200,330);hatch.closePath()
-  panel(p,scarlet,hatch,534,13,3)
-  const surround=new T.Shape()
+  const surround=new T.Shape(), lip=side>0?888:889
   surround.moveTo(-587,302);surround.lineTo(-587,1153)
   surround.bezierCurveTo(-471,1165,-264,1155,-117,1134)
   surround.lineTo(-117,302);surround.lineTo(-185,302);surround.lineTo(-185,832)
-  surround.quadraticCurveTo(-185,889,-236,889);surround.lineTo(-548,889)
-  surround.quadraticCurveTo(-566,889,-566,872);surround.lineTo(-566,302);surround.closePath()
-  panel(p,scarlet,surround,536,13,2.2)
+  surround.quadraticCurveTo(-185,lip,-236,lip);surround.lineTo(-548,lip)
+  surround.quadraticCurveTo(-566,lip,-566,872);surround.lineTo(-566,302);surround.closePath()
+  if(side>0){
+   // One continuous 2 mm outer skin hides the socket. Its inner return
+   // folds up on either side of the plug, leaving the bottom accessible.
+   panel(p,scarlet,surround,536,2,.55)
+   const channel=poly([[-568,891],[-552,891],[-552,1020],[-460,1020],
+     [-460,891],[-187,891],[-187,1086],[-568,1086]])
+   panel(p,frame,channel,534,41,1.2)
+  }else panel(p,scarlet,surround,536,13,2.2)
   block(p,dark,528,743,-112,11,764,12,3)
   block(p,slate,492,1151,-355,69,32,446,15)
-  if (side>0) decal(g,logo(),side*.537,.665,-.151,.433,.049,side*pi/2).rotateZ(pi/2)
-  else{
-    decal(g,logo(),-.535,.688,-.391,.264,.030,-pi/2)
-    decal(g,sign('36 V    /    875 Ah','#24292c','#fff8e5',6,'bold'),-.535,.648,-.391,.188,.031,-pi/2)
-  }
+  decal(g,logo(),side*.537,.665,-.151,.433,.049,side*pi/2).rotateZ(pi/2)
   decal(g,sign('7500',null,'#f9f9f5',2.54,'900'),side*.537,.998,-.488,.132,.055,side*pi/2)
   decal(g,sign('AC   /   36 V',null,'#fff7f5',5.5,'700'),side*.537,.958,-.489,.116,.022,side*pi/2)
-  decal(g,serial(),side*.537,.916,-.388,.111,.043,side*pi/2)
+  decal(g,serial(),side*.537,.924,-.349,.111,.043,side*pi/2)
  }
 }
 // Operator-facing skins. The capacity decal sits directly on the red
@@ -316,7 +316,16 @@ function apron(g) {
   hole.absarc(s*347,0,189,0,Math.PI*2,true)
   plate.holes.push(hole)
  }
- panel(g,frame,plate,291,141,1.25,'plan')
+ // Use a shallow bottom plate and split the upper casting at the bay.
+ panel(g,frame,plate,170,20,1.25,'plan')
+ // Keep both ends of the apron open between the two castings.
+ // Even a thin web across an end would cover the adjusting screw.
+ const bridge=new T.Shape()
+ bridge.moveTo(-541,-194);bridge.lineTo(541,-194);bridge.lineTo(541,141)
+ bridge.quadraticCurveTo(541,323,362,323);bridge.lineTo(-362,323)
+ bridge.quadraticCurveTo(-541,323,-541,141);bridge.closePath()
+ bridge.holes=plate.holes
+ panel(g,frame,bridge,291,121,1.25,'plan')
  // Pressed inspection cover between the two wheel wells.
  block(g,dark,0,149,70,265,6,326,20)
  block(g,skirt,0,145,70,253,6,313,19)
@@ -343,12 +352,12 @@ function apron(g) {
     block(g,skirt,-496,375,0,68,51,346,7)
     block(g,iron,-276,358,177,130,105,15,6)
   } else block(g,iron,271,347,185,68,42,185,7)
-  block(g,skirt,s*386,h+1,-172,246,67,95,10)
+  block(g,skirt,s*386,h+1,-151,246,67,66,10)
   block(g,frame,s*407,h+4,153,211,63,56,11)
   block(g,frame,s*523,h-26,0,24,74,353,9)
  }
- block(g,frame,0,183,-590,1052,237,178,20)
- block(g,iron,0,155,-589,993,199,145,14)
+ block(g,frame,0,183,-622,1052,237,113,20)
+ block(g,iron,0,155,-621,993,199,92,14)
  for(let i=-2;i<=2;i++)block(g,skirt,181*i,54,-589,41,9,128,3)
  const step=poly([[-357,280],[357,280],[355,247],[324,188],[277,156],[-277,156],[-324,188],[-355,247]])
  panel(g,skirt,step,338,76,5,'rear')
@@ -359,14 +368,12 @@ function apron(g) {
   const side=new T.Shape()
   side.moveTo(-664,65);side.lineTo(-211,65);side.lineTo(-155,185)
   side.lineTo(160,185);side.lineTo(160,353);side.lineTo(-112,354)
-  side.lineTo(-112,363);side.bezierCurveTo(-262,386,-436,398,-474,357)
-  side.lineTo(-531,297);side.lineTo(-664,297);side.closePath()
-  side.holes.push(capsule(-416,301,194,43,18))
+  side.lineTo(-112,363);side.lineTo(-181,362);side.lineTo(-181,163)
+  side.lineTo(-569,163);side.lineTo(-569,297);side.lineTo(-664,297);side.closePath()
   panel(m,skirt,side,546,14,2.3)
-  block(m,oxblood,531,321,-321,8,58,225,3)
-  block(m,frame,536,117,-381,23,104,343,7)
-  block(m,iron,540,169,-387,4,6,325,1)
-  fast(m,546,201,-483,8);fast(m,546,201,-180,8)
+  block(m,frame,536,113,-381,23,94,343,7)
+  block(m,iron,540,162,-387,4,4,325,1)
+  fast(m,546,201,-593,8);fast(m,546,201,-166,8)
   block(m,dark,539,359,4,6,6,213,2)
   // Wrap the sill behind the rear tyre, tapering into the step.
   casting(m,skirt,[

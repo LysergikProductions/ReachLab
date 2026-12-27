@@ -95,6 +95,13 @@ with sync_playwright() as pw:
     expect(page.locator('#error')).to_be_hidden()
     page.locator('#keys').click()
     expect(page.locator('#manual')).to_be_visible()
+    # A stray text node on either side can disable the entire language switch.
+    for lang, lens, inlet in [('fr-CA', 'reste à 87°', 'rebord supérieur'),
+                              ('en-CA', 'stays at 87°', 'under the top lip')]:
+        page.locator('#docLang').click()
+        expect(page.locator('#manual')).to_have_attribute('lang', lang)
+        expect(page.locator('#manual #controls')).to_contain_text(lens)
+        expect(page.locator('#manual #controls')).to_contain_text(inlet)
     for model in ('7500', '4250', '5500'):
         link = page.locator('#guide' + model)
         expect(link).to_be_visible()

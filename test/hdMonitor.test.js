@@ -5,7 +5,7 @@ import { CabMonitor, homeEye } from '../src/cab.js'
 import { createReachDisplay } from '../src/reachDisplay.js'
 import { Sim } from '../src/physics.js'
 
-test('HD LCD culls with the fork lens, refreshes on lighting changes and catches the final frame once', async t => {
+function lcdFixture(t) {
   const noop = () => {}, old = globalThis.document
   const paint = new Proxy({}, {get: () => noop})
   globalThis.document = {
@@ -35,6 +35,11 @@ test('HD LCD culls with the fork lens, refreshes on lighting changes and catches
     cam.updateMatrixWorld()
     m.draw(s, true)
   }
+  return {view, m, draw, cameras, widths}
+}
+
+test('HD LCD culls with the fork lens, refreshes on lighting changes and catches the final frame once', async t => {
+  const {view, m, draw, cameras, widths} = lcdFixture(t)
   draw()
   draw()
   assert.deepEqual(widths, [352])
@@ -69,4 +74,34 @@ test('HD LCD culls with the fork lens, refreshes on lighting changes and catches
   assert.equal(widths.at(-1),640)
   assert.equal(cameras.length, widths.length)
   assert.ok(cameras.every(camera => camera === m.cam))
+})
+
+test('Only an actual HD LCD pass in Inspect needs a second directional shadow update', t => {
+  const {view, m, draw} = lcdFixture(t)
+  const shadow = view.ren.shadowMap
+  shadow.autoUpdate = false
+  const passes = []
+  view.ren.render = () => {
+    passes.push(shadow.needsUpdate)
+    shadow.needsUpdate = false // WebGLShadowMap consumes the pending update.
+  }
+  shadow.needsUpdate = true
+  draw()
+  assert.deepEqual(passes, [true])
+  assert.equal(shadow.needsUpdate, false, 'Cab shares its map with the LCD')
+  view.mode = 'Orbit'
+  for (const detail of [0, 7]) {
+    view.detail = detail
+    m.lastHDFeed = -Infinity
+    const before = passes.length
+    draw()
+    assert.equal(passes.length, before + 1)
+    assert.equal(passes.at(-1), true, 'the lens needs the warehouse map')
+    assert.equal(shadow.needsUpdate, true, 'the close-up needs its own map')
+    shadow.needsUpdate = false
+    draw()
+    assert.equal(passes.length, before + 1, 'the next LCD frame is deferred')
+    assert.equal(shadow.needsUpdate, false)
+    assert.equal(shadow.autoUpdate, false)
+  }
 })

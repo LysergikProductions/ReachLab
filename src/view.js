@@ -816,7 +816,7 @@ export class View {
     if (this.monitor.inset) this.monitor.inset.visible=false
     cam.up.set(0,1,0)
     cam.clearViewOffset()
-    cam.fov=clamp(this.cabFov,55,92)
+    cam.fov=87
     cam.aspect=this.w/this.h
     this.walker.camera(cam)
     cam.updateProjectionMatrix()

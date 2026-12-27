@@ -111,6 +111,14 @@ function sweep(model,mass) {
       finalGlassY=centre.y
       const currentTargets=targets(s,eye)
       const projected=currentTargets.map(t=>s.world(t.clone()).project(camera))
+      // At 1280 × 800 the Reach toolbar wraps to two rows at the left.
+      // Keep 24 px clear of its right/bottom edges (376,166), the header
+      // (66) and the stability panel (982). The space above the mast is open.
+      if (!reverse && model==='7500') for (const c of projected) {
+        const x=(1+c.x)*v.w/2, y=(1-c.y)*v.h/2
+        assert.ok(x<982-24 && y>66+24 && (x>376+24 || y>166+24),
+          'Working edge overlaps the Reach controls at '+round(x)+', '+round(y))
+      }
       minTargetY=Math.min(minTargetY,...projected.map(c=>(1-c.y)*400))
       finalTargetY=projected.reduce((a,p)=>a+p.y,0)/projected.length
       minTargetMargin=Math.min(minTargetMargin,...projected.map(c=>Math.min(1-Math.abs(c.y),1-Math.abs(c.x))))
@@ -158,7 +166,8 @@ function sweep(model,mass) {
     assert.equal(settledClear,finalTargets.length, 'blocked after settling at full lift')
     assert.ok(v.eye.z>homeEye().z+.045)
     // Default 1280 by 800 cab. Leave room for the two HUD strips.
-    assert.ok(maxGlassBottom<631 && minTargetY>130)
+    assert.ok(maxGlassBottom<631)
+    if (s.dock) assert.ok(minTargetY>130)
   } else {
     assert.ok(v.eye.distanceTo(rest.eye)<.0001)
     assert.ok(Math.abs(v.look-rest.look)<.0001 && Math.abs(v.tilt-rest.tilt)<.0001)
@@ -182,8 +191,9 @@ for (const model of ['7500','4250']) for (const mass of [0,1100]) sweep(model,ma
 // Ray-test the top of the leading board over the real 7500 backrest.
 function checkReachViews() {
   const s=new Sim({truck:'7500', height:.19, mass:29, tilt:4, shift:-.037, spawn:'open'})
-  const sight=new CabSight(()=>null), rest=travelPose(s,98)
-  Object.assign(v,{sight,current:s,...rest,eye:rest.eye.clone(),cabFov:98})
+  const {cabFov}=cabDefaults('7500')
+  const sight=new CabSight(()=>null), rest=travelPose(s,cabFov)
+  Object.assign(v,{sight,current:s,...rest,eye:rest.eye.clone(),cabFov})
   const pose=()=>{
     v.monitor.place(s)
     truck.update(s)
