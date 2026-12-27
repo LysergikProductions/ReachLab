@@ -105,3 +105,25 @@ test('Only an actual HD LCD pass in Inspect needs a second directional shadow up
     assert.equal(shadow.autoUpdate, false)
   }
 })
+
+test('The guide lines and optional level cue stay on the integrated and separate screens', t => {
+  const {view, m, draw} = lcdFixture(t)
+  view.showForkZero = true
+  draw()
+  assert.ok(m.inset.visible)
+  assert.equal(m.marks.length, 3)
+  for (const mark of m.marks) {
+    assert.equal(mark.parent, m.inset)
+    assert.ok(mark.visible)
+  }
+  view.separateForkMonitor = true
+  view.showForkZero = false
+  draw()
+  assert.ok(!m.inset.visible && m.rig.visible)
+  assert.equal(m.guides.length, 2)
+  for (const guide of m.guides) {
+    assert.equal(guide.parent, m.main)
+    assert.ok(guide.visible)
+  }
+  assert.equal(m.zero.visible, false)
+})

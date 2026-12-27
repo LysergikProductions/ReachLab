@@ -284,7 +284,7 @@ function report(slug, html, french) {
   const lang=french?'en':'fr'
   const linkId=french?'english':'french'
   const target=(french?'/':'/fr/')+'reachlab/'+slug+'/'
-  const links=`<div class="report-links"><a href="${home}">${back}</a><span>Documentation 3.1.3</span><a data-lang-switch id="${linkId}" href="${target}" lang="${lang}" hreflang="${lang}">${language}</a></div>`
+  const links=`<div class="report-links"><a href="${home}">${back}</a><span>Documentation 3.1.4</span><a data-lang-switch id="${linkId}" href="${target}" lang="${lang}" hreflang="${lang}">${language}</a></div>`
   let prefix=html.slice(0,start)
   const record=html.slice(start,scriptStart)
   let script=html.slice(scriptStart,end)

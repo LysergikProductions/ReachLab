@@ -14,7 +14,12 @@ export class FreightLabel extends MeshStandardMaterial {
     // Use one camera-space centre for all four corners, including the
     // separate fork camera. At 90° the fade runs from 6 to 10 metres.
     // Zooming in extends the useful range. Clip before sampling any atlas.
-    shader.vertexShader = 'varying float vPaperAlpha;\n' + shader.vertexShader.replace(
+    shader.vertexShader = `
+      varying float vPaperAlpha;
+      #ifdef USE_LABEL_RANGE_SCALE
+        attribute float labelRangeScale;
+      #endif
+    ` + shader.vertexShader.replace(
       '#include <uv_vertex>',
       `
       #ifdef USE_INSTANCING
@@ -23,6 +28,9 @@ export class FreightLabel extends MeshStandardMaterial {
         vec3 paperCentre = modelViewMatrix[3].xyz;
       #endif
       float paperRange = clamp(10.0 * projectionMatrix[1][1], 8.0, ${maxLabelRange.toFixed(1)});
+      #ifdef USE_LABEL_RANGE_SCALE
+        paperRange *= labelRangeScale;
+      #endif
       float paperDistance = length(paperCentre);
       if (paperDistance >= paperRange) {
         gl_Position = vec4(2., 0., 0., 1.);

@@ -1,4 +1,4 @@
-# ReachLab 3.1.3 · Features
+# ReachLab 3.1.4 · Features
 
 ## Battery compartments
 
@@ -370,7 +370,7 @@ Press **O** to open Setup. The scene sets the initial position, load and task. R
 | 1 | Cab. Drag to look, right-drag to lean, Alt + wheel to adjust eye height. |
 | 2 | Orbit. In an aisle, look down from the fork end. Drag to rotate or scroll to zoom. Press 2 again for automatic framing. |
 | 3 | Overhead. Watch the path through an aisle or turn. |
-| 4 | Forks. Look along the blades from the carriage on the 7500 and 4250. |
+| 4 | Forks. With empty forks, the 7500 and 4250 use the cab camera. Only the monitor shows the green guides. With a load, the camera follows the fork frame. Press 4 again to reset the view. |
 | 5 | Blades. Show or hide the pallet and inspect forces, tip deflection and one-second peaks. |
 | 6 | Inspect. Choose a mechanism, isolate supported assemblies and move the controls. Esc returns to the warehouse. |
 

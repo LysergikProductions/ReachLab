@@ -117,7 +117,7 @@ test('Different pallet weights stay batched and only their labels cull at distan
     m.transparent && !m.depthWrite && m.polygonOffset && m.polygonOffsetUnits < 0))
 })
 
-test('Dock 12 hides its printed panels at distance without hiding the compactor', t => {
+test('Dock 12 extends only the title fade and still culls distant lettering without hiding the compactor', t => {
   const depot=stockDepot(t)
   depot.sections=[]
   const root=depot.compactor=createCompactor(depot.scene)
@@ -125,16 +125,24 @@ test('Dock 12 hides its printed panels at distance without hiding the compactor'
   assert.ok(labelCentre.distanceTo(new Vector3(compactor.face+.113,2.456,compactor.centre))<1e-6)
   assert.ok(labels.material instanceof FreightLabel)
   assert.ok(labels.material.polygonOffset && labels.material.polygonOffsetUnits<0 && !labels.material.depthWrite)
+  assert.equal(labels.material.defines.USE_LABEL_RANGE_SCALE,1)
+  const {labelRangeScale,position}=labels.geometry.attributes
+  // Every corner of the title uses the same extended range. The safety
+  // decals and hazard stripes retain the shorter freight label range.
+  assert.equal(labelRangeScale.count,position.count)
+  for(let i=0;i<position.count;i++)
+    assert.equal(labelRangeScale.getX(i),Math.abs(position.getY(i))<.15?2.5:1)
+  assert.equal(root.labelRange,40)
   const camera=new PerspectiveCamera(90,1,.026,185)
   for(const low of [true,false]){
     depot.low=low
     depot.sim={o:labelCentre}
-    for(const distance of [3,40,39.9999,40.0001,16,4]){
+    for(const distance of [3,40,39.9999,40.0001,22,16,4]){
       camera.position.copy(labelCentre)
       camera.position.x+=distance
       camera.updateMatrixWorld()
       depot.visibility(camera)
-      assert.equal(labels.visible,distance<16)
+      assert.equal(labels.visible,distance<40)
       assert.ok(root.visible && root.children.some(m=>m!==labels && m.visible))
       depot.visibility(null) // The fork camera gets its own distance fade.
       assert.ok(labels.visible)

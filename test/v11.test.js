@@ -131,8 +131,8 @@ test('head movement shifts in the image plane and stays inside the operator area
   lean(eye, 3, -6, 0, 0)
   assert.ok(eye.x < 0.24 && eye.y > 1.63)
 })
-test('full-screen fork camera follows the fork frame and reference plane through full lift, shift and tilt', () => {
-  for (const mass of [0, 1100]) {
+test('loaded fork camera follows the fork frame and reference plane through full lift, shift and tilt', () => {
+  for (const mass of [29, 1100]) {
     let previous = null
     const cam = new PerspectiveCamera(52, 16 / 9, 0.021, 100)
     for (const [height, extension, shift, tilt] of [

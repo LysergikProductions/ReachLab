@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Group, Raycaster, PerspectiveCamera, Euler, Vector3 as V } from 'three'
+import { View } from '../src/view.js'
 import { Sim } from '../src/physics.js'
 import { face, forkRot } from '../src/inertia.js'
 import { neutralGuideY, levelMark, monitorCamera, forkCamera } from '../src/cab.js'
@@ -71,7 +72,7 @@ test('7500 monitor rises with the mast carriage and stays back through reach and
   }
 })
 
-test('7500 pallet pickup leaves both cab feeds at the mast and the independent Forks view outboard', () => {
+test('7500 pickup leaves both cab feeds at the mast and moves the loaded Forks view outboard', () => {
   const s = new Sim({truck:'7500', mass:1100, height:1.4, extension:T.reach, shift:T.side})
   const cam = lens(), full = lens(), pallet = s.load
   for (const follow of [true,false]) {
@@ -104,10 +105,10 @@ test('4250 monitor still travels with the slide and looks around a load', () => 
   }
 })
 
-test('Optional tilt follows the blades and leaves the full-screen Forks camera independent', () => {
+test('Optional tilt on the monitor leaves the loaded assisted camera independent', () => {
   const monitor = lens(),
     full = lens()
-  for (const mass of [0, 1100]) {
+  for (const mass of [29, 1100]) {
     const s = new Sim({ mass, height: 2.8, extension: T.reach, shift: T.side, lateral: 0.17 })
     for (const tilt of [T.tiltUp, T.tiltDown, 0]) {
       s.tilt = tilt
@@ -186,4 +187,71 @@ test('7500 mast lens, guard contact and pallet stop match their separate moving 
         }
       }
     }
+})
+
+test('Empty view 4 matches the monitor lens and projection as the mast and carriage move', t => {
+  const before = globalThis.document
+  t.after(() => { if (before) globalThis.document = before; else delete globalThis.document })
+  let panelWidth = 245
+  const panel = () => ({ getBoundingClientRect: () => ({width: panelWidth}) })
+  globalThis.document = {
+    querySelector: panel, body: {classList: {toggle(){}}},
+    getElementById: () => ({getBoundingClientRect: () => ({width: 0}), closest: () => ({})}),
+  }
+  for (const truck of ['7500','4250']) for (const attachment of ['forks','extensions']) {
+    const s = new Sim({truck, attachment, mass: 0})
+    const v = Object.assign(Object.create(View.prototype), {
+      mode: 'Forks', cam: new PerspectiveCamera(), detail: -1, depot: {frameTrailers(){}},
+      w: 1280, h: 720, current: s, over: {}, el: {style: {}}, showFov(){},
+    })
+    v.setMode('Overhead')
+    assert.equal(v.over.hidden, false)
+    v.setMode('Forks')
+    assert.equal(v.over.hidden, true, 'Camera 4 has no on-screen guide overlay')
+    const lcd = lens()
+    s.q.setFromEuler(new Euler(.022,1.36,-.013,'YXZ'))
+    for (const follow of [false, true]) for (const width of [1280, 1720, 900])
+      for (const tilt of [-3,0,4]) {
+        panelWidth = tilt < 0 ? 0 : 245
+        Object.assign(s, {tilt, h: tilt < 0 ? .12 : 3.87, reach: s.dock ? 0 : tilt ? .43 : 0,
+          shift: tilt ? .071 : 0, mastDX:.02, mastDZ:-.021})
+        v.w = width
+        v.followForkTilt = follow
+        v.camera(s)
+        lcd.aspect = width / v.h
+        lcd.updateProjectionMatrix()
+        monitorCamera(s, lcd, follow)
+        assert.ok(v.cam.matrixWorld.equals(lcd.matrixWorld))
+        v.cam.projectionMatrix.elements.forEach((n, i) => close(n, lcd.projectionMatrix.elements[i]))
+      }
+    v.dragBy(-25, 30)
+    v.zoom = .7
+    v.camera(s)
+    assert.ok(!v.cam.quaternion.equals(lcd.quaternion))
+    v.reset()
+    v.camera(s)
+    assert.ok(v.cam.matrixWorld.equals(lcd.matrixWorld))
+    close(v.cam.fov, 52)
+    // First contact, a seated load and release can all happen without
+    // switching cameras. A nearby pallet after release is not a load.
+    s.focusBox = {p:{mass:29}}
+    s.pickup = {box:s.focusBox}
+    v.camera(s)
+    close(v.cam.fov, 72)
+    s.pickup = null
+    s.load = {dx:.04}
+    v.camera(s)
+    close(v.cam.near, .026)
+    close(v.cam.far, 185)
+    close(v.cam.fov, 72)
+    const pos = new V(.578,.109,-.11).applyQuaternion(forkRot(s)).add(face(s))
+    close(v.cam.position.distanceTo(s.world(pos)),0)
+    const expected = s.q.clone().multiply(forkRot(s))
+    close(v.cam.getWorldDirection(new V()).distanceTo(
+      new V(0,0,-1).applyEuler(new Euler(-.055,0,0)).applyQuaternion(expected)),0)
+    s.load = null
+    v.camera(s)
+    assert.ok(v.cam.matrixWorld.equals(lcd.matrixWorld))
+    close(v.cam.fov, 52)
+  }
 })

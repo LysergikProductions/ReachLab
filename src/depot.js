@@ -315,7 +315,7 @@ export class Depot {
     // the local directional shadow map centred at the eye or truck.
     const eye=cam?.position || this.sim?.o
     if(this.compactor) this.compactor.labels.visible =
-      !cam || this.compactor.labelCentre.distanceTo(eye)<maxLabelRange
+      !cam || this.compactor.labelCentre.distanceTo(eye)<this.compactor.labelRange
     const f=cam && this.frustum.setFromProjectionMatrix(
       this.clip.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse))
     const relevant=b=>!f || f.intersectsBox(b) || (!this.low &&

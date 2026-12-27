@@ -8,7 +8,7 @@ import { setDetail, panDetail, aimDetail, drawDetail, surfaceFinish, updateFinis
 import { floorHeight } from './dockSurface.js'
 import { CabTurn, travelPose, rearEye, rearPitch, pickerTipPitch, pickerPose } from './cabTurn.js'
 import { mastExtension } from './mast.js'
-import { CabMonitor, homeEye, lean, forkCamera, placeInCab } from './cab.js'
+import { CabMonitor, homeEye, lean, forkCamera, forkLens, emptyForks, placeInCab } from './cab.js'
 import { CabSight } from './cabSight.js'
 import * as T from 'three'
 import { V, pi } from './art.js'
@@ -442,7 +442,7 @@ export class View {
       const rear = this.mode === 'Cab' && this.autoLook && this.cabTurn.direction < 0
       if (rear) Object.assign(this, {eye:rearEye(), look:Math.PI, tilt:rearPitch(this.cabFov)})
       else if (this.mode === 'Cab') Object.assign(this, travelPose(this.current, this.cabFov))
-      else Object.assign(this, {eye:homeEye(), look:0, tilt:-.055})
+      else Object.assign(this, {eye:homeEye(), look:0, tilt:this.mode === 'Forks' ? 0 : -.055})
       this.zoom = 1
     }
     if (this.mode === 'Orbit') {
@@ -548,13 +548,16 @@ export class View {
       yaw = this.stableYaw,
       cab = this.mode === 'Cab',
       fork = this.mode === 'Forks',
+      liveFork = fork && emptyForks(s),
       top = this.mode === 'Overhead'
-    // Keep the cab sight line fixed on the viewport when instruments open.
-    const inset = cab ? 0 : document.querySelector('#telemetry').getBoundingClientRect().width
-    const left = cab ? 0 : document.getElementById('inspector').getBoundingClientRect().width
+    // Opening telemetry must not shift either physical sight line.
+    const centred = cab || liveFork
+    const inset = centred ? 0 : document.querySelector('#telemetry').getBoundingClientRect().width
+    const left = centred ? 0 : document.getElementById('inspector').getBoundingClientRect().width
     const right = inset > 0 ? inset + 12 : 0
     const bias = right - left
-    cam.near=.026
+    cam.near = liveFork ? forkLens.near : .026
+    cam.far = liveFork ? forkLens.far : 185
     if(this.detail>=0 && this.mode==='Orbit') {
       aimDetail(this,s,bias,left,right)
       this.depot.frameTrailers(this.mode,cam.position,this.detailTarget)
@@ -565,7 +568,7 @@ export class View {
     let target
     cam.up.set(0, 1, 0)
     if (cab || fork) {
-      if (fork) forkCamera(s, cam, this.tilt, this.look)
+      if (fork) forkCamera(s, cam, this.tilt, this.look, this.followForkTilt)
       else {
         if (s.picker) this.followPicker(s)
         else this.sight?.apply(this, s)
@@ -575,7 +578,7 @@ export class View {
         cam.up.copy(up).applyQuaternion(s.picker?s.q.clone().multiply(forkRot(s)):s.q)
         target = cam.position.clone().add(d)
       }
-      cam.fov = clamp((cab ? this.cabFov : 72) * this.zoom, 32, cab ? 110 : 103)
+      cam.fov = clamp((cab ? this.cabFov : liveFork ? forkLens.fov : 72) * this.zoom, 32, cab ? 110 : 103)
     } else if (this.mode === 'Blades') {
       const q = forkRot(s)
       const world = s.q.clone().multiply(q)
@@ -652,7 +655,7 @@ export class View {
     if (top && dock && height+s.o.y<2.94 && target.x< -9 && target.x> -23 && this.elv>1.559)
       cam.near=Math.max(.026,cam.position.y-3.03)
     if (!fork) cam.lookAt(target)
-    cam.setViewOffset(this.w, this.h, bias * 0.5, cab ? 0 : -2, this.w, this.h)
+    cam.setViewOffset(this.w, this.h, bias * 0.5, centred ? 0 : -2, this.w, this.h)
     cam.updateMatrixWorld()
     this.depot.frameTrailers(this.mode, cam.position, target)
   }
@@ -812,6 +815,7 @@ export class View {
     const cam=this.cam
     this.depot.update(s)
     cam.near=.026
+    cam.far=185
     this.monitor.rig.visible=false
     if (this.monitor.inset) this.monitor.inset.visible=false
     cam.up.set(0,1,0)

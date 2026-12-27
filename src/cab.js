@@ -285,7 +285,9 @@ export function mastDetail(g, j) {
     }
   }
 }
-// The 4250 monitor and the independent Forks view can look past a load.
+// Match the load readout, including loose pallets still supported by the blades.
+export const emptyForks = s => !s.load && !s.pickup?.box
+export const forkLens = Object.freeze({ fov: 52, near: .021, far: 100 })
 const lensHeight = 0.098, lensForward = 0.013
 const sideLens = (s) => (s.load ? 0.538 + (s.load.dx || 0) : 0)
 export function monitorCamera(s, cam, followForkTilt = false) {
@@ -323,16 +325,21 @@ function guideSpan(cam, length = spec.forkLength, s) {
 // Match the 0.0° precision of the tilt instrument even with bent tips.
 export const levelMark = (s) => Math.abs(s.tilt) < 0.05
 
-// The full-screen Forks view retains its original lens position and look controls.
-export function forkCamera(s, cam, tilt = -0.055, look = 0) {
-  const offset = s.load ? new V(sideLens(s), 0.109, -0.11) : new V(0, lensHeight, -lensForward)
-  const rotation = forkRot(s)
-  const local = offset.applyQuaternion(rotation).add(face(s))
-  cam.position.copy(s.world(local))
-  cam.quaternion
-    .copy(s.q)
-    .multiply(rotation)
-    .multiply(new T.Quaternion().setFromEuler(new T.Euler(tilt, look, 0, 'YXZ')))
+// View 4 uses the live optical pose even when the LCD is hidden or between
+// refreshes. Drag offsets are relative to the neutral aim in either mode.
+export function forkCamera(s, cam, tilt = 0, look = 0, followForkTilt = false) {
+  if (emptyForks(s)) {
+    monitorCamera(s, cam, followForkTilt)
+    if (!tilt && !look) return
+  } else {
+    // Preserve the assisted view during contact and beside a seated load.
+    const offset = s.load ? new V(sideLens(s), .109, -.11) : new V(0, lensHeight, -lensForward)
+    const rotation = forkRot(s)
+    cam.position.copy(s.world(offset.applyQuaternion(rotation).add(face(s))))
+    cam.quaternion.copy(s.q).multiply(rotation)
+    tilt -= .055
+  }
+  cam.quaternion.multiply(new T.Quaternion().setFromEuler(new T.Euler(tilt, look, 0, 'YXZ')))
   cam.updateMatrixWorld()
 }
 export const homeEye = () => new V(-0.035, 1.912, 0.136)
@@ -395,7 +402,7 @@ export class CabMonitor {
         box(g, rubber, x, y, 0.0193, 0.003, 0.00058, 0.0002)
       }
     bakeTrim(g, false, this.case)
-    const cam = (this.cam = new T.PerspectiveCamera(52, 16 / 9, 0.021, 100))
+    const cam = (this.cam = new T.PerspectiveCamera(forkLens.fov, 16 / 9, forkLens.near, forkLens.far))
     this.target = new T.WebGLRenderTarget(640, 360, {
       minFilter: T.LinearFilter,
       magFilter: T.LinearFilter,

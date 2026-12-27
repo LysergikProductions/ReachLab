@@ -1,4 +1,4 @@
-# ReachLab 3.1.3 technical reference
+# ReachLab 3.1.4 technical reference
 
 ## Battery compartments and inspection shadows
 
@@ -163,6 +163,8 @@ The [contact model](src/stackContact.js) treats broad, aligned faces as a contac
 
 ### Trash compactor
 
+At Dock 12, the large TRASH COMPACTOR sign fades from 15 to 25 m at a 90° vertical field of view. The fade scales with the lens up to a 40 m cutoff. Smaller decals retain their 6–10 m fade at 90°. Both use the same depth bias and draw call.
+
 Dock 12 has a stationary press with a 1.68 m wide hopper, a 980 mm high lip and 1.18 m of opening height. The [contact envelopes](src/compactor.js) describe the housing, guards, controls and hopper. These dimensions are design choices. [Collision tests](test/compactor.test.js) check the opening and support surfaces. The press does not cycle, compact or remove objects.
 
 ### Parked trucks and hydraulic relief
@@ -325,7 +327,7 @@ The [lens and guard](src/reachCamera.js) sit on the lifting frame at the mast. T
 
 The estimated optical centre lies on the truck centreline, 344 mm behind the heel and 25 mm below the blade top with the forks level and retracted. The live cab preview, enlarged picture and separate display share this position. The green reference lines indicate the height of straight, level tips at the current reach and installed blade length. Their ticks mark the tips with side shift centred. **Fork camera follows tilt** rotates the view around the lens when enabled. The default picture stays level relative to the truck.
 
-**4 · Forks** remains an independent, assisted camera. It travels with the fork frame and moves to the side of a load. The 4250 keeps its existing monitor and assisted views.
+**4 · Forks** uses the monitor’s optical centre, 52° vertical field of view and tilt setting on both trucks while the forks are empty. The 4250 camera travels with its slide. The main viewport renders directly at its own resolution and aspect ratio, even when the cab monitor is hidden. Only the in-cab screen shows the green guides and optional 0° indicator. With cargo on the forks, the assisted 72° view travels with the fork frame and moves beside a seated load.
 
 ## Orbit in a rack aisle
 

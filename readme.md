@@ -1,4 +1,10 @@
-# ReachLab 3.1.3
+# ReachLab 3.1.4
+
+## Fork camera and Dock 12
+
+Press **4** with empty forks on the 7500 or 4250 for a full-resolution view through the cab monitor’s lens. The green guides stay on the monitor. On the 7500, extend and side-shift to see the forks move past the camera. Pick up a pallet and the assisted view returns. Press **4** again after dragging or zooming to restore the original framing.
+
+The **TRASH COMPACTOR** sign at Dock 12 stays visible 2.5 times as far away. Smaller labels still fade at close range.
 
 ## Steering at speed
 
@@ -48,7 +54,7 @@ Press **H** and choose **Français** to switch the field guide and its links. Bo
 | 3.0.3 tests | [Traction](reports/traction/index.html) | [Adhérence](fr/reachlab/traction/index.html) |
 | 3.0.9 tests | [Acceleration](reports/acceleration/index.html) | [Accélération](fr/reachlab/acceleration/index.html) |
 
-The report titles identify the simulation version used to collect the results. The documentation revision is 3.1.3. The numerical data in both languages comes from the archived reports.
+The report titles identify the simulation version used to collect the results. The documentation revision is 3.1.4. The numerical data in both languages comes from the archived reports.
 
 ## Try the lights
 

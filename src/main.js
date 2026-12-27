@@ -589,6 +589,7 @@ function draw() {
       sim.tilt,
       sim.steer,
       sim.discAngle,
+      +!!sim.load, +!!sim.pickup?.box,
       sim.load?.depth || 0,
       sim.load?.cargoY || 0,
       sim.load?.lateral || 0,
@@ -713,7 +714,7 @@ function error(e) {
     (window.self !== window.top ? 'Download the HTML and open it directly in Chrome or Edge. ' : '') +
     (graphics
       ? 'This simulator needs WebGL 2. Check graphics acceleration and restart the browser.'
-      : 'If this repeats, share this message with the simulator version (3.1.3).')
+      : 'If this repeats, share this message with the simulator version (3.1.4).')
   $('error').hidden = false
 }
 function frame(now) {
